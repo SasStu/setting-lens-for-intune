@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Setting Lens options</title>
+  <link rel="icon" type="image/png" sizes="16x16" href="icons/icon-16.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+  <link rel="stylesheet" href="panel.css">
+  <style>
+    main { max-width: 640px; margin: 0 auto; padding: 24px 16px; }
+    h1 { font-size: 20px; line-height: 28px; white-space: normal; }
+    h2 { font-size: 15px; margin: 24px 0 8px; }
+    label { display: block; margin: 16px 0 4px; font-weight: 600; color: var(--fg2); }
+    input { width: 100%; height: 32px; padding: 0 8px; border: 1px solid var(--stroke); border-bottom: 2px solid var(--fg3); border-radius: 4px; background: var(--bg); color: var(--fg); font: inherit; }
+    input:disabled { background: var(--bg2); color: var(--fg3); }
+    label.check { display: flex; align-items: center; gap: 8px; margin-top: 20px; }
+    label.check input { width: 16px; height: 16px; margin: 0; accent-color: var(--brand); }
+    .managed { margin-top: 4px; color: var(--fg3); font-size: 12px; }
+    .actions { display: flex; gap: 8px; margin: 20px 0; }
+    .secondary { height: 32px; padding: 0 12px; border: 1px solid var(--stroke); border-radius: 4px; font-weight: 600; }
+    .secondary:hover { background: var(--bg2); }
+    code { overflow-wrap: anywhere; padding: 1px 4px; border-radius: 3px; background: var(--bg2); font-family: Consolas, ui-monospace, monospace; font-size: 12px; }
+    ol { padding-left: 20px; color: var(--fg2); }
+    ol li { margin: 6px 0; }
+    #status { white-space: pre-wrap; }
+    table.sections { width: 100%; border-collapse: collapse; margin-top: 8px; }
+    table.sections th, table.sections td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--stroke); vertical-align: middle; }
+    table.sections th { color: var(--fg2); font-weight: 600; }
+    table.sections input { width: 16px; height: 16px; margin: 0; accent-color: var(--brand); }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Setting Lens options</h1>
+    <form id="form">
+      <label for="clientId">Application (client) ID</label>
+      <input id="clientId" autocomplete="off" spellcheck="false">
+      <div class="managed" id="clientId-managed" hidden>Set by your organization.</div>
+      <label for="tenantId">Directory (tenant) ID or domain</label>
+      <input id="tenantId" autocomplete="off" spellcheck="false">
+      <div class="managed" id="tenantId-managed" hidden>Set by your organization.</div>
+      <label for="cacheHours">Category cache lifetime (hours)</label>
+      <input id="cacheHours" type="number" min="1" step="1">
+      <div class="managed" id="cacheHours-managed" hidden>Set by your organization.</div>
+      <label class="check" for="backgroundTabs"><input id="backgroundTabs" type="checkbox"> Open admin center links in background tabs</label>
+      <div class="managed">When off, profile and device links open in a new tab in the foreground.</div>
+      <div class="managed" id="backgroundTabs-managed" hidden>Set by your organization.</div>
+      <h2>Sections</h2>
+      <p class="managed">Configuration, Compliance and Updates are always included. A section you leave out is hidden in the panel: not loaded, not listed and not counted. Changes apply when you save.</p>
+      <table id="sections" class="sections">
+        <thead><tr><th>Section</th><th>Include</th><th>Permission</th><th>Status</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div class="managed" id="sections-managed" hidden>Set by your organization.</div>
+      <div class="actions"><button type="button" id="grantSections" class="secondary">Grant access</button></div>
+      <p class="managed">Grant access asks Entra for the missing permissions of the included sections in one window. Where your tenant does not allow user consent, Entra shows "Need admin approval": an admin then adds the permission to the app registration and grants admin consent.</p>
+      <div class="actions">
+        <button type="submit" class="primary">Save</button>
+        <button type="button" id="test" class="secondary">Test connection</button>
+      </div>
+    </form>
+    <p id="status" role="status"></p>
+    <h2>Account</h2>
+    <p id="account">Not signed in.</p>
+    <div class="actions">
+      <button type="button" id="signIn" class="primary">Sign in</button>
+      <button type="button" id="signOut" class="secondary" hidden>Sign out</button>
+    </div>
+    <p class="managed">Signing out drops the tokens in this page and in every open panel, and the next sign-in asks which account to use. To switch to another tenant, sign out, enter that tenant's IDs above, save, and sign in.</p>
+    <h2>Setup</h2>
+    <ol>
+      <li>In the Entra admin center, open App registrations and create a new registration (single tenant).</li>
+      <li>Add the platform <strong>Single-page application</strong> with this redirect URI: <code id="redirect"></code></li>
+      <li>Under API permissions, add the Microsoft Graph delegated permissions <code>DeviceManagementConfiguration.Read.All</code>, <code>DeviceManagementManagedDevices.Read.All</code>, <code>Device.Read.All</code>, <code>GroupMember.Read.All</code> and <code>User.Read.All</code>, then grant admin consent.</li>
+      <li>Do not add secrets or certificates. Leave implicit grant off.</li>
+      <li>Enter the application (client) ID and the directory (tenant) ID above, save, and test the connection.</li>
+    </ol>
+    <p class="managed">The extension only reads data. It keeps tokens for the lifetime of the panel or until you sign out, and caches profile settings and setting categories in this browser.</p>
+  </main>
+  <script src="options.js"></script>
+</body>
+</html>

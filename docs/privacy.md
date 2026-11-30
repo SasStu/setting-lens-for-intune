@@ -1,0 +1,56 @@
+# Setting Lens for Intune privacy policy
+
+Last updated: 2026-11-30
+
+Setting Lens for Intune is a side panel for Microsoft Edge and Google Chrome that shows the settings and assignments an Intune managed device receives, next to the Intune admin center. This policy describes what the extension reads, where it keeps it and where it sends it.
+
+## Summary
+
+- The extension has no server. The developer receives no data from it: no analytics, no telemetry, no crash reports, no ads.
+- It talks only to Microsoft Graph (`graph.microsoft.com`) and Microsoft Entra sign-in (`login.microsoftonline.com`), using the app registration and the account that you or your organization configure.
+- Microsoft Graph access is read-only.
+- Everything the extension reads stays in your browser, except what you export yourself to your downloads folder or clipboard.
+
+## What the extension reads
+
+- **Intune and Entra data through Microsoft Graph**, with your own delegated, read-only permissions: the device you have open in the admin center, its primary user, the groups used in assignments, configuration and compliance policies, update policies, apps and their install states, scripts and remediations (their settings and run results, never script bodies or script output), enrollment configurations, and app protection and app configuration policies. All calls are GET requests or read-only report and filter status queries; the extension never creates, changes or deletes anything in your tenant.
+- **The address of the admin center tab**, to find the id of the device you have open.
+- **The admin center's light or dark mode**: a small content script on `intune.microsoft.com` reads one class on the page body so the panel's Auto theme can follow it. It reads nothing else from the page and does not change the page.
+
+## Where data is kept
+
+- **Sign-in tokens** are held by the Microsoft Authentication Library (MSAL) in the panel's session storage and are gone when the panel closes. Tokens are never written to disk by the extension and never cached elsewhere.
+- **The name of the signed-in account** is kept in the extension's local storage, so that "Sign out" can stop silent sign-in until you sign in again. Sign out removes the tokens from every open panel and from the options page.
+- **A cache in IndexedDB** holds profile settings and setting definitions (refreshed when a profile changes) and the setting category list, kept separately per tenant. "Refresh" in the panel clears it. No tokens are cached.
+- **Settings** you enter in the options page (application id, tenant id or domain, cache hours, background tabs, the included sections) are kept in the browser's extension sync storage. If you use browser sync, the browser syncs them with your browser account like other extension settings. Settings pushed by your organization's policy are read from managed storage.
+- **The panel theme and the admin center mode** are kept in the extension's local storage.
+- **A report waiting for "Save as PDF"** is kept in the extension's session storage until the report page reads it, which removes it right away.
+
+## What is sent where
+
+- Requests for the data above go to Microsoft Graph, and sign-in goes to Microsoft Entra ID. Microsoft handles these requests under your organization's agreement with Microsoft.
+- Nothing is sent anywhere else.
+
+## Exports
+
+The Export menu writes a report of what the panel shows (device, user, group and policy names, settings, assignments and their states). It is written only to your browser's downloads folder or to the clipboard, and only when you choose an export. Secret setting values are always shown as `***`, and script bodies are never part of an export.
+
+## Secrets
+
+Secret setting values are always shown as `***`. In `.mobileconfig` files, keys named like a password, secret or token and the content of every certificate payload show as `***`; binary data shows as its size.
+
+## Removing data
+
+Closing the panel drops the sign-in tokens. "Sign out" in the options drops them everywhere and stops silent sign-in. "Refresh" clears the cache. Removing the extension removes all of its storage, including the cache and settings.
+
+## Children
+
+The extension is a tool for Intune administrators and is not directed at children.
+
+## Changes
+
+Changes to this policy are recorded in this file and in the [changelog](https://github.com/SasStu/setting-lens-for-intune/blob/main/CHANGELOG.md).
+
+## Contact
+
+Questions about this policy: open an issue in the project's repository, or use the contact details on the extension's store page.

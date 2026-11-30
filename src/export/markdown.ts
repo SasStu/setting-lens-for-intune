@@ -1,0 +1,56 @@
+import { PART_TEXT } from './html';
+import type { Report, ReportItem } from './report';
+
+/** One cell or inline text: Markdown syntax escaped, line breaks joined, a leading formula character guarded like the CSV. */
+export function md(v: unknown): string {
+  const text = String(v ?? '').replace(/\r?\n|\r/g, ' ').replace(/\\/g, '\\\\').replace(/([|`*_[\]<])/g, '\\$1');
+  return /^[=+\-@]/.test(text) ? `'${text}` : text;
+}
+/** Marks a source profile row under its setting (a downwards arrow with tip rightwards). */
+const SOURCE_MARK = String.fromCharCode(0x21b3);
+const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : 'unknown');
+const table = (head: string[], rows: string[][]) =>
+  [`| ${head.join(' | ')} |`, `| ${head.map(() => '---').join(' | ')} |`, ...rows.map((r) => `| ${r.join(' | ')} |`)].join('\n');
+// The <br> between lines of a cell is written here, never taken from data, so it is not escaped.
+const nameCell = (i: ReportItem) => [md(i.name), ...i.detail.map((d) =>
+  `${md(d.name)}${d.value ? `: ${md(d.value)}` : ''}${d.state ? `, ${md(d.state)}` : ''}${d.errorCode ? `, error code ${md(d.errorCode)}` : ''}`)].join('<br>');
+
+export function toMarkdown(r: Report): string {
+  const out: string[] = [
+    `# ${md(r.device.name)}`, '',
+    `${md(r.device.os)}. Primary user ${md(r.device.user)}. Serial ${md(r.device.serial)}. Last sync ${md(when(r.device.lastSync))}.`, '',
+    `Loaded ${md(when(r.loadedAt))}, exported ${md(when(r.exportedAt))} with Setting Lens for Intune.`, '',
+    r.counters.map((c) => `**${c.n}** ${md(c.label)}`).join(', '), '',
+  ];
+  if (r.filters.length > 0) out.push(`Filters: ${r.filters.map(md).join(', ')}`, '');
+  if (r.turnedOff.length > 0) out.push(`Turned off in options: ${r.turnedOff.map(md).join(', ')}.`, '');
+  out.push('## Settings', '');
+  if (r.settings.length === 0) out.push('No settings match.', '');
+  for (const g of r.settings) {
+    // Each source profile gets its own row under its setting. A Markdown viewer sizes columns by content, and one cell
+    // with every profile and its assignment squeezed the setting column to a word per line (live check).
+    out.push(`### ${md(g.category)}`, '', table(['Setting', 'Value', 'Outcome', 'Status', 'Assignment'], g.settings.flatMap((s) => [
+      [`**${md(s.name)}** (${md(s.scope)})`, md(s.value), md(s.outcome), md(s.status), ''],
+      ...s.sources.map((x) => [`${SOURCE_MARK} ${md(x.profile)} (${md(x.type)})`, md(x.value), '', md(x.status), x.via.map(md).join('; ')]),
+    ])), '');
+  }
+  out.push('## Assignments', '');
+  for (const p of r.sections) {
+    out.push(`### ${md(p.title)}`, '');
+    if (p.status !== 'loaded') { out.push(`${PART_TEXT[p.status]}${p.message ? ` ${md(p.message)}` : ''}`, ''); continue; }
+    if (p.note) out.push(md(p.note), '');
+    if (p.items.length > 0 || !p.note) {
+      out.push(p.items.length === 0 ? 'Nothing assigned matches.' : table(['Name', 'Type', 'Intent', 'Assignment', 'State'], p.items.map((i) => [
+        nameCell(i), md(i.type), md(i.intent), `${md(i.resolution)}${i.via.length > 0 ? ` (${i.via.map(md).join('; ')})` : ''}`,
+        `${md(i.state)}${i.errorCode ? `, error code ${md(i.errorCode)}` : ''}`,
+      ])), '');
+    }
+    for (const t of p.incomplete) out.push(`- ${md(t)}`);
+    if (p.incomplete.length > 0) out.push('');
+  }
+  out.push('## Issues', '');
+  if (r.issues.length === 0) out.push('No issues found in what was loaded.', '');
+  for (const g of r.issues) out.push(`### ${md(g.title)} (${g.entries.length})`, '', ...g.entries.map((e) => `- ${md(e.name)}: ${md(e.detail)}`), '');
+  if (r.incomplete.length > 0) out.push('## Incomplete data', '', ...r.incomplete.map((t) => `- ${md(t)}`), '');
+  return out.join('\n');
+}

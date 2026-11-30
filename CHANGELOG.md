@@ -1,0 +1,46 @@
+# Changelog
+
+All notable changes to Setting Lens for Intune are listed here. Versions follow [Semantic Versioning](https://semver.org/); the extension manifest takes its version from `package.json`.
+
+## 0.9.0 - 2026-11-30
+
+First release for Microsoft Edge Add-ons and the Chrome Web Store, and on GitHub Releases as a precompiled build for "Load unpacked" with a fixed extension id.
+
+- Named Setting Lens for Intune (was Intune RSOA, and Intune RSOP before that), after what sets it apart: search any setting and see which profiles set it.
+
+### Settings
+
+- Side panel next to the Intune admin center that shows every setting a device gets, rsop.msc style: the effective value, the profiles that set it, how each profile reaches the device (group, user or device, include or exclude, assignment filter), the reported status, conflicts and error codes.
+- Settings Catalog and Administrative Templates profiles, sorted like the Settings Catalog picker, with template profiles in their own root.
+- Legacy profiles: templates, Custom OMA-URI, older endpoint security templates and security baselines, and Windows update policies.
+- Search, filter chips (including Errors), "Show not reported", "Expand all" and "Collapse all".
+- Issues tab with conflicts, errors, settings that are not reported, resolution gaps and incomplete data.
+
+### Platforms
+
+- Windows, including Endpoint Privilege Management settings.
+- iOS/iPadOS and macOS: Settings Catalog (including Apple declarative settings), legacy templates, custom `.mobileconfig` profiles read per payload, and macOS preference files.
+- Android: Settings Catalog (Android Enterprise), legacy templates and Custom OMA-URI.
+- Linux: Settings Catalog, including custom configuration script profiles (run settings and size only, never the script body).
+- Devices with any other OS show a "Not supported" message that names the OS.
+
+### Assignments
+
+- Assignments tab with every assignment that reaches the device, in sections: Configuration, Compliance (including the built-in default compliance policy and per-setting compliance state), Updates, Apps (install state, dependencies and supersedence), Scripts and remediations (Windows platform scripts and remediations, macOS shell scripts and custom attributes, Linux script profiles), Enrollment (restrictions, device limits, enrollment status pages, Windows Hello, Autopilot, Apple enrollment types and automated device enrollment) and App protection (app protection and app configuration policies).
+- Sections that need an optional permission show "Needs permission" with "Grant access"; a failed section shows its error and "Retry" without affecting the others.
+- Sections in the options page: include or turn off Apps, App protection, Scripts and remediations, and Enrollment (a turned-off section is hidden completely, and exports name it), see whether each permission is granted, and grant the missing ones in one consent window.
+- Compliance, app protection, app configuration, enrollment status page and Autopilot settings also show in the Settings tab, in their own roots, never compared as conflicts.
+- "Open in admin center" links wherever the link form has been checked.
+
+### Export
+
+- Export menu: "Download HTML" (standalone page, light and dark, no scripts), "Download Markdown", "Save as PDF" (through the browser's print dialog), "Copy as Markdown" and "Copy settings as CSV".
+- Reports hold what the panel shows, with the active filters; secrets stay `***`.
+
+### Sign-in, settings and privacy
+
+- Uses your own Entra app registration with delegated, read-only Microsoft Graph permissions; nothing runs on a server.
+- Options page with "Test connection", "Sign in" and "Sign out"; sign out drops the tokens in every open panel and stops silent sign-in until you sign in again.
+- Managed extension settings (`clientId`, `tenantId`, `cacheHours`, `backgroundTabs`, `sections`) for deployment through Intune, shown locked in the options page.
+- Theme button (Auto, Dark, Light); Auto follows the admin center's light or dark mode.
+- Tokens only in session storage; a per-tenant IndexedDB cache that "Refresh" clears. See [docs/privacy.md](docs/privacy.md).

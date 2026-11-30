@@ -1,0 +1,181 @@
+# Setting Lens for Intune
+
+Setting Lens for Intune is a side panel for Microsoft Edge and Google Chrome that answers "which profile sets this?" for an Intune managed device (Windows, iOS/iPadOS, macOS, Android or Linux), right next to the Intune admin center: search any setting and see its effective value and every profile that sets it. It is a resultant set of settings and assignments, like rsop.msc: every setting the device gets, and every assignment that reaches it. Earlier names are listed in the [changelog](CHANGELOG.md).
+
+Website: https://settinglens.sastu-insights.com
+
+When a device page is open in the admin center, the panel lists every setting the device gets from Settings Catalog and Administrative Templates profiles. Settings are sorted like the Settings Catalog picker (categories and settings by name, child settings under their parent), with template profiles in their own root at the end. For each setting the panel shows the effective value, the profiles that set it, how each profile reaches the device (group, user or device, include or exclude, assignment filter), the reported status, conflicts and error codes. Settings that no profile reports for the device are hidden by default ("Show not reported" brings them back), and "Expand all" and "Collapse all" open or close the whole tree. Opening a branch with a single item opens it down to that item and its profiles. A theme button in the header switches between Auto (follows the browser), Dark and Light. An Issues tab collects conflicts, errors, settings that are not reported and resolution gaps (profiles Intune reports for the device although their assignments do not target it).
+
+The Assignments tab lists everything assigned to the device, in sections:
+
+- Configuration: the configuration profiles Intune reports for the device (and, with "Show not reported", every profile that targets it).
+- Compliance: compliance policies with their state on the device, the built-in default compliance policy, and each policy's settings with their state.
+- Updates: update rings, feature, quality and driver updates and Apple software update policies (their settings stay in the Settings tab).
+- Apps: required, available and uninstall assignments with the install state of the primary user on this device, and dependencies and supersedence when an app is opened.
+- Scripts and remediations: Windows platform scripts and remediations (detection and remediation result), macOS shell scripts and custom attributes, with the last run result, and Linux script profiles (also listed under Configuration).
+- Enrollment: enrollment restrictions, device limits, enrollment status pages and Windows Hello, with the winner by priority and what overrules the others, plus the Autopilot profile of a Windows device, and for iOS/iPadOS and macOS the Apple enrollment type (user-initiated enrollment) that wins by priority and the automated device enrollment profile.
+- App protection: app protection and app configuration policies for the primary user, with the apps on this device that applied them, and app configuration for managed devices.
+
+Configuration, Compliance, Updates, Enrollment and App protection load with the device, so their settings are in the Settings tab without opening anything. Apps, and Scripts and remediations, load when you open them ("Open to load"). While anything is still loading, the header shows a spinner and what is left. The device header and the tabs stay in view while the content scrolls. A section whose permission is missing shows "Needs permission" with a "Grant access" button; one that failed shows the error and "Retry"; other sections are not affected. Each item shows how it reaches the device (group, user or device, include or exclude, assignment filter), its state, error codes in red, and "Open in admin center" where the link form has been checked. The search box, the Errors chip and "Show not reported" work across every loaded section. The Errors counter and the Issues tab include errors from the sections loaded so far, and Issues names the sections not loaded yet. "Refresh" sends those sections back to "Open to load".
+
+Apps, App protection, Scripts and remediations, and Enrollment each need an added permission, and you choose whether to include them under Sections in the options page (all four are on by default). A section you turn off is hidden completely: not loaded, not listed, its settings left out of the Settings tab, the counters and Issues. Exports then name the turned-off sections in their header. The same block shows whether your account's token has each section's permission and grants the missing ones of the included sections with one "Grant access".
+
+The settings of compliance policies, app protection and app configuration policies, the winning enrollment status page and the Autopilot profile also show in the Settings tab, each policy in its own branch under the roots "Compliance policies", "App protection" and "Enrollment", once their section is loaded. They are never compared with configuration settings or with each other, so they never count as conflicts. Compliance settings carry their own state from Intune's per-setting compliance report; the others carry the policy's state with the PROFILE badge. A not compliant policy counts once in Errors and Issues, as its red settings.
+
+The Export menu (Settings and Assignments tabs) turns the device into one report: device, counters, the active filters, the settings with their sources, every assignment section (sections not loaded or still loading are named as such), Issues and Incomplete data, filtered as the panel shows them. "Download HTML" saves a standalone page that looks like the panel (light and dark): categories, sections and issue groups fold open and shut, settings and items open to show their sources and details, a toolbar has Expand all, Collapse all, a search and the theme button (Auto, Dark, Light), the Conflicts, Errors and Not reported counters show only those rows, and each Issues entry opens the setting or item it names; its one small script holds no report data, and without it the folding still works, "Download Markdown" a Markdown file with one table per category and section, and "Save as PDF" opens the report on an extension page with the browser's print dialog, where "Save as PDF" is a destination; pages break before Settings, Assignments and Issues, states print as text as well as color, and everything prints opened. "Copy as Markdown" puts the same report on the clipboard, and "Copy settings as CSV" copies the filtered settings as before. Files are named `SettingLens_<device>_<date>` and go to the browser's downloads folder.
+
+Screenshot description: a narrow panel with the device name, primary user, OS version and last sync at the top, counters for settings, conflicts, errors, not reported and resolution gaps, then a search box, filter chips and the settings tree. A conflicting setting is shown in red with both source profiles and their values underneath.
+
+### Platforms
+
+The device's OS picks what the panel reads:
+
+- Windows: Settings Catalog (including Endpoint Privilege Management), Administrative Templates, legacy templates, Custom OMA-URI, older endpoint security templates and baselines, and Windows update policies.
+- iOS/iPadOS and macOS: Settings Catalog (including Apple declarative settings) and legacy templates. Custom profiles are read from their `.mobileconfig` file: each payload type gets its own branch under "Custom (mobileconfig)" with its keys as settings. A key that a Settings Catalog profile also sets joins that setting as one more source, so different values show as a conflict. Payloads that add up across profiles (Wi-Fi, VPN, mail, certificates, managed login items, privacy preferences (TCC) and notification settings) are kept per profile and never compared. Signed and binary `.mobileconfig` files cannot be read; they show as "Contents not readable" and are listed under "Incomplete data". macOS preference files (custom app configuration) show their keys under "App preferences", one branch per bundle id.
+- Android: Settings Catalog (Android Enterprise), legacy templates (work profile, fully managed and dedicated, device administrator, AOSP) and Custom OMA-URI.
+- Linux: Settings Catalog, including custom configuration scripts. A script profile is listed as "Script" and shows its run settings and its size, never its body. Checked on one Ubuntu device; Linux per-setting status has not been seen yet.
+
+Assignments, assignment filters and the reported status work the same way on every platform. A conflict counts only profiles that reach the device: a profile that is excluded or filtered out, that Intune reports as not applicable, or that Intune does not report while it reports other profiles for the device (an Android Settings Catalog profile on a personally owned work profile device, for example) still shows its value but is not compared. With "Show not reported" (or "Only not reported") on, profiles Intune does not report are compared too, so a conflict between them shows. Admin center links exist for the profile kinds whose link form has been checked in the portal; others say "No admin center link for this profile type yet." Devices with any other OS get a "Not supported" message that names the OS.
+
+## Install
+
+Until the store listings are live, install the precompiled build from GitHub Releases:
+
+1. Download `setting-lens-for-intune-<version>-unpacked.zip` from the [latest release](https://github.com/SasStu/setting-lens-for-intune/releases/latest).
+2. Unzip it into a folder you keep, for example `%LOCALAPPDATA%\SettingLens`. The browser loads the extension from that folder every time it starts, so do not move or delete it.
+3. Open `edge://extensions` (or `chrome://extensions`), turn on Developer mode, click "Load unpacked" and pick the folder that holds `manifest.json`.
+4. Continue with [Setup](#setup). The precompiled build always has the id `ocmmcfgghgjollibdcoojhdioebpiobd`, so its redirect URI is `https://ocmmcfgghgjollibdcoojhdioebpiobd.chromiumapp.org/`.
+
+To update, unzip the new release over the same folder and click "Reload" on the extension's card. The id stays the same, so the app registration needs no change. The browser may remind you about developer mode extensions when it starts; store installs do not get that reminder.
+
+The release also has a `-store.zip`: the build for Edge Add-ons and the Chrome Web Store. It has no key, so if you load it unpacked its id depends on the folder it is in. Use the `-unpacked.zip` for daily use.
+
+### Your own extension id
+
+Every copy of the precompiled build has the same id. That is fine for most tenants: the id is public, and only the redirect URIs in your own app registration decide where a sign-in can return to. To give your copy an id of its own (for example to keep two app registrations apart, or to load two copies side by side), give it its own key. In PowerShell 7, with `$folder` set to the unzipped folder:
+
+```powershell
+$folder = "$env:LOCALAPPDATA\SettingLens"
+$rsa = [System.Security.Cryptography.RSA]::Create(2048)
+$spki = $rsa.ExportSubjectPublicKeyInfo()
+$key = [Convert]::ToBase64String($spki)
+$hash = [System.Security.Cryptography.SHA256]::HashData($spki)
+$id = -join ($hash[0..15] | ForEach-Object { [char](97 + ($_ -shr 4)); [char](97 + ($_ -band 15)) })
+$manifest = Join-Path $folder 'manifest.json'
+(Get-Content $manifest -Raw) -replace '"key":\s*"[^"]*"', "`"key`": `"$key`"" | Set-Content $manifest -NoNewline
+$key | Set-Content (Join-Path $folder '..\setting-lens-key.txt')
+"New id: $id"
+"Redirect URI: https://$id.chromiumapp.org/"
+```
+
+Then:
+
+1. If the extension is already loaded, remove it in `edge://extensions` (its options are stored under the old id and go with it), then load the folder again with "Load unpacked". The card shows the new id.
+2. Add the new redirect URI to your app registration (Setup step 2).
+3. After each update, put your key back before clicking "Reload": a new release's `manifest.json` carries the shared key again, and without yours the id switches back.
+
+   ```powershell
+   $folder = "$env:LOCALAPPDATA\SettingLens"
+   $key = (Get-Content (Join-Path $folder '..\setting-lens-key.txt') -Raw).Trim()
+   $manifest = Join-Path $folder 'manifest.json'
+   (Get-Content $manifest -Raw) -replace '"key":\s*"[^"]*"', "`"key`": `"$key`"" | Set-Content $manifest -NoNewline
+   ```
+
+Only the public key matters for an unpacked load, so the private key needs no keeping.
+
+When you build from source, run `npm run new-key` instead. It writes a new public key to `config/manifest-key.txt` and its id to `config/extension-id.txt` and prints the redirect URI; `npm run build` and `npm run build:release` then use it.
+
+## Setup
+
+The extension uses your own Entra app registration. Nothing runs on a server; the panel talks only to Microsoft Graph and Entra sign-in.
+
+1. In the Entra admin center, open App registrations and create a new registration (single tenant).
+2. Add the platform **Single-page application** with the redirect URI `https://<extension id>.chromiumapp.org/`. The options page shows the exact URI for the running extension.
+   - Unpacked builds (the precompiled release and `npm run build`) have the fixed id `ocmmcfgghgjollibdcoojhdioebpiobd`, derived from the public key in `config/manifest-key.txt` (the id is in `config/extension-id.txt`). To change it, see [Your own extension id](#your-own-extension-id).
+   - Store installs get a different id per store (Edge Add-ons and Chrome Web Store). Add one redirect URI per id you use.
+3. Under API permissions, add these Microsoft Graph **delegated** permissions and grant admin consent: `DeviceManagementConfiguration.Read.All`, `DeviceManagementManagedDevices.Read.All`, `Device.Read.All`, `GroupMember.Read.All`, `User.Read.All`.
+
+   Optional, per section (also delegated and read-only; without them only these sections show "Needs permission"):
+   - `DeviceManagementApps.Read.All`: Apps and App protection.
+   - `DeviceManagementScripts.Read.All`: Scripts and remediations.
+   - `DeviceManagementServiceConfig.Read.All`: Enrollment.
+
+   Grant admin consent for them too, or let users grant them with "Grant access" under Sections in the options page (or in the panel's section) where your tenant allows user consent. Sections you do not want can be turned off there instead; they then need no permission.
+4. Do not add secrets or certificates, and leave implicit grant off.
+5. Open the extension options, enter the application (client) ID and the directory (tenant) ID or domain, save, and click "Test connection".
+6. To drop the account or switch to another tenant, click "Sign out" under Account in the options. Open panels return to their sign-in screen. For another tenant, enter its IDs, save, and click "Sign in"; the sign-in window asks which account to use.
+
+## Development
+
+```powershell
+npm install
+npm test
+npm run typecheck
+npm run build
+npm run build:store
+npm run build:release
+npm run check
+```
+
+`npm run check` runs the release scans that tests do not cover: no en or em dashes, no manifest key or dev defaults in `dist/store`, a store manifest description of 132 characters at most, a `dist/release` key that gives the id in `config/extension-id.txt` and no dev defaults there, `config/local.json` not tracked, no old names and no private traces in the public files. GitHub Actions (`.github/workflows/ci.yml`) runs `npm ci`, typecheck, tests, the three builds and the check on every push to `main` and on pull requests.
+
+Extension icons: edit `assets/icons/icon-large.svg` (128 and 48 px) or `icon-small.svg` (32 and 16 px), then run `npm run icons` and commit the PNGs.
+
+`npm run build` writes:
+- `dist/extension`: the unpacked extension with the fixed key, not minified, with the `config/local.json` defaults. Load it through `edge://extensions` or `chrome://extensions` (Developer mode, "Load unpacked").
+
+`npm run build:release` writes `dist/release`: the same extension minified, with the fixed key and never with dev defaults. It is what the GitHub Release ships as the `-unpacked.zip`.
+- `dist/preview`: the panel rendered from synthetic fixture data, for layout checks without a tenant (`preview.html?w=320&theme=dark&open=all&tab=settings`; `phase=notSupported` and the other screen names show a message screen; `platform=ios`, `macos`, `android` or `linux` shows that platform's fixture device; `tab=assignments` opens the Assignments tab, `open=all` or `open=apps,scripts` loads and opens assignment sections, `state=needsPermission&section=apps` shows a section asking for its permission, `export=html` shows the HTML export of that state instead of the panel, `sections=apps,scripts` includes only those optional sections as if the options turned the others off).
+
+For development, put your own app registration in `config/local.json` (git-ignored). The dev build uses it as the options defaults:
+
+```json
+{ "clientId": "<application id>", "tenantId": "<tenant id or domain>" }
+```
+
+`npm run screenshots` (after `npm run build`) writes the store screenshots in `docs/store-screenshots/` from the preview page with headless Edge or Chrome.
+
+Tests use only synthetic data (`contoso.test`). Never commit tenant data, recorded responses or screenshots of a real tenant.
+
+## Deployment
+
+```powershell
+npm run build:store
+```
+
+`dist/store` has no fixed key, no defaults and is minified. Zip its contents and upload it to Edge Add-ons and the Chrome Web Store (unlisted is enough). CI uploads the zipped `dist/store` as the `setting-lens-store` build artifact. Pushing a tag `v<version>` (the version in `package.json`) runs `.github/workflows/release.yml`, which builds, runs the tests and the check, and publishes a GitHub Release with `setting-lens-for-intune-<version>-unpacked.zip` (`dist/release`: fixed key, no dev defaults), `setting-lens-for-intune-<version>-store.zip` and that version's CHANGELOG section as notes. The listing text, permission justifications and screenshots are in [docs/store-listing.md](docs/store-listing.md), the privacy policy in [docs/privacy.md](docs/privacy.md) (online at https://settinglens.sastu-insights.com/privacy) and the release notes in [CHANGELOG.md](CHANGELOG.md).
+
+Organizations can force-install the extension through Intune (`ExtensionInstallForcelist`) and push the settings as managed extension settings (the `3rdparty` extension policy). The keys are `clientId`, `tenantId`, `cacheHours`, `backgroundTabs` (admin center links open in background tabs unless it is `false`; users can turn it off in the options page) and `sections` (the optional sections the panel includes, a list of `apps`, `scripts`, `enrollment` and `appProtection`; missing means all four, an empty list none, and the sections left out are hidden completely); the schema is `managed-schema.json`. Values pushed by policy are shown locked in the options page.
+
+## Privacy and permissions
+
+- Graph access is read-only: GET calls plus the read-only report and filter status queries.
+- Script bodies and script or remediation output are never requested or shown. Remediation results are read from each remediation's own run states, which leave the output out; the per-device remediation call is not used because it always returns the output.
+- App protection reads the primary user's app registrations, and Apps reads the primary user's app install states on the device.
+- Browser permissions: `sidePanel`, `identity`, `storage`, and host access to `intune.microsoft.com` and `graph.microsoft.com` only. The extension does not change the admin center page. It reads the tab URL to find the device id, and a small content script reads whether the page is in light or dark mode (one class on the page body) so the panel's Auto theme can follow it; it reads nothing else from the page.
+- Tokens are held by MSAL in the panel's session storage and are gone when the panel closes. Reopening the panel signs in again without a window while the Entra session is valid. "Sign out" in the options drops the tokens in the options page and in every open panel, and stops sign-in without a window until you sign in again with the account picker. The name of the signed-in account is kept in the extension's local storage for this; the Entra session itself is not ended, so the account still appears in the picker.
+- The cache in IndexedDB holds profile settings (refreshed when a profile changes) and the setting category list, separated per tenant. "Refresh" clears it. No tokens are cached.
+- Secret setting values are always shown as `***`. In `.mobileconfig` files, keys named like a password, secret or token and the content of every certificate payload show as `***`; binary data shows as its size.
+- Profile files (`.mobileconfig`, preference files) are parsed in the panel as plain values and never inserted into the page as markup.
+- An export holds what the panel shows, including device, user, group and policy names; secrets stay `***` and script bodies are never in it. It is written only to the downloads folder or the clipboard. For "Save as PDF" the report waits in the extension's session storage until the report page reads it, which removes it right away.
+- Nothing is sent anywhere except Microsoft Graph and Entra sign-in.
+
+The full privacy policy is in [docs/privacy.md](docs/privacy.md) and online at https://settinglens.sastu-insights.com/privacy.
+
+## Limits of v1
+
+- Windows, iOS/iPadOS, macOS, Android and Linux devices (see Platforms). Other policy types are listed by name, status and assignment.
+- Per-setting status: when Intune's per-setting report has no row for a setting (for example a profile that is not applicable to the device, or a `.mobileconfig` key), the setting shows the profile's status with a dashed PROFILE badge. Linux and Apple declarative settings, and Android Settings Catalog profiles (they apply to corporate-owned devices; only a personally owned work profile device was checked), have not been checked on a real device yet.
+- Admin center links are verified for Android Enterprise Settings Catalog profiles and the personally owned work profile device restrictions and Wi-Fi templates. Other Android templates, macOS preference files, iOS VPN and macOS software update profiles have no link yet; their names show as text.
+- No comparison between devices, no snapshots.
+- Enrollment shows what wins now, not what applied when the device enrolled. Enrollment configuration types other than those listed under Enrollment above are not shown.
+- Linux has no apps or app protection; its scripts are Settings Catalog script profiles.
+- App install states come from the primary user's view of the device: a device without a primary user shows its apps as not reported, and install errors carry no error code.
+- Remediation results cost one paged call per remediation that targets the device. Gaps (a remediation Intune reports although its assignments do not target the device) are not detected.
+- Checked against fixtures only (not yet on a real device): Windows platform scripts, macOS shell script results, Apple automated enrollment, Windows and Android app protection.
+- Assignment items link to the admin center wherever the link form has been checked. These have no link: Windows Hello for Business (its pane has no address of its own), Android device administrator compliance policies (out of support), automated device enrollment profiles whose id starts with `ECV2_`, quality and driver update profiles (no form recorded yet), and the built-in default compliance policy.
+- Profile links for built-in Administrative Templates profiles are not verified yet (imported ADMX and Settings Catalog links are).
+
+## License
+
+MIT, see [LICENSE](LICENSE).

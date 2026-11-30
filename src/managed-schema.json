@@ -1,0 +1,10 @@
+{
+  "type": "object",
+  "properties": {
+    "clientId": { "title": "Application (client) ID", "description": "Client id of the Entra app registration (single-page application platform).", "type": "string" },
+    "tenantId": { "title": "Directory (tenant) ID", "description": "Tenant id or verified domain.", "type": "string" },
+    "cacheHours": { "title": "Category cache lifetime in hours", "description": "How long the Windows setting category list is cached.", "type": "integer" },
+    "backgroundTabs": { "title": "Open admin center links in background tabs", "description": "When false, profile and device links open in a new foreground tab. Default true.", "type": "boolean" },
+    "sections": { "title": "Included assignment sections", "description": "Optional assignment sections the panel includes: apps, scripts, enrollment, appProtection. Sections left out are hidden completely. Missing means all four; an empty list means none.", "type": "array", "items": { "type": "string", "enum": ["apps", "scripts", "enrollment", "appProtection"] } }
+  }
+}

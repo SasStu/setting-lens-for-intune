@@ -1,0 +1,27 @@
+# Setting Lens for Intune
+
+Search any Intune setting on a device and see which profiles set it, plus every assignment the device gets. A side panel for Microsoft Edge and Google Chrome, next to the Intune admin center, with read-only Microsoft Graph access.
+
+![Settings tab: a setting search with the profiles that set it](store-screenshots/01-settings.png)
+
+![Assignments tab: every assignment the device gets](store-screenshots/03-assignments.png)
+
+## Get it
+
+- Microsoft Edge Add-ons (link follows after review)
+- Chrome Web Store (link follows after review)
+- [GitHub Releases](https://github.com/SasStu/setting-lens-for-intune/releases/latest): the precompiled build for "Load unpacked" in Edge or Chrome ([how to install it](https://github.com/SasStu/setting-lens-for-intune#install))
+
+## Set up
+
+1. Create a single-tenant app registration in Entra with the platform **Single-page application** and the redirect URI that the extension's options page shows.
+2. Add the read-only, delegated Microsoft Graph permissions listed in the [README](https://github.com/SasStu/setting-lens-for-intune#setup) and grant admin consent.
+3. Open the extension's options, enter the client id and tenant id, and select "Test connection".
+
+## More
+
+- [README on GitHub](https://github.com/SasStu/setting-lens-for-intune#readme): what the panel shows, setup, permissions and limits
+- [Privacy policy](privacy.md)
+- [Graph notes](graph-notes.md): the Microsoft Graph and admin center behaviour the extension relies on
+
+Setting Lens for Intune is an independent project and is not affiliated with or endorsed by Microsoft.

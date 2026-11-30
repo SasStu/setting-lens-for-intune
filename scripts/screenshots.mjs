@@ -1,0 +1,72 @@
+// npm run screenshots: store screenshots (1280x800) from the preview page, run after npm run build.
+// They show only the synthetic contoso.test fixture data of dist/preview; never take store images from a real tenant.
+// Uses headless Edge or Chrome (set BROWSER to the executable to pick one) with a throwaway profile.
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const root = join(import.meta.dirname, '..');
+const preview = join(root, 'dist', 'preview');
+const out = join(root, 'docs', 'store-screenshots');
+if (!existsSync(join(preview, 'preview.js'))) throw new Error('dist/preview is missing: run npm run build first');
+
+const browser = [
+  process.env.BROWSER,
+  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+  'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  '/usr/bin/microsoft-edge',
+  '/usr/bin/google-chrome',
+  '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+].find((p) => p && existsSync(p));
+if (!browser) throw new Error('No Edge or Chrome found: set BROWSER to the browser executable');
+
+const W = 1280;
+const H = 800;
+const PANEL = 420;
+
+/** One store image: a caption on the left and one or more panels from preview.html on the right. */
+const shots = [
+  { file: '01-settings', theme: 'light', title: 'Which profile sets this?', lines: ['Search any setting and see its effective value on the device and every profile that sets it.', 'Each profile with its value, status and how it reaches the device. Conflicts are marked in red.'], panels: ['tab=settings&open=all&q=archive'] },
+  { file: '02-issues', theme: 'dark', title: 'Conflicts and errors at a glance', lines: ['The Issues tab collects conflicts, errors, settings that are not reported and resolution gaps.'], panels: ['tab=issues&open=all'] },
+  { file: '03-assignments', theme: 'light', title: 'Every assignment that reaches it', lines: ['Configuration, compliance, updates, apps, scripts and remediations, enrollment and app protection.', 'Each with its group, include or exclude, assignment filter and state.'], panels: ['tab=assignments&open=all'] },
+  { file: '04-platforms', theme: 'dark', title: 'Windows, Apple, Android and Linux', lines: ['iOS/iPadOS and macOS (including .mobileconfig payloads), Android Enterprise and Linux devices.'], panels: ['tab=settings&open=all&platform=macos', 'tab=settings&open=all&platform=android'] },
+  { file: '05-export', theme: 'light', title: 'Export the whole device', lines: ['HTML, Markdown, PDF or CSV, filtered as the panel shows it. Secrets stay masked.'], panels: ['tab=settings&open=all&export=html'], wide: true },
+];
+
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const page = (s) => {
+  const dark = s.theme === 'dark';
+  const width = s.wide ? 760 : PANEL;
+  // The wrapper clips the dashed right border that preview.html draws at the panel edge.
+  const frames = s.panels.map((q) => `<div class="frame" style="width:${width - 2}px"><iframe src="preview.html?w=${width}&theme=${s.theme}&${q}" width="${width}" height="${H - 48}"></iframe></div>`).join('');
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>
+html, body { margin: 0; width: ${W}px; height: ${H}px; overflow: hidden; }
+body { display: flex; align-items: center; gap: 40px; padding: 0 40px; box-sizing: border-box; font-family: "Segoe UI", system-ui, sans-serif;
+  background: ${dark ? 'linear-gradient(135deg, #10243e, #1b1b1f)' : 'linear-gradient(135deg, #e8f1fb, #f7f7f9)'}; color: ${dark ? '#f3f3f3' : '#1b1b1f'}; }
+.text { flex: 1; min-width: 0; }
+h1 { font-size: 40px; font-weight: 600; line-height: 1.15; margin: 0 0 20px; }
+p { font-size: 20px; line-height: 1.45; margin: 0 0 12px; opacity: .85; }
+.brand { font-size: 16px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; opacity: .7; margin-bottom: 16px; }
+.panels { display: flex; gap: 20px; }
+.frame { overflow: hidden; border-radius: 8px; box-shadow: 0 8px 28px #0005; background: ${dark ? '#1f1f1f' : '#fff'}; }
+iframe { display: block; border: 0; }
+</style></head><body><div class="text"><div class="brand">Setting Lens for Intune</div><h1>${esc(s.title)}</h1>${s.lines.map((l) => `<p>${esc(l)}</p>`).join('')}</div><div class="panels">${frames}</div></body></html>`;
+};
+
+mkdirSync(out, { recursive: true });
+const profile = mkdtempSync(join(tmpdir(), 'setting-lens-shots-'));
+try {
+  for (const s of shots) {
+    const html = join(preview, `store-${s.file}.html`);
+    writeFileSync(html, page(s));
+    const png = join(out, `${s.file}.png`);
+    execFileSync(browser, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check', `--user-data-dir=${profile}`,
+      `--window-size=${W},${H}`, '--force-device-scale-factor=1', '--virtual-time-budget=5000', `--screenshot=${png}`, pathToFileURL(html).href], { stdio: 'ignore' });
+    console.log(`wrote docs/store-screenshots/${s.file}.png`);
+  }
+} finally {
+  rmSync(profile, { recursive: true, force: true });
+}

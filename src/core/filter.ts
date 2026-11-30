@@ -1,0 +1,65 @@
+import { worstStatus } from './status';
+import type { Profile, Setting } from './types';
+
+export interface FilterState {
+  query: string;
+  conflicts: boolean;
+  errors: boolean;
+  notReported: boolean;
+  hideNotApplicable: boolean;
+  /** Off by default: settings that no profile reports for the device are hidden. */
+  showNotReported: boolean;
+}
+
+export const emptyFilter = (): FilterState => ({ query: '', conflicts: false, errors: false, notReported: false, hideNotApplicable: false, showNotReported: false });
+
+/**
+ * True when the user looks for something (search or a "show only" chip); the tree then opens every branch.
+ * Chips that only hide or show rows (Hide not applicable, Show not reported) leave the tree as it is.
+ */
+export function isFiltering(f: FilterState): boolean {
+  return f.query.trim() !== '' || f.conflicts || f.errors || f.notReported;
+}
+
+/** No profile reports this setting for the device (Intune shows nothing for it). */
+export function unreported(s: Setting): boolean {
+  return s.sources.length > 0 && s.sources.every((x) => x.reportedSummary === 'NotReported');
+}
+
+/**
+ * While not reported settings are shown ("Show not reported" or "Only not reported"), a conflict between profiles Intune
+ * does not report counts like any other: in the counters, the Conflicts chip, the Issues tab and the tree.
+ */
+export function withUnreportedConflicts(settings: Setting[], f: FilterState): Setting[] {
+  if (!f.showNotReported && !f.notReported) return settings;
+  return settings.map((s) => (s.unreportedConflict ? { ...s, outcome: 'Conflict', effectiveValue: 'Conflict' } : s));
+}
+
+export function settingMatches(s: Setting, f: FilterState): boolean {
+  if (!f.showNotReported && !f.notReported && !f.conflicts && unreported(s)) return false;
+  if (f.conflicts && s.outcome !== 'Conflict') return false;
+  if (f.errors && s.reported !== 'Error') return false;
+  if (f.notReported && s.reported !== 'NotReported') return false;
+  if (f.hideNotApplicable && s.reported === 'NotApplicable') return false;
+  const q = f.query.trim().toLowerCase();
+  if (!q) return true;
+  const texts = [s.displayName, s.effectiveValue, ...s.sources.flatMap((x) => [x.profileName, x.displayValue])];
+  return texts.some((t) => t.toLowerCase().includes(q));
+}
+
+export function filterSettings(settings: Setting[], f: FilterState): Setting[] {
+  return settings.filter((s) => settingMatches(s, f));
+}
+
+export interface ProfileFilter { query: string; errors: boolean; showNotReported: boolean }
+
+/** Assignments tab (profiles): search over name, type, assignment and reason; optional errors only; unreported profiles hidden unless asked. */
+export function filterProfiles(profiles: Profile[], f: ProfileFilter): Profile[] {
+  const q = f.query.trim().toLowerCase();
+  return profiles.filter((p) => {
+    if (!f.showNotReported && p.reported.length === 0) return false;
+    if (f.errors && worstStatus(p.reported.map((r) => r.status)) !== 'Error') return false;
+    if (!q) return true;
+    return [p.name, p.type, p.resolution, p.reason, ...p.via].some((t) => t.toLowerCase().includes(q));
+  });
+}

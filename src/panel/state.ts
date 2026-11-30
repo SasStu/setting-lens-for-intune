@@ -1,0 +1,115 @@
+import { emptyFilter, isFiltering, type FilterState } from '../core/filter';
+import { initialSections } from '../assign/sections';
+import type { DetailRow, SectionId, SectionState } from '../assign/types';
+import type { Model, ProfileType } from '../core/types';
+import type { Theme } from './theme';
+
+export type Phase = 'config' | 'noDevice' | 'signIn' | 'loading' | 'ready' | 'notSupported' | 'error';
+export type Tab = 'settings' | 'assignments' | 'issues';
+
+export interface ViewState {
+  phase: Phase;
+  message: string;
+  progress: string;
+  model: Model | null;
+  tab: Tab;
+  filter: FilterState;
+  expanded: Set<string>;
+  /** Categories the user closed while a filter is active; a filter opens every branch otherwise. */
+  collapsed: Set<string>;
+  /** A different device opened in the admin center; loaded only when the user asks. */
+  pendingDevice: string | null;
+  /** Assignments tab search and errors chip; "Show not reported" is shared with the settings tab. */
+  profileFilter: { query: string; errors: boolean };
+  loadedAt: string | null;
+  /** Load state of each assignment section; Configuration and Updates come from the model. */
+  sections: Record<SectionId, SectionState>;
+  /** Optional sections turned off in the options: never loaded, listed or counted. */
+  off: SectionId[];
+  openSections: Set<SectionId>;
+  /** Detail read when an item opens, by <section>:<id>; a string is the error. */
+  more: Map<string, DetailRow[] | string>;
+  theme: Theme;
+}
+
+export const initialState = (): ViewState => ({
+  phase: 'noDevice', message: '', progress: '', model: null, tab: 'settings', filter: emptyFilter(), expanded: new Set(), collapsed: new Set(), pendingDevice: null, profileFilter: { query: '', errors: false }, loadedAt: null, theme: 'auto',
+  sections: initialSections(), off: [], openSections: new Set<SectionId>(['configuration']), more: new Map(),
+});
+
+const isCategory = (id: string) => id.startsWith('cat:');
+
+/**
+ * Decides what a device id from the active tab means. The panel loads the first device by itself;
+ * after that it keeps what it shows and only offers another device, so browsing a policy or
+ * report page in the admin center never clears it.
+ */
+export function deviceSeen(s: ViewState, id: string | null, shownId: string | null): 'load' | 'offer' | 'none' {
+  if (!id) return 'none';
+  if (id === shownId) { s.pendingDevice = null; return 'none'; }
+  if (!shownId) { s.pendingDevice = null; return 'load'; }
+  s.pendingDevice = id;
+  return 'offer';
+}
+
+export function applyFilter(s: ViewState, patch: Partial<FilterState>): void {
+  s.filter = { ...s.filter, ...patch };
+  s.collapsed.clear();
+}
+
+/** Opens or closes a node. Opening also opens `chain`, the nodes below it that have no siblings (singleChildChain). */
+export function toggleNode(s: ViewState, id: string, chain: string[] = []): void {
+  const filtering = isFiltering(s.filter);
+  const isOpen = (x: string) => (isCategory(x) && filtering ? !s.collapsed.has(x) : s.expanded.has(x));
+  const setOpen = (x: string, open: boolean) => {
+    const set = isCategory(x) && filtering ? s.collapsed : s.expanded;
+    if (open === (set === s.expanded)) set.add(x);
+    else set.delete(x);
+  };
+  const opening = !isOpen(id);
+  setOpen(id, opening);
+  if (opening) for (const x of chain) setOpen(x, true);
+}
+
+export function expandAll(s: ViewState, categoryIds: string[]): void {
+  for (const id of categoryIds) s.expanded.add(id);
+  s.collapsed.clear();
+}
+
+export function collapseAll(s: ViewState, categoryIds: string[]): void {
+  for (const id of [...s.expanded]) if (isCategory(id)) s.expanded.delete(id);
+  s.collapsed = isFiltering(s.filter) ? new Set(categoryIds) : new Set();
+}
+
+export type ExportKind = 'html' | 'markdown' | 'pdf' | 'copyMarkdown' | 'copyCsv';
+export interface Actions {
+  signIn(): void;
+  refresh(): void;
+  openOptions(): void;
+  setTab(tab: Tab): void;
+  setFilter(patch: Partial<FilterState>): void;
+  toggle(id: string): void;
+  expandAll(): void;
+  collapseAll(): void;
+  loadPending(): void;
+  setProfileFilter(patch: Partial<ViewState['profileFilter']>): void;
+  /** The Export menu: the full device report as a file, a print dialog or the clipboard; CSV copies the filtered settings. */
+  exportAs(kind: ExportKind): void;
+  openProfile(id: string, type: ProfileType, name: string): void;
+  openDevice(id: string): void;
+  reveal(key: string): void;
+  cycleTheme(): void;
+  /** Opens or closes a section and loads a lazy one the first time; with 'open' it only opens. */
+  openSection(id: SectionId, only?: 'open'): void;
+  retrySection(id: SectionId): void;
+  /** The consent window must come from a click. */
+  grantSection(id: SectionId): void;
+  openItem(section: SectionId, id: string): void;
+  /** Shows an item in the Assignments tab: opens its section and the item, and scrolls to it. */
+  revealItem(section: SectionId, id: string): void;
+}
+
+export const noActions = (): Actions => ({
+  signIn() {}, refresh() {}, openOptions() {}, setTab() {}, setFilter() {}, toggle() {}, expandAll() {}, collapseAll() {}, loadPending() {}, setProfileFilter() {}, exportAs() {}, openProfile() {}, openDevice() {}, reveal() {}, cycleTheme() {},
+  openSection() {}, retrySection() {}, grantSection() {}, openItem() {}, revealItem() {},
+});
