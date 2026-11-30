@@ -1,8 +1,9 @@
-// npm run screenshots: store screenshots (1280x800) from the preview page, run after npm run build.
+// npm run screenshots: store screenshots (1280x800) and the two promotional tiles (440x280, 1400x560) from the preview page,
+// run after npm run build.
 // They show only the synthetic contoso.test fixture data of dist/preview; never take store images from a real tenant.
 // Uses headless Edge or Chrome (set BROWSER to the executable to pick one) with a throwaway profile.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -34,22 +35,40 @@ const shots = [
   { file: '03-assignments', theme: 'light', title: 'Every assignment that reaches it', lines: ['Configuration, compliance, updates, apps, scripts and remediations, enrollment and app protection.', 'Each with its group, include or exclude, assignment filter and state.'], panels: ['tab=assignments&open=all'] },
   { file: '04-platforms', theme: 'dark', title: 'Windows, Apple, Android and Linux', lines: ['iOS/iPadOS and macOS (including .mobileconfig payloads), Android Enterprise and Linux devices.'], panels: ['tab=settings&open=all&platform=macos', 'tab=settings&open=all&platform=android'] },
   { file: '05-export', theme: 'light', title: 'Export the whole device', lines: ['HTML, Markdown, PDF or CSV, filtered as the panel shows it. Secrets stay masked.'], panels: ['tab=settings&open=all&export=html'], wide: true },
+  /** Promotional tiles: the small one has no panel, which would be unreadable at that size. */
+  { file: 'promo-small-440x280', theme: 'light', w: 440, h: 280, tile: true, title: 'Which profile sets this?' },
+  { file: 'promo-large-1400x560', theme: 'light', w: 1400, h: 560, big: true, title: 'Which profile sets this?', lines: ['Search any Intune setting on a device and see which profiles set it.'], panels: ['tab=settings&open=all&q=archive'] },
 ];
+
+const icon = readFileSync(join(root, 'assets', 'icons', 'icon-large.svg'), 'utf8').trim();
 
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const page = (s) => {
   const dark = s.theme === 'dark';
+  const w = s.w ?? W;
+  const h = s.h ?? H;
+  const background = dark ? 'linear-gradient(135deg, #10243e, #1b1b1f)' : 'linear-gradient(135deg, #e8f1fb, #f7f7f9)';
+  if (s.tile) {
+    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>
+html, body { margin: 0; width: ${w}px; height: ${h}px; overflow: hidden; }
+body { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; font-family: "Segoe UI", system-ui, sans-serif;
+  background: ${background}; color: ${dark ? '#f3f3f3' : '#1b1b1f'}; }
+svg { width: 88px; height: 88px; margin-bottom: 14px; }
+.name { font-size: 28px; font-weight: 600; line-height: 1.2; margin-bottom: 10px; }
+.claim { font-size: 24px; line-height: 1.2; opacity: .8; }
+</style></head><body>${icon}<div class="name">Setting Lens for Intune</div><div class="claim">${esc(s.title)}</div></body></html>`;
+  }
   const width = s.wide ? 760 : PANEL;
   // The wrapper clips the dashed right border that preview.html draws at the panel edge.
-  const frames = s.panels.map((q) => `<div class="frame" style="width:${width - 2}px"><iframe src="preview.html?w=${width}&theme=${s.theme}&${q}" width="${width}" height="${H - 48}"></iframe></div>`).join('');
+  const frames = s.panels.map((q) => `<div class="frame" style="width:${width - 2}px"><iframe src="preview.html?w=${width}&theme=${s.theme}&${q}" width="${width}" height="${h - 48}"></iframe></div>`).join('');
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>
-html, body { margin: 0; width: ${W}px; height: ${H}px; overflow: hidden; }
-body { display: flex; align-items: center; gap: 40px; padding: 0 40px; box-sizing: border-box; font-family: "Segoe UI", system-ui, sans-serif;
-  background: ${dark ? 'linear-gradient(135deg, #10243e, #1b1b1f)' : 'linear-gradient(135deg, #e8f1fb, #f7f7f9)'}; color: ${dark ? '#f3f3f3' : '#1b1b1f'}; }
+html, body { margin: 0; width: ${w}px; height: ${h}px; overflow: hidden; }
+body { display: flex; align-items: center; gap: ${s.big ? 64 : 40}px; padding: 0 ${s.big ? 64 : 40}px; box-sizing: border-box; font-family: "Segoe UI", system-ui, sans-serif;
+  background: ${background}; color: ${dark ? '#f3f3f3' : '#1b1b1f'}; }
 .text { flex: 1; min-width: 0; }
-h1 { font-size: 40px; font-weight: 600; line-height: 1.15; margin: 0 0 20px; }
-p { font-size: 20px; line-height: 1.45; margin: 0 0 12px; opacity: .85; }
-.brand { font-size: 16px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; opacity: .7; margin-bottom: 16px; }
+h1 { font-size: ${s.big ? 60 : 40}px; font-weight: 600; line-height: 1.15; margin: 0 0 20px; }
+p { font-size: ${s.big ? 26 : 20}px; line-height: 1.45; margin: 0 0 12px; opacity: .85; }
+.brand { font-size: ${s.big ? 20 : 16}px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; opacity: .7; margin-bottom: 16px; }
 .panels { display: flex; gap: 20px; }
 .frame { overflow: hidden; border-radius: 8px; box-shadow: 0 8px 28px #0005; background: ${dark ? '#1f1f1f' : '#fff'}; }
 iframe { display: block; border: 0; }
@@ -64,7 +83,7 @@ try {
     writeFileSync(html, page(s));
     const png = join(out, `${s.file}.png`);
     execFileSync(browser, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check', `--user-data-dir=${profile}`,
-      `--window-size=${W},${H}`, '--force-device-scale-factor=1', '--virtual-time-budget=5000', `--screenshot=${png}`, pathToFileURL(html).href], { stdio: 'ignore' });
+      `--window-size=${s.w ?? W},${s.h ?? H}`, '--force-device-scale-factor=1', '--virtual-time-budget=5000', `--screenshot=${png}`, pathToFileURL(html).href], { stdio: 'ignore' });
     console.log(`wrote docs/store-screenshots/${s.file}.png`);
   }
 } finally {

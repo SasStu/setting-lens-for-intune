@@ -1,6 +1,6 @@
 # Store listing: Edge Add-ons and Chrome Web Store
 
-Text to paste into the store dashboards for version 0.9.0. Upload `dist/store` (from `npm run build:store`) as a zip of its contents. Screenshots (1280x800, the size both stores accept) are in `docs/store-screenshots/`. They show only the synthetic `contoso.test` data of the preview page; regenerate them with `npm run build` and then `npm run screenshots` (headless Edge or Chrome; set `BROWSER` to pick one). Never take store images from a real tenant.
+Text to paste into the store dashboards for version 0.9.0. Upload `dist/store` (from `npm run build:store`) as a zip of its contents. Screenshots (1280x800, the size both stores accept) are in `docs/store-screenshots/`, with the two promotional tiles: `promo-small-440x280.png` (small promotional tile, 440x280) and `promo-large-1400x560.png` (marquee or large promotional tile, 1400x560). They show only the synthetic `contoso.test` data of the preview page; regenerate them with `npm run build` and then `npm run screenshots`, which writes the tiles too (headless Edge or Chrome; set `BROWSER` to pick one). Never take store images from a real tenant.
 
 ## Name
 
