@@ -59,10 +59,10 @@ Show the settings and assignments that a Microsoft Intune managed device receive
 ## Permission justifications
 
 - `sidePanel`: The extension's whole interface is a side panel that opens next to the Intune admin center and shows the device that is open there.
-- `identity`: Used for `chrome.identity.launchWebAuthFlow` to sign the user in to Microsoft Entra ID with their own app registration (authorization code flow with PKCE), and `getRedirectURL` to show the redirect URI the admin must register. No Google account data is used.
-- `storage`: Keeps the options (application id, tenant id, cache hours, background tabs) in sync storage, reads settings an organization pushes through managed storage, keeps the theme and the signed-in account name in local storage so "Sign out" can stop silent sign-in, and hands a report to the "Save as PDF" page through session storage, which deletes it once read.
+- `identity`: Used for `chrome.identity.launchWebAuthFlow` to sign the user in to Microsoft Entra ID with their own app registration (authorization code flow with PKCE), and `getRedirectURL` to show the redirect URI the admin must register. No Google or Microsoft account data is sent anywhere other than Microsoft Entra ID and Microsoft Graph.
+- `storage`: Keeps the options (application id, tenant id, cache hours, background tabs, included sections) in sync storage, reads settings an organization pushes through managed storage, keeps the theme and the signed-in account name in local storage so "Sign out" can stop silent sign-in, and hands a report to the "Save as PDF" page through session storage, which deletes it once read.
 - `https://intune.microsoft.com/*`: The panel reads the address of the admin center tab to find the id of the device that is open. A content script on this host reads only whether the page is in light or dark mode (one class on the body) so the panel's Auto theme can follow it. It does not read page content and does not change the page.
-- `https://graph.microsoft.com/*`: All data comes from Microsoft Graph with read-only delegated permissions (GET requests and read-only report and filter status queries): the device, its user and groups, policies, apps, scripts, enrollment and app protection configuration.
+- `https://graph.microsoft.com/*`: All data comes from Microsoft Graph with read-only delegated permissions (GET requests and read-only report and filter status queries): the device, its user and groups, policies, apps, scripts, enrollment and app protection configuration. The access token is sent only to graph.microsoft.com.
 
 ## Remote code
 
