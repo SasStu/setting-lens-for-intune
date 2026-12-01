@@ -1,5 +1,5 @@
 // npm run check: release scans that tests do not cover. Run after npm run build:store.
-// 1. No en dash or em dash in source, tests, docs (with the privacy policy), scripts, the README, CHANGELOG or LICENSE (house style).
+// 1. No en dash or em dash in source, tests, docs (with the privacy policy), scripts, deploy, the README, CHANGELOG or LICENSE (house style).
 // 2. The store build has no manifest key and no dev defaults (both belong to the unpacked dev build only),
 //    and its description fits the stores' 132 character limit. The release build, when built, has the key that gives
 //    the id in config/extension-id.txt and no dev defaults either.
@@ -22,7 +22,7 @@ const walk = (dir) => readdirSync(dir).flatMap((f) => {
   const p = join(dir, f);
   return statSync(p).isDirectory() ? walk(p) : [p];
 });
-for (const p of [...['src', 'tests', 'docs', 'scripts', '.github'].flatMap((d) => (existsSync(join(root, d)) ? walk(join(root, d)) : [])), ...['README.md', 'CHANGELOG.md', 'LICENSE'].map((f) => join(root, f)).filter(existsSync)]) {
+for (const p of [...['src', 'tests', 'docs', 'scripts', 'deploy', '.github'].flatMap((d) => (existsSync(join(root, d)) ? walk(join(root, d)) : [])), ...['README.md', 'CHANGELOG.md', 'LICENSE'].map((f) => join(root, f)).filter(existsSync)]) {
   if (/\.(png|ico)$/.test(p)) continue;
   if (DASH.test(readFileSync(p, 'utf8'))) problems.push(`en or em dash in ${p.slice(root.length + 1)}`);
 }
