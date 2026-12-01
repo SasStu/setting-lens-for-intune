@@ -18,6 +18,14 @@ Search any Intune setting on a device and see which profiles set it, plus every 
 2. Add the read-only, delegated Microsoft Graph permissions listed in the [README](https://github.com/SasStu/setting-lens-for-intune#setup) and grant admin consent.
 3. Open the extension's options, enter the client id and tenant id, and select "Test connection".
 
+## Example exports
+
+What an export of the synthetic Contoso test device looks like:
+
+- [HTML](examples/SettingLens_CONTOSO-PC-001_example.html){:target="_blank" rel="noopener"}: the whole device as one page with search, folding and dark mode
+- [PDF](examples/SettingLens_CONTOSO-PC-001_example.pdf){:target="_blank" rel="noopener"}
+- [Markdown](https://github.com/SasStu/setting-lens-for-intune/blob/main/docs/examples/SettingLens_CONTOSO-PC-001_example.md){:target="_blank" rel="noopener"}, shown on GitHub, which renders the tables
+
 ## More
 
 - [README on GitHub](https://github.com/SasStu/setting-lens-for-intune#readme): what the panel shows, setup, permissions and limits
