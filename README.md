@@ -39,7 +39,11 @@ Assignments, assignment filters and the reported status work the same way on eve
 
 ## Install
 
-Until the store listings are live, install the precompiled build from GitHub Releases:
+Install Setting Lens for Intune from the [Chrome Web Store](https://chromewebstore.google.com/detail/setting-lens-for-intune/laffggcndpfiefkcphfdmndahkibldab). Microsoft Edge can install it from there too, after you allow extensions from other stores when Edge asks. The Microsoft Edge Add-ons listing is in review; its link follows once it is published. Then continue with [Setup](#setup).
+
+### Precompiled build from GitHub
+
+When you can't install from a store (for example because a browser policy blocks store installs, or to try a release before it reaches the stores), install the precompiled build from GitHub Releases:
 
 1. Download `setting-lens-for-intune-<version>-unpacked.zip` from the [latest release](https://github.com/SasStu/setting-lens-for-intune/releases/latest).
 2. Unzip it into a folder you keep, for example `%LOCALAPPDATA%\SettingLens`. The browser loads the extension from that folder every time it starts, so do not move or delete it.
@@ -92,7 +96,10 @@ The extension uses your own Entra app registration. Nothing runs on a server; th
 1. In the Entra admin center, open App registrations and create a new registration (single tenant).
 2. Add the platform **Single-page application** with the redirect URI `https://<extension id>.chromiumapp.org/`. The options page shows the exact URI for the running extension.
    - Unpacked builds (the precompiled release and `npm run build`) have the fixed id `ocmmcfgghgjollibdcoojhdioebpiobd`, derived from the public key in `config/manifest-key.txt` (the id is in `config/extension-id.txt`). To change it, see [Your own extension id](#your-own-extension-id).
-   - Store installs get a different id per store (Edge Add-ons and Chrome Web Store). Add one redirect URI per id you use.
+   - Each store and the GitHub build give the extension a different id. Add one redirect URI for each one you use:
+     - Chrome Web Store (also when Edge installs from there): `https://laffggcndpfiefkcphfdmndahkibldab.chromiumapp.org/`
+     - Microsoft Edge Add-ons: `https://mgdllinncocoihfghcaeaegklackdjhj.chromiumapp.org/`
+     - GitHub build: `https://ocmmcfgghgjollibdcoojhdioebpiobd.chromiumapp.org/`
 3. Under API permissions, add these Microsoft Graph **delegated** permissions and grant admin consent: `DeviceManagementConfiguration.Read.All`, `DeviceManagementManagedDevices.Read.All`, `Device.Read.All`, `GroupMember.Read.All`, `User.Read.All`.
 
    Optional, per section (also delegated and read-only; without them only these sections show "Needs permission"):

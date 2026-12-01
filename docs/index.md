@@ -8,9 +8,9 @@ Search any Intune setting on a device and see which profiles set it, plus every 
 
 ## Get it
 
+- [Chrome Web Store](https://chromewebstore.google.com/detail/setting-lens-for-intune/laffggcndpfiefkcphfdmndahkibldab), for Google Chrome and Microsoft Edge
 - Microsoft Edge Add-ons (link follows after review)
-- Chrome Web Store (link follows after review)
-- [GitHub Releases](https://github.com/SasStu/setting-lens-for-intune/releases/latest): the precompiled build for "Load unpacked" in Edge or Chrome ([how to install it](https://github.com/SasStu/setting-lens-for-intune#install))
+- [GitHub Releases](https://github.com/SasStu/setting-lens-for-intune/releases/latest): when you can't install from a store, the precompiled build for "Load unpacked" in Edge or Chrome ([how to install it](https://github.com/SasStu/setting-lens-for-intune#install))
 
 ## Set up
 
