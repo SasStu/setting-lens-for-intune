@@ -7,18 +7,20 @@ export interface FilterState {
   errors: boolean;
   notReported: boolean;
   hideNotApplicable: boolean;
+  /** Show only settings that two or more profiles set (same value or not). */
+  multipleProfiles: boolean;
   /** Off by default: settings that no profile reports for the device are hidden. */
   showNotReported: boolean;
 }
 
-export const emptyFilter = (): FilterState => ({ query: '', conflicts: false, errors: false, notReported: false, hideNotApplicable: false, showNotReported: false });
+export const emptyFilter = (): FilterState => ({ query: '', conflicts: false, errors: false, notReported: false, hideNotApplicable: false, multipleProfiles: false, showNotReported: false });
 
 /**
  * True when the user looks for something (search or a "show only" chip); the tree then opens every branch.
  * Chips that only hide or show rows (Hide not applicable, Show not reported) leave the tree as it is.
  */
 export function isFiltering(f: FilterState): boolean {
-  return f.query.trim() !== '' || f.conflicts || f.errors || f.notReported;
+  return f.query.trim() !== '' || f.conflicts || f.errors || f.notReported || f.multipleProfiles;
 }
 
 /** No profile reports this setting for the device (Intune shows nothing for it). */
@@ -35,10 +37,16 @@ export function withUnreportedConflicts(settings: Setting[], f: FilterState): Se
   return settings.map((s) => (s.unreportedConflict ? { ...s, outcome: 'Conflict', effectiveValue: 'Conflict' } : s));
 }
 
+/** How many distinct profiles set this setting; several sources of one profile count once. */
+export function profileCount(s: Setting): number {
+  return new Set(s.sources.map((x) => x.profileId)).size;
+}
+
 export function settingMatches(s: Setting, f: FilterState): boolean {
   if (!f.showNotReported && !f.notReported && !f.conflicts && unreported(s)) return false;
   if (f.conflicts && s.outcome !== 'Conflict') return false;
   if (f.errors && s.reported !== 'Error') return false;
+  if (f.multipleProfiles && profileCount(s) < 2) return false;
   if (f.notReported && s.reported !== 'NotReported') return false;
   if (f.hideNotApplicable && s.reported === 'NotApplicable') return false;
   const q = f.query.trim().toLowerCase();

@@ -76,16 +76,19 @@ iframe { display: block; border: 0; }
 };
 
 mkdirSync(out, { recursive: true });
-const profile = mkdtempSync(join(tmpdir(), 'setting-lens-shots-'));
-try {
-  for (const s of shots) {
-    const html = join(preview, `store-${s.file}.html`);
-    writeFileSync(html, page(s));
-    const png = join(out, `${s.file}.png`);
+for (const s of shots) {
+  const html = join(preview, `store-${s.file}.html`);
+  writeFileSync(html, page(s));
+  const png = join(out, `${s.file}.png`);
+  rmSync(png, { force: true });
+  // A fresh profile per image: a headless Edge can outlive its screenshot, and a second start on its profile writes nothing.
+  const profile = mkdtempSync(join(tmpdir(), 'setting-lens-shots-'));
+  try {
     execFileSync(browser, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check', `--user-data-dir=${profile}`,
       `--window-size=${s.w ?? W},${s.h ?? H}`, '--force-device-scale-factor=1', '--virtual-time-budget=5000', `--screenshot=${png}`, pathToFileURL(html).href], { stdio: 'ignore' });
-    console.log(`wrote docs/store-screenshots/${s.file}.png`);
+  } finally {
+    try { rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 }); } catch { /* a profile still in use is left in the temp folder */ }
   }
-} finally {
-  rmSync(profile, { recursive: true, force: true });
+  if (!existsSync(png)) throw new Error(`the browser wrote no docs/store-screenshots/${s.file}.png`);
+  console.log(`wrote docs/store-screenshots/${s.file}.png`);
 }

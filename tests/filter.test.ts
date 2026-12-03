@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emptyFilter, filterProfiles, filterSettings, isFiltering, withUnreportedConflicts } from '../src/core/filter';
+import { emptyFilter, filterProfiles, filterSettings, isFiltering, profileCount, withUnreportedConflicts } from '../src/core/filter';
 import { buildModel } from '../src/core/model';
 import { fixtureRaw } from '../src/dev/fixture';
 
@@ -53,6 +53,25 @@ describe('filterSettings', () => {
   it('shows not reported settings with the Not reported chip even when they are hidden by default', async () => {
     const all = await settings();
     expect(filterSettings(all, { ...emptyFilter(), notReported: true })).toHaveLength(2);
+  });
+  it('shows only settings set by multiple profiles: duplicates and conflicts, sources of one profile counted once', async () => {
+    const base = (await settings())[0];
+    const src = (profileId: string) => ({ ...base.sources[0], profileId, reportedSummary: 'Succeeded' as const });
+    const dup = { ...base, displayName: 'dup', outcome: 'Duplicate' as const, sources: [src('p1'), src('p2')] };
+    const conflict = { ...base, displayName: 'conflict', outcome: 'Conflict' as const, sources: [src('p1'), src('p3')] };
+    const single = { ...base, displayName: 'single', outcome: 'Single' as const, sources: [src('p1')] };
+    const sameProfile = { ...base, displayName: 'same', outcome: 'Duplicate' as const, sources: [src('p4'), src('p4')] };
+    expect([dup, conflict, single, sameProfile].map(profileCount)).toEqual([2, 2, 1, 1]);
+    expect(names(filterSettings([dup, conflict, single, sameProfile], { ...every(), multipleProfiles: true }))).toEqual(['conflict', 'dup']);
+    expect(filterSettings([dup, conflict, single, sameProfile], every())).toHaveLength(4);
+    expect(emptyFilter().multipleProfiles).toBe(false);
+    expect(isFiltering({ ...emptyFilter(), multipleProfiles: true })).toBe(true);
+  });
+  it('narrows only what is shown: unreported settings stay hidden by default', async () => {
+    const all = await settings();
+    const shown = filterSettings(all, { ...emptyFilter(), multipleProfiles: true });
+    expect(shown.length).toBeGreaterThan(0);
+    expect(shown.every((s) => profileCount(s) >= 2 && s.sources.some((x) => x.reportedSummary !== 'NotReported'))).toBe(true);
   });
   it('hides NotApplicable', async () => {
     const all = await settings();

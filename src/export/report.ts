@@ -97,7 +97,7 @@ export function buildReport(state: ViewState, now: Date): Report {
   const f = state.filter;
   const filters = [
     f.query.trim() ? `Search settings: "${f.query.trim()}"` : '',
-    f.conflicts ? 'Only conflicts' : '', f.errors ? 'Only errors' : '', f.notReported ? 'Only not reported' : '',
+    f.conflicts ? 'Only conflicts' : '', f.multipleProfiles ? 'Only settings set by multiple profiles' : '', f.errors ? 'Only errors' : '', f.notReported ? 'Only not reported' : '',
     f.hideNotApplicable ? 'Hide not applicable' : '', f.showNotReported ? 'Show not reported' : '',
     state.profileFilter.query.trim() ? `Search assignments: "${state.profileFilter.query.trim()}"` : '',
     state.profileFilter.errors ? 'Assignments with errors only' : '',

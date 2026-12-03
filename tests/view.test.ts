@@ -150,6 +150,24 @@ describe('render', () => {
     expect(root.querySelector('[data-chip="showNotReported"]')!.textContent).toBe(`Show not reported · ${nr}`);
   });
 
+  it('has a Multiple profiles chip after Conflicts with its count, and toggles it', async () => {
+    const s = await ready();
+    const m = s.model!;
+    const setFilter = vi.fn();
+    render(root, s, { ...noActions(), setFilter });
+    const n = m.settings.filter((x) => new Set(x.sources.map((src) => src.profileId)).size >= 2).length;
+    expect(n).toBeGreaterThan(0);
+    const keys = [...root.querySelectorAll<HTMLElement>('[data-chip]')].map((c) => c.dataset.chip);
+    expect(keys.slice(0, 2)).toEqual(['conflicts', 'multipleProfiles']);
+    const chip = root.querySelector<HTMLButtonElement>('[data-chip="multipleProfiles"]')!;
+    expect(chip.textContent).toBe(`Multiple profiles · ${n}`);
+    expect(chip.getAttribute('aria-pressed')).toBe('false');
+    chip.click();
+    expect(setFilter).toHaveBeenCalledWith({ multipleProfiles: true });
+    render(root, { ...s, filter: { ...s.filter, multipleProfiles: true } }, noActions());
+    expect(root.querySelector('[data-chip="multipleProfiles"]')!.getAttribute('aria-pressed')).toBe('true');
+  });
+
   it('wraps search in a search box and groups the tree tools', async () => {
     const s = await ready();
     render(root, s, noActions());

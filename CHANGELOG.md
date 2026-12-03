@@ -2,6 +2,12 @@
 
 All notable changes to Setting Lens for Intune are listed here. Versions follow [Semantic Versioning](https://semver.org/); the extension manifest takes its version from `package.json`.
 
+## Unreleased
+
+### Settings
+
+- A "Multiple profiles" chip shows only the settings that two or more profiles set, whether their values agree or conflict, with the number of such settings. The export names it among the active filters.
+
 ## 0.9.0 - 2026-11-30
 
 First release for Microsoft Edge Add-ons and the Chrome Web Store, and on GitHub Releases as a precompiled build for "Load unpacked" with a fixed extension id.

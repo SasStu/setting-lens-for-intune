@@ -1,5 +1,5 @@
 import { ASSIGNMENT_ROOTS, TEMPLATE_ROOTS, ZERO_GUID } from '../core/constants';
-import { emptyFilter, filterProfiles, filterSettings, isFiltering, unreported, withUnreportedConflicts, type FilterState } from '../core/filter';
+import { emptyFilter, filterProfiles, filterSettings, isFiltering, profileCount, unreported, withUnreportedConflicts, type FilterState } from '../core/filter';
 import { worstStatus } from '../core/status';
 import { buildTree, totalCounts, type Counts, type TreeCategory, type TreeNode, type TreeSetting } from '../core/tree';
 import type { Model, Profile, ProfileType, Setting, Source, Status, StatusFrom } from '../core/types';
@@ -188,6 +188,7 @@ function settingsTab(state: ViewState, m: Model, a: Actions): HTMLElement {
   const chip = (label: string, key: keyof Omit<FilterState, 'query'>, n?: number) =>
     h('button', { class: 'chip', 'data-chip': key, 'aria-pressed': String(state.filter[key]), onclick: () => a.setFilter({ [key]: !state.filter[key] } as Partial<FilterState>) }, n === undefined ? label : `${label} · ${n}`);
   const notApplicable = m.settings.filter((s) => s.reported === 'NotApplicable').length;
+  const multiple = m.settings.filter((s) => profileCount(s) >= 2).length;
   const notReported = m.settings.filter(unreported).length;
   const items = roots.flatMap((r) => [
     r === firstTemplate ? h('li', { class: 'divider', 'aria-hidden': 'true' }, 'Template profiles') : null,
@@ -200,7 +201,7 @@ function settingsTab(state: ViewState, m: Model, a: Actions): HTMLElement {
       value: state.filter.query, oninput: (e: Event) => a.setFilter({ query: (e.target as HTMLInputElement).value }),
     })),
     h('div', { class: 'chips' },
-      chip('Conflicts', 'conflicts'), chip('Errors', 'errors'), chip('Only not reported', 'notReported'), chip('Hide not applicable', 'hideNotApplicable', notApplicable),
+      chip('Conflicts', 'conflicts'), chip('Multiple profiles', 'multipleProfiles', multiple), chip('Errors', 'errors'), chip('Only not reported', 'notReported'), chip('Hide not applicable', 'hideNotApplicable', notApplicable),
       chip('Show not reported', 'showNotReported', notReported)),
     h('div', { class: 'toolbar' },
       h('button', { id: 'expand-all', class: 'tool', onclick: () => a.expandAll() }, 'Expand all'),

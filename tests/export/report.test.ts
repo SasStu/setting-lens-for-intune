@@ -41,6 +41,11 @@ describe('buildReport', () => {
     expect(allSettings(r).map((x) => x.name)).toEqual(['Allow Archive Scanning']);
     expect(r.filters).toEqual(['Search settings: "archive"', 'Hide not applicable']);
   });
+  it('names the Multiple profiles filter', async () => {
+    const r = buildReport(await ready({ filter: { ...emptyFilter(), multipleProfiles: true } }), NOW);
+    expect(r.filters).toEqual(['Only settings set by multiple profiles']);
+    expect(allSettings(r).every((x) => new Set(x.sources.map((src) => src.profile)).size >= 2)).toBe(true);
+  });
   it('lists each setting source with its value, status and assignment path', async () => {
     const r = buildReport(await ready({ filter: { ...emptyFilter(), query: 'archive' } }), NOW);
     const src = allSettings(r)[0].sources[0];
