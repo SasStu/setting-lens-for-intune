@@ -18,7 +18,8 @@ import { showReport } from '../report/show';
 import { applyTheme, nextTheme, parseTheme } from '../panel/theme';
 
 // Query parameters: w=<width px>, theme=light|dark, open=all, tab=settings|assignments|issues (profiles means assignments), notreported=1,
-// phase=config|noDevice|signIn|notSupported|error|loading (a message screen instead of the fixture device),
+// phase=config|noDevice|signIn|notSupported|error|loading|defenderWaiting|notInIntune (a message screen instead of the fixture device;
+// portal=entra names Entra in notInIntune), defender=1 (the device header with "Open in Defender"), pending=1&source=defender|entra,
 // platform=ios|macos|android|linux (that platform's fixture device instead of the Windows one),
 // open=all also loads and opens every assignment section; open=<ids> (for example open=apps,scripts) loads and opens those,
 // state=needsPermission&section=<id> shows that section asking for its permission,
@@ -33,9 +34,10 @@ async function main(): Promise<void> {
   applyTheme(document.documentElement, state.theme);
   state.phase = 'ready';
   const phase = params.get('phase');
-  if (phase === 'config' || phase === 'noDevice' || phase === 'signIn' || phase === 'notSupported' || phase === 'error' || phase === 'loading') {
+  if (phase === 'config' || phase === 'noDevice' || phase === 'signIn' || phase === 'notSupported' || phase === 'error' || phase === 'loading' || phase === 'defenderWaiting' || phase === 'notInIntune') {
     state.phase = phase;
-    state.message = 'CONTOSO-CHROMEBOOK runs ChromeOS. The panel supports Windows, iOS/iPadOS, macOS, Android and Linux devices.';
+    state.message = phase === 'notInIntune' ? (params.get('portal') === 'entra' ? 'Entra' : 'Defender')
+      : 'CONTOSO-CHROMEBOOK runs ChromeOS. The panel supports Windows, iOS/iPadOS, macOS, Android and Linux devices.';
     state.progress = 'Reading profiles';
   }
   const platform = PLATFORMS.find((p) => p === params.get('platform'));
@@ -45,6 +47,9 @@ async function main(): Promise<void> {
   const sectionsParam = params.get('sections');
   if (sectionsParam !== null) state.off = offSections(parseSections(sectionsParam.split(',').map((x) => x.trim())) ?? []);
   if (params.get('pending')) state.pendingDevice = 'preview-pending-device';
+  const source = params.get('source');
+  if (source === 'defender' || source === 'entra') state.pendingSource = source;
+  if (params.get('defender')) state.defenderMachineId = '0123456789abcdef0123456789abcdef01234567';
   if (params.get('unmatched')) state.model.profiles[0].unmatchedResults = [{ name: 'Tamper Protection Blob', status: 'Succeeded', errorCode: 0 }];
   const tab = params.get('tab');
   if (tab === 'settings' || tab === 'assignments' || tab === 'issues') state.tab = tab;
