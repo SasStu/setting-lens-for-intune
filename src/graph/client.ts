@@ -33,7 +33,7 @@ export function createLimiter(max: number): Limiter {
   };
 }
 
-interface GraphMethods {
+export interface GraphMethods {
   get<T>(path: string): Promise<T>;
   getAll<T>(path: string): Promise<T[]>;
   post<T>(path: string, body: unknown): Promise<T>;
