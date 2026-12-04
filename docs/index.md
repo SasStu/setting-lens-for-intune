@@ -2,6 +2,8 @@
 
 Search any Intune setting on a device and see which profiles set it, plus every assignment the device gets. A side panel for Microsoft Edge and Google Chrome, next to the Intune admin center, with read-only Microsoft Graph access.
 
+From version 0.10, the panel can also open a device from its page in Microsoft Defender, the Microsoft Entra admin center or the Azure portal. Each portal is opt-in in the options, and the device header links to the device in Intune, Entra and Defender.
+
 ![Settings tab: a setting search with the profiles that set it](store-screenshots/01-settings.png)
 
 ![Assignments tab: every assignment the device gets](store-screenshots/03-assignments.png)
@@ -17,6 +19,7 @@ Search any Intune setting on a device and see which profiles set it, plus every 
 1. Create a single-tenant app registration in Entra with the platform **Single-page application** and the redirect URI that the extension's options page shows.
 2. Add the read-only, delegated Microsoft Graph permissions listed in the [README](https://github.com/SasStu/setting-lens-for-intune#setup) and grant admin consent.
 3. Open the extension's options, enter the client id and tenant id, and select "Test connection".
+4. Optional, from version 0.10: under **Device pages** in the options, switch on Microsoft Defender, Microsoft Entra admin center or Azure portal. The browser asks once for access to that site; your organization can't switch it on for you.
 
 ## Example exports
 
