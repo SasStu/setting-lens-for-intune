@@ -66,5 +66,11 @@ export const INTENT_SETTING_REPORT = 'getDeviceManagementIntentSettingsReport';
 export const INTENT_SETTING_COLUMNS = ['SettingName', 'SettingStatus', 'ErrorCode', 'SettingInstanceId', 'LocalizedSettingName'];
 
 export const PORTAL_HOST = 'intune.microsoft.com';
+export const DEFENDER_HOST = 'security.microsoft.com';
+/**
+ * Hosts whose Entra device blade the panel reads (design "Entra device pages"). Checked live on entra.microsoft.com
+ * (2026-12-04); the same blade on portal.azure.com and opened from intune.microsoft.com is expected, not yet checked.
+ */
+export const ENTRA_HOSTS = ['entra.microsoft.com', 'portal.azure.com', PORTAL_HOST];
 export const REPORT_CONCURRENCY = 4;
 export const DEFAULT_CACHE_HOURS = 24;

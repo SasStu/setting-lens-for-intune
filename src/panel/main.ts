@@ -18,7 +18,7 @@ import { emptyFilter, filterSettings, unreported } from '../core/filter';
 import { buildModel } from '../core/model';
 import { buildTree, categoryId, categoryIds, singleChildChain } from '../core/tree';
 import type { Raw, Setting } from '../core/types';
-import { createDeviceWatcher } from '../core/url';
+import { createTargetWatcher } from '../core/url';
 import { createLimiter, GraphClient, guard } from '../graph/client';
 import { loadSettings, validateSettings } from '../settings/settings';
 import { deviceUrl, itemUrl, newTab, profileUrl } from './links';
@@ -298,7 +298,8 @@ async function main(): Promise<void> {
     state.openSections = new Set(['configuration']);
     void load();
   };
-  const watcher = createDeviceWatcher((id) => {
+  const watcher = createTargetWatcher((t) => {
+    const id = t?.kind === 'intune' ? t.id : null;
     const step = deviceSeen(state, id, deviceId);
     if (step === 'load' && id) open(id);
     else draw();
