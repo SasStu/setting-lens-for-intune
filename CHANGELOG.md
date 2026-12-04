@@ -2,7 +2,7 @@
 
 All notable changes to Setting Lens for Intune are listed here. Versions follow [Semantic Versioning](https://semver.org/); the extension manifest takes its version from `package.json`.
 
-## Unreleased
+## 0.10.0 - 2026-12-04
 
 ### Device pages
 
