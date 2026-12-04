@@ -1,7 +1,8 @@
 // npm run check: release scans that tests do not cover. Run after npm run build:store.
 // 1. No en dash or em dash in source, tests, docs (with the privacy policy), scripts, deploy, the README, CHANGELOG or LICENSE (house style).
 // 2. The store build has no manifest key and no dev defaults (both belong to the unpacked dev build only),
-//    and its description fits the stores' 132 character limit. The release build, when built, has the key that gives
+//    and its description fits the stores' 132 character limit, and the Chrome Web Store host permission paragraph in
+//    docs/store-listing.md fits its 1000 character field. The release build, when built, has the key that gives
 //    the id in config/extension-id.txt and no dev defaults either.
 // 3. config/local.json (tenant ids for the dev build) is not tracked.
 // 4. The old names (Intune RSOA, Intune RSOP) do not come back in the source, the user-facing docs or the manifests.
@@ -37,6 +38,15 @@ else {
     // esbuild writes the defaults as { clientId: "<guid>", ... }; the store build has none.
     if (/clientId["']?\s*:\s*["'][0-9a-f-]{36}/i.test(readFileSync(join(root, 'dist', 'store', f), 'utf8'))) problems.push(`dev defaults in dist/store/${f}`);
   }
+}
+
+// The Chrome Web Store has one host permission field of 1000 characters: the first paragraph under its heading.
+{
+  const lines = readFileSync(join(root, 'docs', 'store-listing.md'), 'utf8').split(/\r?\n/);
+  const at = lines.findIndex((l) => l.startsWith('## Host permission justification'));
+  const text = at < 0 ? undefined : lines.slice(at + 1).find((l) => l.trim() !== '');
+  if (!text || text.startsWith('#')) problems.push('docs/store-listing.md has no host permission justification paragraph');
+  else if (text.length > 1000) problems.push(`the host permission justification in docs/store-listing.md has ${text.length} characters (1000 at most)`);
 }
 
 // The release build (when built) carries the committed key, so its id is the one in config/extension-id.txt,

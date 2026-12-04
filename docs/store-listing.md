@@ -61,6 +61,8 @@ Show the settings and assignments that a Microsoft Intune managed device receive
 
 ## Permission justifications
 
+In the Chrome Web Store, the host entries below go into the single host permission field as the paragraph under the next heading.
+
 - `sidePanel`: The extension's whole interface is a side panel that opens next to the Intune admin center and shows the device that is open there.
 - `identity`: Used for `chrome.identity.launchWebAuthFlow` to sign the user in to Microsoft Entra ID with their own app registration (authorization code flow with PKCE), and `getRedirectURL` to show the redirect URI the admin must register. No Google or Microsoft account data is sent anywhere other than Microsoft Entra ID and Microsoft Graph.
 - `storage`: Keeps the options (application id, tenant id, cache hours, background tabs, included sections) in sync storage, reads settings an organization pushes through managed storage, keeps the theme and the signed-in account name in local storage so "Sign out" can stop silent sign-in, and hands a report to the "Save as PDF" page through session storage, which deletes it once read.
@@ -70,6 +72,10 @@ Show the settings and assignments that a Microsoft Intune managed device receive
 - `https://security.microsoft.com/*` (optional, asked for at runtime): Only after the user switches on Defender device pages. A content script reads one value on a Defender device page, the Entra device ID next to "Device AAD id", so the panel can find the same device in Intune. It reads nothing else and does not change the page.
 - `https://entra.microsoft.com/*` (optional, asked for at runtime): Only after the user switches on Entra device pages. The panel reads the address of the tab to find the Entra device that is open. No script runs on this host.
 - `https://portal.azure.com/*` (optional, asked for at runtime): Only after the user switches on Azure portal device pages. The panel reads the address of the tab to find the Entra device that is open. No script runs on this host.
+
+## Host permission justification (Chrome Web Store, 1000 characters at most)
+
+intune.microsoft.com: the panel reads the tab address to find the device that is open; a content script reads only whether the page is in light or dark mode, for the Auto theme. graph.microsoft.com: all data comes from Microsoft Graph with read-only delegated permissions, and the access token is sent only there. Optional, requested at runtime only after the user switches them on in the options: security.microsoft.com, where a content script reads one value on a Defender device page (the Entra device ID next to "Device AAD id") to find the same device in Intune; entra.microsoft.com and portal.azure.com, where the panel reads only the tab address to find the Entra device that is open, with no script. The extension never changes these pages and reads nothing else on them.
 
 ## Remote code
 
