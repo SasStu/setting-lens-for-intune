@@ -274,6 +274,9 @@ async function main(): Promise<void> {
     },
     // Same tab choice as profile links.
     openDevice: (id) => { void chrome.tabs.create(newTab(deviceUrl(id), settings.backgroundTabs)); },
+    // Wired to Defender and Entra in the panel wiring commit.
+    openDefender: () => {},
+    openEntra: () => {},
     reveal: (key) => {
       const all = allSettings();
       const s = all.find((x) => x.key === key);

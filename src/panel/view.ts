@@ -96,7 +96,7 @@ function view(state: ViewState, a: Actions): Node[] {
     : [h('div', { class: 'screen-tools' }, ...tools(state, a, DEVICE_PHASES.includes(state.phase))), ...screen];
   if (!state.pendingDevice || state.phase === 'noDevice' || state.phase === 'config') return body;
   const banner = h('div', { class: 'pending', role: 'status' },
-    h('span', {}, 'Another device is open in Intune.'),
+    h('span', {}, `Another device is open in ${({ intune: 'Intune', defender: 'Defender', entra: 'Entra' })[state.pendingSource]}.`),
     h('button', { id: 'load-device', class: 'primary', onclick: () => a.loadPending() }, 'Load this device'));
   // On the device view the banner joins the fixed header, so it stays in view while the content scrolls.
   const top = body.find((n): n is HTMLElement => n instanceof HTMLElement && n.classList.contains('top'));
@@ -107,10 +107,13 @@ function view(state: ViewState, a: Actions): Node[] {
 function phaseView(state: ViewState, a: Actions): Node[] {
   switch (state.phase) {
     case 'config': return [message('Set up the extension', state.message || 'The extension needs an app registration.', 'options', primary('Open options', () => a.openOptions()))];
-    case 'noDevice': return [message('No device open', 'Open a device in the Intune admin center to see its settings.', 'device')];
+    case 'noDevice': return [message('No device open', 'Open a device in the Intune admin center (or in Defender or Entra, if you allowed them in the options) to see its settings.', 'device')];
     case 'signIn': return [message('Sign in', state.message || 'Sign in to read Intune data for this device.', 'person', primary('Sign in', () => a.signIn()))];
     case 'notSupported': return [message('Not supported', state.message, 'warning')];
     case 'error': return [message('Something went wrong', state.message, 'dismiss', primary('Try again', () => a.refresh()))];
+    case 'defenderWaiting': return [message('Waiting for Defender', "Open the device's Overview tab in Defender so Setting Lens can read its Entra device ID.", 'device')];
+    // message carries the portal: Defender or Entra.
+    case 'notInIntune': return [message('Not in Intune', `This device isn't in Intune. ${state.message} knows it, but Intune has no device with this Entra device ID.`, 'device')];
     case 'loading': {
       const el = message('Loading', state.progress || 'Loading', 'refresh', undefined, h('div', { class: 'bar', 'aria-hidden': 'true' }, h('span', {})));
       el.setAttribute('aria-busy', 'true');
@@ -139,7 +142,9 @@ function ready(state: ViewState, m: Model, a: Actions): Node[] {
     h('p', { class: 'meta' },
       h('span', { class: 'meta-item' }, icon('person', 14), m.user?.upn ?? 'No primary user'),
       h('span', { class: 'meta-item' }, `Last sync ${when(m.device.lastSync)}`),
-      h('button', { id: 'open-device', class: 'link meta-item', onclick: () => a.openDevice(m.device.id) }, 'Open in Intune', icon('external', 12))),
+      h('button', { id: 'open-device', class: 'link meta-item', onclick: () => a.openDevice(m.device.id) }, 'Open in Intune', icon('external', 12)),
+      m.device.entraId ? h('button', { id: 'open-entra', class: 'link meta-item', onclick: () => a.openEntra(m.device.entraId as string) }, 'Open in Entra', icon('external', 12)) : null,
+      state.defenderMachineId ? h('button', { id: 'open-defender', class: 'link meta-item', onclick: () => a.openDefender(state.defenderMachineId as string) }, 'Open in Defender', icon('external', 12)) : null),
     h('div', { class: 'counters' },
       counter('Settings', counts.settings, `${counts.settings} settings, show all`, '', only({})),
       counter('Conflicts', counts.conflicts, `${counts.conflicts} conflicts, show only these`, 'err', only({ conflicts: true })),

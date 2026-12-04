@@ -26,6 +26,41 @@ async function ready(patch: Partial<ViewState> = {}): Promise<ViewState> {
 const text = () => root.textContent ?? '';
 
 describe('render', () => {
+  it('names the portal of the offered device', async () => {
+    render(root, await ready({ pendingDevice: 'bbbbbbbb-0000-0000-0000-000000000002', pendingSource: 'defender' }), noActions());
+    expect(text()).toContain('Another device is open in Defender');
+    render(root, await ready({ pendingDevice: 'bbbbbbbb-0000-0000-0000-000000000002', pendingSource: 'entra' }), noActions());
+    expect(text()).toContain('Another device is open in Entra');
+  });
+
+  it('shows Open in Entra for a device with an Entra id and Open in Defender only with a machine id', async () => {
+    const a = { ...noActions(), openEntra: vi.fn(), openDefender: vi.fn() };
+    render(root, await ready(), a);
+    expect(root.querySelector('#open-defender')).toBeNull();
+    expect((root.querySelector('#open-entra') as HTMLButtonElement).textContent).toBe('Open in Entra');
+    (root.querySelector('#open-entra') as HTMLButtonElement).click();
+    expect(a.openEntra).toHaveBeenCalledWith('22222222-2222-4222-8222-222222222222');
+    const mid = '0123456789abcdef0123456789abcdef01234567';
+    render(root, await ready({ defenderMachineId: mid }), a);
+    expect((root.querySelector('#open-defender') as HTMLButtonElement).textContent).toBe('Open in Defender');
+    (root.querySelector('#open-defender') as HTMLButtonElement).click();
+    expect(a.openDefender).toHaveBeenCalledWith(mid);
+  });
+
+  it('shows the device page waiting and not-in-Intune screens', () => {
+    render(root, { ...initialState(), phase: 'defenderWaiting' }, noActions());
+    expect(text()).toContain("Open the device's Overview tab in Defender");
+    render(root, { ...initialState(), phase: 'notInIntune', message: 'Defender' }, noActions());
+    expect(text()).toContain("This device isn't in Intune. Defender knows it");
+    render(root, { ...initialState(), phase: 'notInIntune', message: 'Entra' }, noActions());
+    expect(text()).toContain("This device isn't in Intune. Entra knows it");
+  });
+
+  it('mentions the opt-in portals on the no-device screen', () => {
+    render(root, initialState(), noActions());
+    expect(text()).toContain('or in Defender or Entra, if you allowed them in the options');
+  });
+
   it('shows the no-device state', () => {
     render(root, initialState(), noActions());
     expect(text()).toContain('Open a device in the Intune admin center');

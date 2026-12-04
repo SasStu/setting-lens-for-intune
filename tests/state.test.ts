@@ -59,6 +59,13 @@ describe('panel state', () => {
 describe('deviceSeen', () => {
   const A = 'aaaaaaaa-0000-0000-0000-000000000001';
   const B = 'bbbbbbbb-0000-0000-0000-000000000002';
+  it('remembers where the offered device was opened', () => {
+    const s = initialState();
+    expect(deviceSeen(s, B, A, 'defender')).toBe('offer');
+    expect(s.pendingSource).toBe('defender');
+    expect(deviceSeen(s, B, A)).toBe('offer');
+    expect(s.pendingSource).toBe('intune');
+  });
   it('loads the first device when nothing is shown yet', () => {
     const s = initialState();
     expect(deviceSeen(s, A, null)).toBe('load');

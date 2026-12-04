@@ -199,6 +199,7 @@ export async function buildModel(raw: Raw): Promise<Model> {
     device: {
       id: raw.device.id, name: raw.device.deviceName ?? raw.device.id, osVersion: raw.device.osVersion ?? '',
       lastSync: raw.device.lastSyncDateTime ?? null, serialNumber: raw.device.serialNumber ?? '',
+      entraId: raw.device.azureADDeviceId?.toLowerCase() || null,
     },
     user: raw.user ? { id: raw.user.id, upn: raw.user.userPrincipalName ?? raw.user.id } : null,
     profiles: profiles.sort((a, b) => byText(a.name, b.name)),

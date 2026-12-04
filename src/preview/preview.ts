@@ -83,7 +83,7 @@ async function main(): Promise<void> {
     state.model.profiles.forEach((p) => state.expanded.add(`prof:${p.id}`));
   }
   const actions: Actions = {
-    signIn() {}, refresh() {}, openOptions() {}, loadPending() {}, exportAs() {}, openProfile() {}, openDevice() {}, reveal() {},
+    signIn() {}, refresh() {}, openOptions() {}, loadPending() {}, exportAs() {}, openProfile() {}, openDevice() {}, openDefender() {}, openEntra() {}, reveal() {},
     retrySection() {}, grantSection() {}, openItem() {}, revealItem() {},
     openSection: (id, only) => {
       if (only === 'open') state.openSections.add(id);

@@ -4,7 +4,9 @@ import type { DetailRow, SectionId, SectionState } from '../assign/types';
 import type { Model, ProfileType } from '../core/types';
 import type { Theme } from './theme';
 
-export type Phase = 'config' | 'noDevice' | 'signIn' | 'loading' | 'ready' | 'notSupported' | 'error';
+export type Phase = 'config' | 'noDevice' | 'signIn' | 'loading' | 'ready' | 'notSupported' | 'error' | 'defenderWaiting' | 'notInIntune';
+/** Where a device was opened: the Intune admin center, a Defender device page or an Entra device page. */
+export type DeviceSource = 'intune' | 'defender' | 'entra';
 export type Tab = 'settings' | 'assignments' | 'issues';
 
 export interface ViewState {
@@ -19,6 +21,10 @@ export interface ViewState {
   collapsed: Set<string>;
   /** A different device opened in the admin center; loaded only when the user asks. */
   pendingDevice: string | null;
+  /** Where the pending device was opened. */
+  pendingSource: DeviceSource;
+  /** The shown device's Defender machine id, when a Defender page gave it (pairs in storage.session). */
+  defenderMachineId: string | null;
   /** Assignments tab search and errors chip; "Show not reported" is shared with the settings tab. */
   profileFilter: { query: string; errors: boolean };
   loadedAt: string | null;
@@ -33,7 +39,7 @@ export interface ViewState {
 }
 
 export const initialState = (): ViewState => ({
-  phase: 'noDevice', message: '', progress: '', model: null, tab: 'settings', filter: emptyFilter(), expanded: new Set(), collapsed: new Set(), pendingDevice: null, profileFilter: { query: '', errors: false }, loadedAt: null, theme: 'auto',
+  phase: 'noDevice', message: '', progress: '', model: null, tab: 'settings', filter: emptyFilter(), expanded: new Set(), collapsed: new Set(), pendingDevice: null, pendingSource: 'intune', defenderMachineId: null, profileFilter: { query: '', errors: false }, loadedAt: null, theme: 'auto',
   sections: initialSections(), off: [], openSections: new Set<SectionId>(['configuration']), more: new Map(),
 });
 
@@ -44,11 +50,12 @@ const isCategory = (id: string) => id.startsWith('cat:');
  * after that it keeps what it shows and only offers another device, so browsing a policy or
  * report page in the admin center never clears it.
  */
-export function deviceSeen(s: ViewState, id: string | null, shownId: string | null): 'load' | 'offer' | 'none' {
+export function deviceSeen(s: ViewState, id: string | null, shownId: string | null, source: DeviceSource = 'intune'): 'load' | 'offer' | 'none' {
   if (!id) return 'none';
   if (id === shownId) { s.pendingDevice = null; return 'none'; }
   if (!shownId) { s.pendingDevice = null; return 'load'; }
   s.pendingDevice = id;
+  s.pendingSource = source;
   return 'offer';
 }
 
@@ -97,6 +104,9 @@ export interface Actions {
   exportAs(kind: ExportKind): void;
   openProfile(id: string, type: ProfileType, name: string): void;
   openDevice(id: string): void;
+  openDefender(machineId: string): void;
+  /** Looks up the Entra object id first, so the link opens on a click. */
+  openEntra(entraId: string): void;
   reveal(key: string): void;
   cycleTheme(): void;
   /** Opens or closes a section and loads a lazy one the first time; with 'open' it only opens. */
@@ -110,6 +120,6 @@ export interface Actions {
 }
 
 export const noActions = (): Actions => ({
-  signIn() {}, refresh() {}, openOptions() {}, setTab() {}, setFilter() {}, toggle() {}, expandAll() {}, collapseAll() {}, loadPending() {}, setProfileFilter() {}, exportAs() {}, openProfile() {}, openDevice() {}, reveal() {}, cycleTheme() {},
+  signIn() {}, refresh() {}, openOptions() {}, setTab() {}, setFilter() {}, toggle() {}, expandAll() {}, collapseAll() {}, loadPending() {}, setProfileFilter() {}, exportAs() {}, openProfile() {}, openDevice() {}, openDefender() {}, openEntra() {}, reveal() {}, cycleTheme() {},
   openSection() {}, retrySection() {}, grantSection() {}, openItem() {}, revealItem() {},
 });

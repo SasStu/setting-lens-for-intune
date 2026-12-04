@@ -218,7 +218,8 @@ export interface Model {
   collectedAt: string;
   /** Missing in models built before the platform table: Windows. */
   platform?: PlatformId;
-  device: { id: string; name: string; osVersion: string; lastSync: string | null; serialNumber: string };
+  /** entraId: the Entra device id (azureADDeviceId), for the Entra and Defender links; missing in models built before it. */
+  device: { id: string; name: string; osVersion: string; lastSync: string | null; serialNumber: string; entraId?: string | null };
   user: { id: string; upn: string } | null;
   profiles: Profile[];
   settings: Setting[];

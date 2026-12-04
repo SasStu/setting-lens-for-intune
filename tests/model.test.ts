@@ -12,6 +12,10 @@ const find = async (patch?: (r: Awaited<ReturnType<typeof fixtureRaw>>) => void)
 };
 
 describe('buildModel', () => {
+  it('keeps the Entra device id for the Defender and Entra links', async () => {
+    const m = await buildModel(await fixtureRaw());
+    expect(m.device.entraId).toBe('22222222-2222-4222-8222-222222222222');
+  });
   it('lists targeted and reported profiles only', async () => {
     const m = await find();
     expect(m.profiles.map((p) => p.id).sort()).toEqual(['a-1', 'l-1', 'p-a', 'p-b', 'p-u', 'p-x']);
@@ -122,7 +126,7 @@ describe('buildModel', () => {
 
   it('copies device and user', async () => {
     const m = await find();
-    expect(m.device).toEqual({ id: FX.deviceId, name: 'CONTOSO-PC-001', osVersion: '10.0.26100.2033', lastSync: '2026-11-24T08:00:00Z', serialNumber: 'CONTOSO-SN-001' });
+    expect(m.device).toEqual({ id: FX.deviceId, name: 'CONTOSO-PC-001', osVersion: '10.0.26100.2033', lastSync: '2026-11-24T08:00:00Z', serialNumber: 'CONTOSO-SN-001', entraId: '22222222-2222-4222-8222-222222222222' });
     expect(m.user).toEqual({ id: 'u-1', upn: 'adele@contoso.test' });
   });
 });
