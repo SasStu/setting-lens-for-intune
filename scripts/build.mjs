@@ -25,7 +25,7 @@ if (!shipped && existsSync(local)) {
 }
 
 await build({
-  entryPoints: { sw: join(root, 'src/sw.ts'), panel: join(root, 'src/panel/main.ts'), options: join(root, 'src/options/options.ts'), portal: join(root, 'src/content/main.ts'), report: join(root, 'src/report/main.ts') },
+  entryPoints: { sw: join(root, 'src/sw.ts'), panel: join(root, 'src/panel/main.ts'), options: join(root, 'src/options/options.ts'), portal: join(root, 'src/content/main.ts'), defender: join(root, 'src/content/defender.ts'), report: join(root, 'src/report/main.ts') },
   bundle: true,
   format: 'iife',
   target: 'chrome116',
@@ -51,8 +51,10 @@ const manifest = {
   description: 'Search any Intune setting on a device and see which profiles set it, plus every assignment the device gets.',
   minimum_chrome_version: '116',
   icons,
-  permissions: ['sidePanel', 'identity', 'storage'],
+  permissions: ['sidePanel', 'identity', 'storage', 'scripting'],
   host_permissions: ['https://intune.microsoft.com/*', 'https://graph.microsoft.com/*'],
+  // Opt-in device pages (options page); asked for at runtime, so an update does not disable the extension.
+  optional_host_permissions: ['https://security.microsoft.com/*', 'https://entra.microsoft.com/*', 'https://portal.azure.com/*'],
   background: { service_worker: 'sw.js' },
   side_panel: { default_path: 'panel.html' },
   action: { default_title: 'Setting Lens', default_icon: icons },
