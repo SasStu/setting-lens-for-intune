@@ -1,6 +1,6 @@
 # Setting Lens for Intune privacy policy
 
-Last updated: 2026-11-30
+Last updated: 2026-12-04
 
 Setting Lens for Intune is a side panel for Microsoft Edge and Google Chrome that shows the settings and assignments an Intune managed device receives, next to the Intune admin center. This policy describes what the extension reads, where it keeps it and where it sends it.
 
@@ -15,6 +15,10 @@ Setting Lens for Intune is a side panel for Microsoft Edge and Google Chrome tha
 
 - **Intune and Entra data through Microsoft Graph**, with your own delegated, read-only permissions: the device you have open in the admin center, its primary user, the groups used in assignments, configuration and compliance policies, update policies, apps and their install states, scripts and remediations (their settings and run results, never script bodies or script output), enrollment configurations, and app protection and app configuration policies. All calls are GET requests or read-only report and filter status queries; the extension never creates, changes or deletes anything in your tenant.
 - **The address of the admin center tab**, to find the id of the device you have open.
+- **Device pages in Defender and Entra, only if you switch them on** under "Device pages" in the options (each asks your browser for access to that site):
+  - Microsoft Defender (`security.microsoft.com`): a script reads one value, the Entra device ID next to "Device AAD id" on a device's Overview tab, and the Defender machine id from the page address. It reads nothing else and does not change the page.
+  - Microsoft Entra admin center (`entra.microsoft.com`) and Azure portal (`portal.azure.com`): only the page address, which holds the Entra device's object id. No script runs there.
+  - The extension then looks up that device in Microsoft Graph by its Entra device ID.
 - **The admin center's light or dark mode**: a small content script on `intune.microsoft.com` reads one class on the page body so the panel's Auto theme can follow it. It reads nothing else from the page and does not change the page.
 
 ## Where data is kept
@@ -24,6 +28,7 @@ Setting Lens for Intune is a side panel for Microsoft Edge and Google Chrome tha
 - **A cache in IndexedDB** holds profile settings and setting definitions (refreshed when a profile changes) and the setting category list, kept separately per tenant. "Refresh" in the panel clears it. No tokens are cached.
 - **Settings** you enter in the options page (application id, tenant id or domain, cache hours, background tabs, the included sections) are kept in the browser's extension sync storage. If you use browser sync, the browser syncs them with your browser account like other extension settings. Settings pushed by your organization's policy are read from managed storage.
 - **The panel theme and the admin center mode** are kept in the extension's local storage.
+- **Defender machine ids with their Entra device IDs** (only with Defender device pages on) are kept in the extension's session storage, in memory, until the browser closes.
 - **A report waiting for "Save as PDF"** is kept in the extension's session storage until the report page reads it, which removes it right away.
 
 ## What is sent where

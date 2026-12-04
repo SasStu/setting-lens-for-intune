@@ -26,6 +26,15 @@ The Export menu (Settings and Assignments tabs) turns the device into one report
 
 Screenshot description: a narrow panel with the device name, primary user, OS version and last sync at the top, counters for settings, conflicts, errors, not reported and resolution gaps, then a search box, filter chips and the settings tree. A conflicting setting is shown in red with both source profiles and their values underneath.
 
+### Device pages in Defender and Entra
+
+The panel can also follow a device page in Microsoft Defender (`security.microsoft.com`), the Microsoft Entra admin center (`entra.microsoft.com`) or the Azure portal (`portal.azure.com`). Each portal is off until you switch it on under "Device pages" in the options; the browser then asks once for access to that site. Your organization cannot switch it on for you: the browser grants site access only after a click.
+
+- Defender: a device page carries only the Defender machine id, so a small script on `security.microsoft.com` reads the Entra device ID next to the "Device AAD id" label on the device's Overview tab, and nothing else. On another tab of a device the panel has not seen yet, it shows "Waiting for Defender" until you open the Overview tab.
+- Entra admin center and Azure portal: the panel reads the device from the page address; no script runs there.
+- The panel then finds the Intune device with that Entra device ID (the most recent sync wins when a device was enrolled again). A device Intune does not manage shows "Not in Intune".
+- The device header has "Open in Intune", "Open in Entra" for every device with an Entra device ID, and "Open in Defender" when the Defender machine id is known (the device was opened from Defender in this browser session).
+
 ### Platforms
 
 The device's OS picks what the panel reads:
@@ -110,7 +119,8 @@ The extension uses your own Entra app registration. Nothing runs on a server; th
    Grant admin consent for them too, or let users grant them with "Grant access" under Sections in the options page (or in the panel's section) where your tenant allows user consent. Sections you do not want can be turned off there instead; they then need no permission.
 4. Do not add secrets or certificates, and leave implicit grant off.
 5. Open the extension options, enter the application (client) ID and the directory (tenant) ID or domain, save, and click "Test connection".
-6. To drop the account or switch to another tenant, click "Sign out" under Account in the options. Open panels return to their sign-in screen. For another tenant, enter its IDs, save, and click "Sign in"; the sign-in window asks which account to use.
+6. Optional: to follow device pages in Defender, the Entra admin center or the Azure portal, switch them on under "Device pages" in the options (see [Device pages in Defender and Entra](#device-pages-in-defender-and-entra)). They need no extra Graph permission.
+7. To drop the account or switch to another tenant, click "Sign out" under Account in the options. Open panels return to their sign-in screen. For another tenant, enter its IDs, save, and click "Sign in"; the sign-in window asks which account to use.
 
 ## Development
 
@@ -161,7 +171,7 @@ Organizations can force-install the extension through Intune (`ExtensionInstallF
 - Graph access is read-only: GET calls plus the read-only report and filter status queries.
 - Script bodies and script or remediation output are never requested or shown. Remediation results are read from each remediation's own run states, which leave the output out; the per-device remediation call is not used because it always returns the output.
 - App protection reads the primary user's app registrations, and Apps reads the primary user's app install states on the device.
-- Browser permissions: `sidePanel`, `identity`, `storage`, and host access to `intune.microsoft.com` and `graph.microsoft.com` only. The extension does not change the admin center page. It reads the tab URL to find the device id, and a small content script reads whether the page is in light or dark mode (one class on the page body) so the panel's Auto theme can follow it; it reads nothing else from the page.
+- Browser permissions: `sidePanel`, `identity`, `storage`, `scripting`, and host access to `intune.microsoft.com` and `graph.microsoft.com`. Access to `security.microsoft.com`, `entra.microsoft.com` and `portal.azure.com` is optional and asked for only when you switch that portal on under "Device pages"; `scripting` registers the Defender script only then. The Defender script reads one value, the Entra device ID on a device's Overview tab, and the service worker keeps it with the Defender machine id in the browser's session memory until the browser closes. On Entra and Azure portal pages only the address is read. The extension does not change the admin center page. It reads the tab URL to find the device id, and a small content script reads whether the page is in light or dark mode (one class on the page body) so the panel's Auto theme can follow it; it reads nothing else from the page.
 - Tokens are held by MSAL in the panel's session storage and are gone when the panel closes. Reopening the panel signs in again without a window while the Entra session is valid. "Sign out" in the options drops the tokens in the options page and in every open panel, and stops sign-in without a window until you sign in again with the account picker. The name of the signed-in account is kept in the extension's local storage for this; the Entra session itself is not ended, so the account still appears in the picker.
 - The cache in IndexedDB holds profile settings (refreshed when a profile changes) and the setting category list, separated per tenant. "Refresh" clears it. No tokens are cached.
 - Secret setting values are always shown as `***`. In `.mobileconfig` files, keys named like a password, secret or token and the content of every certificate payload show as `***`; binary data shows as its size.

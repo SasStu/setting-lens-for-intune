@@ -2,6 +2,16 @@
 
 All notable changes to Setting Lens for Intune are listed here. Versions follow [Semantic Versioning](https://semver.org/); the extension manifest takes its version from `package.json`.
 
+## Unreleased
+
+### Device pages
+
+- The panel can follow device pages in Microsoft Defender, the Microsoft Entra admin center and the Azure portal. Each is off until switched on under "Device pages" in the options, which asks the browser for that site once; an update asks for nothing.
+- Defender: an opt-in script reads the Entra device ID on the device's Overview tab; other tabs show "Waiting for Defender" until the Overview tab is open. Entra and Azure portal: the device comes from the page address.
+- The panel finds the Intune device by Entra device ID; a device Intune does not manage shows "Not in Intune".
+- The device header links to the device in Intune, Entra and Defender ("Open in Defender" when the Defender machine id is known).
+- "Open in admin center" is now "Open in Intune" everywhere.
+
 ## 0.9.1 - 2026-12-03
 
 ### Settings

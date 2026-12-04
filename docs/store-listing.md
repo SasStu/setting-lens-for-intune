@@ -35,6 +35,9 @@ Assignments
 - Configuration profiles, compliance policies with their state, update policies, apps with their install state, scripts and remediations with their last result, enrollment configurations (with the winner by priority) and app protection and app configuration policies.
 - "Open in Intune" links for each item where available.
 
+Device pages (optional)
+- Switch on Microsoft Defender, the Microsoft Entra admin center or the Azure portal in the options, and the panel also follows device pages there. The device header links to the device in Intune, Entra and Defender.
+
 Platforms
 - Windows, iOS/iPadOS, macOS, Android and Linux.
 
@@ -62,6 +65,10 @@ Show the settings and assignments that a Microsoft Intune managed device receive
 - `identity`: Used for `chrome.identity.launchWebAuthFlow` to sign the user in to Microsoft Entra ID with their own app registration (authorization code flow with PKCE), and `getRedirectURL` to show the redirect URI the admin must register. No Google or Microsoft account data is sent anywhere other than Microsoft Entra ID and Microsoft Graph.
 - `storage`: Keeps the options (application id, tenant id, cache hours, background tabs, included sections) in sync storage, reads settings an organization pushes through managed storage, keeps the theme and the signed-in account name in local storage so "Sign out" can stop silent sign-in, and hands a report to the "Save as PDF" page through session storage, which deletes it once read.
 - `https://intune.microsoft.com/*`: The panel reads the address of the admin center tab to find the id of the device that is open. A content script on this host reads only whether the page is in light or dark mode (one class on the body) so the panel's Auto theme can follow it. It does not read page content and does not change the page.
+- `scripting`: Registers the Defender content script only after the user switches on Defender device pages in the options, and removes it when they switch it off. No script is injected otherwise.
+- `https://security.microsoft.com/*` (optional, asked for at runtime): Only after the user switches on Defender device pages. A content script reads one value on a Defender device page, the Entra device ID next to "Device AAD id", so the panel can find the same device in Intune. It reads nothing else and does not change the page.
+- `https://entra.microsoft.com/*` (optional, asked for at runtime): Only after the user switches on Entra device pages. The panel reads the address of the tab to find the Entra device that is open. No script runs on this host.
+- `https://portal.azure.com/*` (optional, asked for at runtime): Only after the user switches on Azure portal device pages. The panel reads the address of the tab to find the Entra device that is open. No script runs on this host.
 - `https://graph.microsoft.com/*`: All data comes from Microsoft Graph with read-only delegated permissions (GET requests and read-only report and filter status queries): the device, its user and groups, policies, apps, scripts, enrollment and app protection configuration. The access token is sent only to graph.microsoft.com.
 
 ## Remote code
@@ -74,6 +81,7 @@ The developer collects no user data: the extension has no server, and nothing is
 
 - Authentication information: Entra sign-in tokens, held in session storage only for the lifetime of the panel.
 - Personally identifiable information: device, user and group names read from Microsoft Graph and shown in the panel. Not stored except in the per-tenant policy cache (profile settings and setting definitions) and in exports the user saves.
+- Website content (only with Defender device pages switched on): the Entra device ID shown on a Defender device page, kept with the Defender machine id in session storage until the browser closes, and used only to look up the same device in Microsoft Graph.
 
 Certify on the dashboard:
 - Data is not sold or transferred to third parties outside the approved use cases.

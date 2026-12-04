@@ -22,6 +22,24 @@ Navigation:
 - The portal changes the address many times while loading a page, so address handling is debounced and acts only when the device id changes.
 - Portal content runs in sandboxed iframes (`sandbox-*.reactblade.portal.azure.net`), and the portal's Graph calls come from there. The extension never injects into or reads from the portal's content.
 
+## Defender and Entra device pages
+
+Checked 2026-12-04 (structure only, ids replaced with `<id>`).
+
+Defender (`https://security.microsoft.com/`):
+- A device page is `/machines/v2/<id>/<tab>` (older links: `/machines/<id>/<tab>`). `<id>` is the Defender machine id, 40 hex characters; no managedDevice property holds it.
+- The device details are label and value pairs with generated CSS classes. The label `Device AAD id` is followed by the element with the Entra device id. The same list also holds the `Hardware UUID`, another GUID, so only the value right after the label is taken.
+- The id is only on the **Overview** tab; other device tabs do not have it, and a collapsed details section is removed from the page. The section name differs by device kind ("VM details" for a VM), so the label is matched, not the section.
+- Defender is a single-page app: going from the device inventory to a device does not load a new document, so the opt-in script matches the whole site and acts only on device pages.
+
+Entra device blade:
+- Entra admin center > Devices > All devices > a device opens `https://entra.microsoft.com/#view/Microsoft_AAD_Devices/DeviceDetailsMenuBlade/~/Properties/objectId/<id>/deviceId/`. The object id (the Entra device object's `id`) is always there; `deviceId` was empty. The blade runs in iframes, so only the address is read.
+- Expected, not checked yet: the same blade on `portal.azure.com` (Microsoft Entra ID > Devices) and opened from `intune.microsoft.com`. Both hosts are matched with the same rule.
+
+Graph lookups:
+- `GET /deviceManagement/managedDevices?$filter=azureADDeviceId eq '<id>'&$select=id,lastSyncDateTime`: 200 with the matching managed device, on beta and v1.0 (checked live). A device enrolled again can have several records; the most recent `lastSyncDateTime` wins.
+- `GET /devices/<object id>?$select=deviceId` (Entra blade to Entra device id) and `GET /devices(deviceId='<id>')?$select=id` (for the "Open in Entra" link): documented, not called in the live check (the test app has no `Device.Read.All`). The alternate key form is the one the device load already uses for `transitiveMemberOf`, with the same `Device.Read.All`.
+
 ## Sign-in from a side panel
 
 Behaviour in Microsoft Edge and Google Chrome is the same.
