@@ -48,7 +48,7 @@ Assignments, assignment filters and the reported status work the same way on eve
 
 ## Install
 
-Install Setting Lens for Intune from the [Chrome Web Store](https://chromewebstore.google.com/detail/setting-lens-for-intune/laffggcndpfiefkcphfdmndahkibldab). Microsoft Edge can install it from there too, after you allow extensions from other stores when Edge asks. The Microsoft Edge Add-ons listing is in review; its link follows once it is published. Then continue with [Setup](#setup).
+Install Setting Lens for Intune from [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/setting-lens-for-intune/mgdllinncocoihfghcaeaegklackdjhj) for Microsoft Edge or from the [Chrome Web Store](https://chromewebstore.google.com/detail/setting-lens-for-intune/laffggcndpfiefkcphfdmndahkibldab) for Google Chrome. Then continue with [Setup](#setup).
 
 ### Precompiled build from GitHub
 

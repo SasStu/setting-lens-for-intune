@@ -10,8 +10,8 @@ From version 0.10, the panel can also open a device from its page in Microsoft D
 
 ## Get it
 
-- [Chrome Web Store](https://chromewebstore.google.com/detail/setting-lens-for-intune/laffggcndpfiefkcphfdmndahkibldab), for Google Chrome and Microsoft Edge
-- Microsoft Edge Add-ons (link follows after review)
+- [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/setting-lens-for-intune/mgdllinncocoihfghcaeaegklackdjhj){:target="_blank" rel="noopener"}, for Microsoft Edge
+- [Chrome Web Store](https://chromewebstore.google.com/detail/setting-lens-for-intune/laffggcndpfiefkcphfdmndahkibldab){:target="_blank" rel="noopener"}, for Google Chrome (Microsoft Edge can install it from there too)
 - [GitHub Releases](https://github.com/SasStu/setting-lens-for-intune/releases/latest): when you can't install from a store, the precompiled build for "Load unpacked" in Edge or Chrome ([how to install it](https://github.com/SasStu/setting-lens-for-intune#install))
 
 ## Set up
