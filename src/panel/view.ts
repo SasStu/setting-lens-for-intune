@@ -96,7 +96,7 @@ function view(state: ViewState, a: Actions): Node[] {
     : [h('div', { class: 'screen-tools' }, ...tools(state, a, DEVICE_PHASES.includes(state.phase))), ...screen];
   if (!state.pendingDevice || state.phase === 'noDevice' || state.phase === 'config') return body;
   const banner = h('div', { class: 'pending', role: 'status' },
-    h('span', {}, 'Another device is open in the admin center.'),
+    h('span', {}, 'Another device is open in Intune.'),
     h('button', { id: 'load-device', class: 'primary', onclick: () => a.loadPending() }, 'Load this device'));
   // On the device view the banner joins the fixed header, so it stays in view while the content scrolls.
   const top = body.find((n): n is HTMLElement => n instanceof HTMLElement && n.classList.contains('top'));
@@ -139,7 +139,7 @@ function ready(state: ViewState, m: Model, a: Actions): Node[] {
     h('p', { class: 'meta' },
       h('span', { class: 'meta-item' }, icon('person', 14), m.user?.upn ?? 'No primary user'),
       h('span', { class: 'meta-item' }, `Last sync ${when(m.device.lastSync)}`),
-      h('button', { id: 'open-device', class: 'link meta-item', onclick: () => a.openDevice(m.device.id) }, 'Open in admin center', icon('external', 12))),
+      h('button', { id: 'open-device', class: 'link meta-item', onclick: () => a.openDevice(m.device.id) }, 'Open in Intune', icon('external', 12))),
     h('div', { class: 'counters' },
       counter('Settings', counts.settings, `${counts.settings} settings, show all`, '', only({})),
       counter('Conflicts', counts.conflicts, `${counts.conflicts} conflicts, show only these`, 'err', only({ conflicts: true })),
@@ -384,8 +384,8 @@ function itemRow(it: AssignmentItem, state: ViewState, a: Actions): HTMLElement 
           d.errorCode ? h('span', { class: 'err' }, ` Error code ${formatErrorCode(d.errorCode)}`) : null))) : null,
         moreRows(it, state),
         itemUrl(it) !== null
-          ? h('button', { class: 'link', onclick: () => a.openItem(it.section, it.id) }, 'Open in admin center')
-          : h('p', { class: 'meta' }, 'No admin center link for this type yet.'))
+          ? h('button', { class: 'link', onclick: () => a.openItem(it.section, it.id) }, 'Open in Intune')
+          : h('p', { class: 'meta' }, 'No Intune link for this type yet.'))
       : null);
 }
 
@@ -419,8 +419,8 @@ function profileItem(p: Profile, state: ViewState, m: Model, a: Actions): HTMLEl
         // Imported ADMX links resolve in main.ts; for this check the built-in form is enough to know a link exists.
         // Without this note the header's device button, labelled the same, reads as the profile's link (live check 7).
         profileUrl(p.type, p.id, p.name, false, p.link) !== null
-          ? h('button', { class: 'link', onclick: () => a.openProfile(p.id, p.type, p.name) }, 'Open in admin center')
-          : h('p', { class: 'meta' }, 'No admin center link for this profile type yet.'),
+          ? h('button', { class: 'link', onclick: () => a.openProfile(p.id, p.type, p.name) }, 'Open in Intune')
+          : h('p', { class: 'meta' }, 'No Intune link for this profile type yet.'),
         p.unmatchedResults.length > 0 ? unmatchedList(p) : null,
         settings.length > 0 ? h('ul', { class: 'mini' }, ...settings.map((s) => h('li', {}, h('button', { class: 'link', onclick: () => a.reveal(s.key) }, s.displayName), `: ${s.sources.find((x) => x.profileId === p.id)?.displayValue ?? ''}`))) : null)
       : null);

@@ -33,7 +33,7 @@ Settings
 
 Assignments
 - Configuration profiles, compliance policies with their state, update policies, apps with their install state, scripts and remediations with their last result, enrollment configurations (with the winner by priority) and app protection and app configuration policies.
-- "Open in admin center" links for each item where available.
+- "Open in Intune" links for each item where available.
 
 Platforms
 - Windows, iOS/iPadOS, macOS, Android and Linux.

@@ -44,7 +44,7 @@ describe('render', () => {
     expect(counters[4].classList.contains('warn')).toBe(true);
   });
 
-  it('has labelled icon buttons and opens the device in the admin center', async () => {
+  it('has labelled icon buttons and opens the device in Intune', async () => {
     const a = { ...noActions(), refresh: vi.fn(), openOptions: vi.fn(), openDevice: vi.fn() };
     const s = await ready();
     render(root, s, a);
@@ -55,6 +55,7 @@ describe('render', () => {
     }
     (root.querySelector('#refresh') as HTMLButtonElement).click();
     (root.querySelector('#options') as HTMLButtonElement).click();
+    expect((root.querySelector('#open-device') as HTMLButtonElement).textContent).toBe('Open in Intune');
     (root.querySelector('#open-device') as HTMLButtonElement).click();
     expect(a.refresh).toHaveBeenCalledOnce();
     expect(a.openOptions).toHaveBeenCalledOnce();
@@ -194,10 +195,10 @@ describe('render', () => {
     expect(types).toEqual(expect.arrayContaining(['Custom OMA-URI', 'Legacy template', 'Endpoint security (legacy)', 'Windows update', 'Other type']));
   });
 
-  it('offers "Open in admin center" only for kinds with a verified link form', async () => {
+  it('offers "Open in Intune" only for kinds with a verified link form', async () => {
     const open = async (id: string) => {
       render(root, await readyLegacy({ tab: 'assignments', openSections: new Set(['configuration', 'updates']), expanded: new Set([`prof:${id}`]), filter: { ...emptyFilter(), showNotReported: true } }), noActions());
-      return [...root.querySelectorAll('.detail button.link')].some((b) => b.textContent === 'Open in admin center');
+      return [...root.querySelectorAll('.detail button.link')].some((b) => b.textContent === 'Open in Intune');
     };
     expect(await open('l-c')).toBe(true);
     expect(await open('l-r')).toBe(true);
@@ -224,7 +225,7 @@ describe('render', () => {
   it('says so when a profile has no admin center link, so the device button is not mistaken for it', async () => {
     const note = async (id: string) => {
       render(root, await readyLegacy({ tab: 'assignments', openSections: new Set(['configuration', 'updates']), expanded: new Set([`prof:${id}`]), filter: { ...emptyFilter(), showNotReported: true } }), noActions());
-      return root.querySelector('.detail')!.textContent!.includes('No admin center link for this profile type yet.');
+      return root.querySelector('.detail')!.textContent!.includes('No Intune link for this profile type yet.');
     };
     expect(await note('l-w')).toBe(true);
     expect(await note('l-1')).toBe(true);
@@ -279,7 +280,7 @@ describe('render', () => {
     const a = { ...noActions(), loadPending: vi.fn() };
     render(root, await ready({ pendingDevice: 'bbbbbbbb-0000-0000-0000-000000000002' }), a);
     expect(text()).toContain('CONTOSO-PC-001');
-    expect(text()).toContain('Another device is open in the admin center');
+    expect(text()).toContain('Another device is open in Intune');
     (root.querySelector('#load-device') as HTMLButtonElement).click();
     expect(a.loadPending).toHaveBeenCalledOnce();
   });
@@ -504,9 +505,9 @@ describe('other platforms', () => {
   });
   it('says when a profile kind has no admin center link yet', async () => {
     render(root, await ready('macos', { tab: 'assignments', expanded: new Set(['prof:mac-l1']) }), noActions());
-    expect(text()).toContain('No admin center link for this profile type yet.');
+    expect(text()).toContain('No Intune link for this profile type yet.');
     render(root, await ready('ios', { tab: 'assignments', expanded: new Set(['prof:ios-l2']) }), noActions());
-    expect([...root.querySelectorAll('.detail button.link')].some((b) => b.textContent === 'Open in admin center')).toBe(true);
+    expect([...root.querySelectorAll('.detail button.link')].some((b) => b.textContent === 'Open in Intune')).toBe(true);
   });
   it('shows a profile name as a link under a setting only when the profile has an admin center link', async () => {
     const s = await ready('macos');
@@ -585,7 +586,7 @@ describe('assignments tab', () => {
     render(root, s, a);
     const li = root.querySelector('[data-section="apps"] li[aria-expanded="true"]')!;
     expect(li.textContent).toContain('Version: 24.08');
-    (([...li.querySelectorAll('button.link')].find((b) => b.textContent === 'Open in admin center')) as HTMLButtonElement).click();
+    (([...li.querySelectorAll('button.link')].find((b) => b.textContent === 'Open in Intune')) as HTMLButtonElement).click();
     expect(a.openItem).toHaveBeenCalledWith('apps', 'app-7z');
   });
 });
