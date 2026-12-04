@@ -18,7 +18,7 @@ vi.mock('../src/options/page', () => ({ reloadPage: () => fake.reloadPage() }));
 
 const body = readFileSync('src/options/options.html', 'utf8').match(/<body>([\s\S]*)<\/body>/)![1].replace(/<script[^>]*><\/script>/g, '');
 
-function setup(opts: { account?: unknown; sync?: Record<string, unknown>; managed?: Record<string, unknown>; granted?: string[] } = {}) {
+function setup(opts: { account?: unknown; sync?: Record<string, unknown>; managed?: Record<string, unknown>; granted?: string[]; origins?: string[]; answer?: boolean } = {}) {
   document.body.innerHTML = body;
   const local: Record<string, unknown> = opts.account === undefined ? {} : { [ACCOUNT_KEY]: opts.account };
   const listeners: Listener[] = [];
@@ -28,6 +28,7 @@ function setup(opts: { account?: unknown; sync?: Record<string, unknown>; manage
     for (const l of listeners) l(changes, 'local');
   };
   const pick = (data: Record<string, unknown>) => async (keys?: string[] | null) => (keys ? Object.fromEntries(keys.filter((k) => k in data).map((k) => [k, data[k]])) : { ...data });
+  const site = fakeSites(opts.origins ?? [], opts.answer ?? true);
   const sync = { clientId: '00000000-0000-0000-0000-000000000001', tenantId: 'contoso.test', ...opts.sync };
   vi.stubGlobal('chrome', {
     storage: {
@@ -37,6 +38,8 @@ function setup(opts: { account?: unknown; sync?: Record<string, unknown>; manage
       onChanged: { addListener: (l: Listener) => { listeners.push(l); } },
     },
     identity: { getRedirectURL: () => 'https://abc.chromiumapp.org/' },
+    permissions: site.permissions,
+    scripting: site.scripting,
   });
   vi.stubGlobal('DEV_DEFAULTS', {});
   const auth = {
@@ -48,7 +51,30 @@ function setup(opts: { account?: unknown; sync?: Record<string, unknown>; manage
   fake.createBrowserAuth = vi.fn(async () => auth);
   fake.tokenScopes = () => opts.granted ?? [];
   fake.reloadPage = vi.fn();
-  return { auth, local };
+  return { auth, local, site };
+}
+
+/** chrome.permissions and chrome.scripting for the optional device page sites; `answer` is the user's reply to the prompt. */
+function fakeSites(granted: string[], answer: boolean) {
+  const origins = new Set(granted);
+  const scripts = new Set<string>();
+  const added: (() => void)[] = [];
+  const removed: (() => void)[] = [];
+  const permissions = {
+    contains: vi.fn(async (p: { origins: string[] }) => p.origins.every((o) => origins.has(o))),
+    request: vi.fn(async (p: { origins: string[] }) => { if (answer) p.origins.forEach((o) => origins.add(o)); return answer; }),
+    remove: vi.fn(async (p: { origins: string[] }) => { p.origins.forEach((o) => origins.delete(o)); return true; }),
+    onAdded: { addListener: (l: () => void) => { added.push(l); } },
+    onRemoved: { addListener: (l: () => void) => { removed.push(l); } },
+  };
+  const scripting = {
+    getRegisteredContentScripts: async () => [...scripts].map((id) => ({ id })),
+    registerContentScripts: async (s: { id: string }[]) => { s.forEach((x) => scripts.add(x.id)); },
+    unregisterContentScripts: async (f: { ids: string[] }) => { f.ids.forEach((id) => scripts.delete(id)); },
+  };
+  /** The user removed a site's access in the browser's extension page. */
+  const revoke = (origin: string) => { origins.delete(origin); for (const l of removed) l(); };
+  return { origins, scripts, permissions, scripting, revoke };
 }
 
 const el = (id: string) => document.getElementById(id) as HTMLElement;
@@ -212,5 +238,56 @@ describe('options page sections', () => {
     await settle();
     expect(auth.consent).not.toHaveBeenCalled();
     expect(el('status').textContent).toBe('The included sections have every permission they need.');
+  });
+});
+
+describe('options page device pages', () => {
+  beforeEach(() => { vi.unstubAllGlobals(); });
+  const box = (id: string) => el(`portal-${id}`) as HTMLInputElement;
+  const toggle = async (id: string) => { box(id).click(); await settle(); await settle(); };
+
+  it('shows one switch per portal with the real site access', async () => {
+    setup({ origins: ['https://security.microsoft.com/*'] });
+    await load();
+    expect([...document.querySelectorAll('#portals input')].map((b) => b.id)).toEqual(['portal-defender', 'portal-entra', 'portal-azure']);
+    expect([box('defender').checked, box('entra').checked, box('azure').checked]).toEqual([true, false, false]);
+    expect(el('portals').textContent).toContain('Allow Setting Lens on Microsoft Defender (security.microsoft.com)');
+  });
+
+  it('asks the browser when switched on and registers the Defender script', async () => {
+    const { site } = setup();
+    await load();
+    await toggle('defender');
+    expect(site.permissions.request).toHaveBeenCalledWith({ origins: ['https://security.microsoft.com/*'] });
+    expect(box('defender').checked).toBe(true);
+    expect([...site.scripts]).toEqual(['defender']);
+    expect(el('status').textContent).toBe('Microsoft Defender device pages are on.');
+  });
+
+  it('stays off when the user declines the prompt', async () => {
+    const { site } = setup({ answer: false });
+    await load();
+    await toggle('entra');
+    expect(box('entra').checked).toBe(false);
+    expect(site.origins.size).toBe(0);
+    expect(el('status').textContent).toBe('Microsoft Entra admin center device pages are off.');
+  });
+
+  it('removes the site access and the script when switched off', async () => {
+    const { site } = setup({ origins: ['https://security.microsoft.com/*'] });
+    await load();
+    await toggle('defender');
+    expect(site.permissions.remove).toHaveBeenCalledWith({ origins: ['https://security.microsoft.com/*'] });
+    expect(box('defender').checked).toBe(false);
+    expect(site.scripts.size).toBe(0);
+  });
+
+  it('unticks a switch when the access is removed in the browser', async () => {
+    const { site } = setup({ origins: ['https://portal.azure.com/*'] });
+    await load();
+    expect(box('azure').checked).toBe(true);
+    site.revoke('https://portal.azure.com/*');
+    await settle();
+    expect(box('azure').checked).toBe(false);
   });
 });

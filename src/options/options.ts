@@ -4,6 +4,7 @@ import { ACCOUNT_KEY, AccountStore, describeAccount } from '../auth/account';
 import type { Auth } from '../auth/auth';
 import { createBrowserAuth, tokenScopes } from '../auth/browser';
 import { graphScope, SCOPE_NAMES } from '../core/constants';
+import { disable, enable, hasAccess, PORTALS } from '../devicepages/access';
 import { GraphClient } from '../graph/client';
 import { reloadPage } from './page';
 import { followStoredTheme } from '../panel/theme';
@@ -196,4 +197,31 @@ async function main(): Promise<void> {
   });
 }
 
+/** "Device pages": one switch per portal, showing the real site access, also when it changes in the browser. */
+async function devicePages(): Promise<void> {
+  const portalsBox = document.getElementById('portals') as HTMLElement;
+  const boxes = PORTALS.map((x) => {
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.id = `portal-${x.id}`;
+    const label = document.createElement('label');
+    label.className = 'check';
+    label.htmlFor = box.id;
+    label.append(box, ` Allow Setting Lens on ${x.title} (${new URL(x.origin.replace('/*', '/')).hostname})`);
+    portalsBox.append(label);
+    box.addEventListener('change', async () => {
+      // enable() asks first, inside this click: the browser shows its prompt only during a user gesture.
+      if (box.checked) box.checked = await enable(x.id, chrome.permissions, chrome.scripting);
+      else await disable(x.id, chrome.permissions, chrome.scripting);
+      status.textContent = `${x.title} device pages are ${box.checked ? 'on' : 'off'}.`;
+    });
+    return { x, box };
+  });
+  const showAccess = async () => { for (const { x, box } of boxes) box.checked = await hasAccess(x.id, chrome.permissions); };
+  chrome.permissions.onAdded.addListener(() => void showAccess());
+  chrome.permissions.onRemoved.addListener(() => void showAccess());
+  await showAccess();
+}
+
 main().catch((e: unknown) => { status.textContent = `Options failed to load: ${e instanceof Error ? e.message : String(e)}`; });
+devicePages().catch((e: unknown) => { status.textContent = `Device pages failed to load: ${e instanceof Error ? e.message : String(e)}`; });
