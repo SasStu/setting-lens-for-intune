@@ -141,6 +141,12 @@ export function itemUrl(it: ItemLink): string | null {
 export const deviceUrl = (id: string): string =>
   `${PORTAL}/Microsoft_Intune_ManagedDevices/ManagedDeviceMenu.MenuView/~/overview/managedDeviceId/${encodeURIComponent(id)}`;
 
+/** Defender device page (page check 2026-12-04). */
+export const defenderUrl = (machineId: string): string => `https://security.microsoft.com/machines/v2/${encodeURIComponent(machineId)}/overview`;
+/** Entra device blade, as Entra admin center > Devices opens it (page check 2026-12-04). */
+export const entraUrl = (objectId: string, deviceId: string): string =>
+  `https://entra.microsoft.com/#view/Microsoft_AAD_Devices/DeviceDetailsMenuBlade/~/Properties/objectId/${encodeURIComponent(objectId)}/deviceId/${encodeURIComponent(deviceId)}`;
+
 /**
  * Tab properties for an admin center link. A foreground tab is safe for the panel: a profile page has no device id,
  * so the panel keeps the device it shows (deviceSeen), and the device link opens the device already shown.

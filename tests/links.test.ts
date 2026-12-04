@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deviceUrl, itemUrl, newTab, profileUrl } from '../src/panel/links';
+import { defenderUrl, deviceUrl, entraUrl, itemUrl, newTab, profileUrl } from '../src/panel/links';
 
 describe('profileUrl', () => {
   it('builds catalog and template links', () => {
@@ -127,5 +127,13 @@ describe('itemUrl', () => {
     expect(itemUrl(it_('enrollment', 'Autopilot profile'))).toBe(`${P}/Microsoft_Intune_Enrollment/AutopilotMenuBlade/~/overview/apProfileId/x-1`);
     expect(itemUrl(it_('appProtection', 'App protection', { odataType: '#microsoft.graph.iosManagedAppProtection' })))
       .toBe(`${P}/Microsoft_Intune_AppProtection/AppProtectionPolicy.MenuView/~/overview/policyId/x-1/policyOdataType/%23microsoft.graph.iosManagedAppProtection/policyName/Contoso%20A%26B`);
+  });
+});
+
+describe('Defender and Entra device links', () => {
+  it('builds the Defender and Entra device links', () => {
+    expect(defenderUrl('0123456789abcdef0123456789abcdef01234567')).toBe('https://security.microsoft.com/machines/v2/0123456789abcdef0123456789abcdef01234567/overview');
+    expect(entraUrl('cccccccc-dddd-4eee-8fff-000000000001', '22222222-2222-4222-8222-222222222222')).toBe(
+      'https://entra.microsoft.com/#view/Microsoft_AAD_Devices/DeviceDetailsMenuBlade/~/Properties/objectId/cccccccc-dddd-4eee-8fff-000000000001/deviceId/22222222-2222-4222-8222-222222222222');
   });
 });

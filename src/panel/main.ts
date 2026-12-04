@@ -18,11 +18,13 @@ import { emptyFilter, filterSettings, unreported } from '../core/filter';
 import { buildModel } from '../core/model';
 import { buildTree, categoryId, categoryIds, singleChildChain } from '../core/tree';
 import type { Raw, Setting } from '../core/types';
-import { createTargetWatcher } from '../core/url';
+import { createTargetWatcher, type Target } from '../core/url';
+import { entraDeviceId, entraObjectId, findManagedDevice } from '../devicepages/lookup';
+import { machineIdFor, PAIRS_KEY, type Pairs } from '../devicepages/pairs';
 import { createLimiter, GraphClient, guard } from '../graph/client';
 import { loadSettings, validateSettings } from '../settings/settings';
-import { deviceUrl, itemUrl, newTab, profileUrl } from './links';
-import { applyFilter, collapseAll, deviceSeen, expandAll, initialState, noActions, toggleNode, type Actions } from './state';
+import { defenderUrl, deviceUrl, entraUrl, itemUrl, newTab, profileUrl } from './links';
+import { applyFilter, collapseAll, deviceSeen, expandAll, initialState, noActions, toggleNode, type Actions, type DeviceSource } from './state';
 import { followStoredTheme, nextTheme } from './theme';
 import { render } from './view';
 import { REPORT_KEY } from '../report/show';
@@ -60,6 +62,16 @@ async function main(): Promise<void> {
   const graph = new GraphClient({ getToken: (force) => auth.getToken(force), limiter });
   const cache = new TenantCache(openIdbStore(), settings.tenantId.toLowerCase());
   let deviceId: string | null = null;
+  /** The device page in the active tab, and the Defender pairs the service worker keeps (design "Finding the Intune device"). */
+  let lastTarget: Target | null = null;
+  let pairs: Pairs = ((await chrome.storage.session.get(PAIRS_KEY))[PAIRS_KEY] as Pairs | undefined) ?? {};
+  /** Entra device id -> Intune managed device id (null: not in Intune), for this panel's life. */
+  const managed = new Map<string, string | null>();
+  let seenRun = 0;
+  const showDefenderLink = () => {
+    const entra = state.model?.device.entraId;
+    state.defenderMachineId = entra ? machineIdFor(pairs, entra) : null;
+  };
   let run = 0;
   let lastRaw: Raw | null = null;
   /** The device's groups and filters for the assignment sections, from the last collect. */
@@ -118,6 +130,7 @@ async function main(): Promise<void> {
       chain = chain.then(async () => {
         if (!current()) return;
         state.model = await buildModel(snapshot);
+        showDefenderLink();
         state.phase = 'ready';
         state.loadedAt = new Date().toISOString();
         draw();
@@ -172,7 +185,7 @@ async function main(): Promise<void> {
     signIn: async () => {
       try {
         await auth.signIn();
-        await load();
+        await retry();
       } catch (e) {
         state.phase = 'signIn';
         state.message = `Sign-in did not complete: ${e instanceof Error ? e.message : String(e)}`;
@@ -180,7 +193,7 @@ async function main(): Promise<void> {
       }
     },
     // Refresh also sends the lazy sections back to "Open to load".
-    refresh: async () => { await cache.clear(); state.openSections = new Set(['configuration']); await load(); },
+    refresh: async () => { await cache.clear(); state.openSections = new Set(['configuration']); await retry(); },
     openOptions: () => void chrome.runtime.openOptionsPage(),
     cycleTheme,
     openSection: (id, only) => {
@@ -274,9 +287,13 @@ async function main(): Promise<void> {
     },
     // Same tab choice as profile links.
     openDevice: (id) => { void chrome.tabs.create(newTab(deviceUrl(id), settings.backgroundTabs)); },
-    // Wired to Defender and Entra in the panel wiring commit.
-    openDefender: () => {},
-    openEntra: () => {},
+    openDefender: (machineId) => { void chrome.tabs.create(newTab(defenderUrl(machineId), settings.backgroundTabs)); },
+    openEntra: async (entraId) => {
+      try {
+        const objectId = await entraObjectId(graph, entraId);
+        if (objectId) void chrome.tabs.create(newTab(entraUrl(objectId, entraId), settings.backgroundTabs));
+      } catch { /* no link: the device is gone from Entra or the token failed; the panel shows its own errors on reload */ }
+    },
     reveal: (key) => {
       const all = allSettings();
       const s = all.find((x) => x.key === key);
@@ -301,10 +318,58 @@ async function main(): Promise<void> {
     state.openSections = new Set(['configuration']);
     void load();
   };
-  const watcher = createTargetWatcher((t) => {
-    const id = t?.kind === 'intune' ? t.id : null;
-    const step = deviceSeen(state, id, deviceId);
+  const offerOrLoad = (id: string | null, source: DeviceSource) => {
+    const step = deviceSeen(state, id, deviceId, source);
     if (step === 'load' && id) open(id);
+    else draw();
+  };
+  /** Shows a device page message only while no device is shown; a shown device stays, as for Intune pages. */
+  const noDeviceYet = (phase: 'defenderWaiting' | 'notInIntune', message = '') => {
+    if (deviceId) return;
+    state.phase = phase;
+    state.message = message;
+    draw();
+  };
+  async function seen(t: Target | null): Promise<void> {
+    lastTarget = t;
+    const mine = ++seenRun;
+    if (!t || t.kind === 'intune') {
+      // Leaving a device page that had no device to show: back to "No device open".
+      if (!t && !deviceId && state.phase !== 'config') { state.phase = 'noDevice'; state.message = ''; }
+      offerOrLoad(t ? t.id : null, 'intune');
+      return;
+    }
+    const portal = t.kind === 'defender' ? 'Defender' : 'Entra';
+    try {
+      let entra: string | null = t.kind === 'defender' ? pairs[t.machineId] ?? null : t.deviceId;
+      if (!entra && t.kind === 'defender') { noDeviceYet('defenderWaiting'); return; }
+      if (!entra && t.kind === 'entra') entra = await entraDeviceId(graph, t.objectId);
+      if (mine !== seenRun) return;
+      if (!entra) { noDeviceYet('notInIntune', portal); return; }
+      if (!managed.has(entra)) managed.set(entra, await findManagedDevice(graph, entra));
+      if (mine !== seenRun) return;
+      const id = managed.get(entra) ?? null;
+      if (!id) { noDeviceYet('notInIntune', portal); return; }
+      offerOrLoad(id, t.kind);
+    } catch (e) {
+      if (mine !== seenRun || deviceId) return;
+      if (e instanceof NeedsSignIn) { state.phase = 'signIn'; state.message = 'Sign in to read Intune data for this device.'; }
+      else { state.phase = 'error'; state.message = e instanceof Error ? e.message : String(e); }
+      draw();
+    }
+  }
+  /** Sign in and Try again: reload the shown device, or look up the device page's device again when none is shown yet. */
+  async function retry(): Promise<void> {
+    if (!deviceId && lastTarget && lastTarget.kind !== 'intune') await seen(lastTarget);
+    else await load();
+  }
+  const watcher = createTargetWatcher((t) => { void seen(t); });
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'session' || !changes[PAIRS_KEY]) return;
+    pairs = (changes[PAIRS_KEY].newValue as Pairs | undefined) ?? {};
+    showDefenderLink();
+    // A Defender page that was waiting for its id can load now.
+    if (lastTarget?.kind === 'defender' && pairs[lastTarget.machineId]) void seen(lastTarget);
     else draw();
   });
   const win = await chrome.windows.getCurrent();
