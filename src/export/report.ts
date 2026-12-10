@@ -9,22 +9,29 @@ import { emptyFilter, filterProfiles, filterSettings, profileCount, unreported, 
 import { platformById } from '../core/platform';
 import { worstStatus } from '../core/status';
 import { buildTree, totalCounts, type TreeCategory, type TreeSetting } from '../core/tree';
-import type { Profile, Setting, Status } from '../core/types';
-import { formatErrorCode, issueLists, RESOLUTION_LABEL, statusLabel, TYPE_LABEL } from '../panel/labels';
+import type { BaselineCounts, Comparison } from '../core/baseline';
+import type { BaselineLabel, Profile, Setting, Status } from '../core/types';
+import { activeFilter, comparison, pickedTemplate, templateName } from '../panel/template';
+import { BASELINE_CHIP, BASELINE_LABEL, matchText, formatErrorCode, issueLists, RESOLUTION_LABEL, statusLabel, TYPE_LABEL } from '../panel/labels';
 import type { ViewState } from '../panel/state';
 
 /** 'all': everything loaded, whatever the panel filters. 'filtered': only what the panel shows. */
 export type ExportScope = 'all' | 'filtered';
 /** What the HTML report's chips test on a row (wire.ts). 'unreported': no profile reports it; 'notReported': its status. */
-export type RowFlag = 'conflict' | 'multiple' | 'error' | 'notReported' | 'notApplicable' | 'unreported';
-export interface ReportSource { profile: string; type: string; value: string; status: string; via: string[] }
+export type RowFlag = 'conflict' | 'multiple' | 'error' | 'notReported' | 'notApplicable' | 'unreported'
+  /** Of a picked template: how the setting compares, and 'templateRow' for one no profile sets. */
+  | Exclude<BaselineLabel, 'same'> | 'templateRow';
+/** How a setting compares with the picked template, in the panel's words. */
+export interface ReportMatch { key: BaselineLabel; label: string; recommended: string; text: string }
+export interface ReportSource { profile: string; type: string; value: string; status: string; via: string[]; /** Its own label, when several profiles set the setting. */ match?: string }
 export interface ReportSetting {
   key: string; name: string; scope: string; value: string; outcome: string; status: string; sources: ReportSource[];
   flags: RowFlag[];
   /** The texts the panel's search looks in besides the value: the setting's own name, its profiles and their values. */
   search: string[];
   /** Scope 'all', a conflict between unreported profiles: how the setting reads while that conflict does not count. */
-  own: { value: string; outcome: string } | null;
+  own: { value: string; outcome: string; match?: ReportMatch } | null;
+  match?: ReportMatch;
 }
 export interface ReportGroup { category: string; settings: ReportSetting[] }
 export interface ReportDetail { name: string; value: string; state: string; tone: Tone | null; errorCode: string | null }
@@ -52,29 +59,37 @@ export interface Report {
   incomplete: string[];
   /** Titles of the sections turned off in the options, so a report without them does not read as a device without them. */
   turnedOff: string[];
+  /** The picked template; null when none is. `own`: the counts while conflicts between unreported profiles do not count. */
+  template: { name: string; counts: BaselineCounts; own: BaselineCounts | null } | null;
 }
 
 const STATUS_TONE = (s: Status): Tone => (s === 'Error' ? 'err' : s === 'Succeeded' ? 'ok' : s === 'NotReported' || s === 'NotApplicable' ? 'na' : 'warn');
 const PHASE: Record<SectionPhase, PartStatus> = { idle: 'notLoaded', loading: 'loading', ready: 'loaded', needsPermission: 'needsPermission', error: 'error' };
 
 const flagList = (flags: Record<RowFlag, boolean>) => (Object.keys(flags) as RowFlag[]).filter((f) => flags[f]);
+const reportMatch = (s: Setting | undefined): { match?: ReportMatch } => (s?.baseline
+  ? { match: { key: s.baseline.label, label: BASELINE_LABEL[s.baseline.label], recommended: s.baseline.label === 'same' ? '' : s.baseline.recommended, text: matchText(s.baseline) } } : {});
 const settingFlags = (s: Setting) => flagList({
   conflict: s.outcome === 'Conflict', multiple: profileCount(s) >= 2, error: s.reported === 'Error',
   notReported: s.reported === 'NotReported', notApplicable: s.reported === 'NotApplicable', unreported: unreported(s),
+  different: s.baseline?.label === 'different', notSet: s.baseline?.label === 'notSet', manual: s.baseline?.label === 'manual', templateRow: s.templateRow === true,
 });
 /** An assignment is never a conflict or set by several profiles, so those two chips hide it. */
 const itemFlags = (error: boolean, state: string, reported: boolean) => flagList({
   conflict: false, multiple: false, error, notReported: state === statusLabel('NotReported'), notApplicable: state === statusLabel('NotApplicable'), unreported: !reported,
+  different: false, notSet: false, manual: false, templateRow: false,
 });
 
 /** Settings in tree order: each category with its own settings; nested settings follow their parent as "Parent > Child". */
 function groups(roots: TreeCategory[], own: Map<string, Setting>): ReportGroup[] {
   const out: ReportGroup[] = [];
   const row = (s: Setting, path: string): ReportSetting => ({
-    key: s.key, name: path, scope: s.scope, value: s.effectiveValue, outcome: s.outcome, status: statusLabel(s.reported),
-    sources: s.sources.map((x) => ({ profile: x.profileName, type: TYPE_LABEL[x.profileType] ?? x.profileType, value: x.displayValue, status: statusLabel(x.reportedSummary), via: x.via })),
+    key: s.key, name: path, scope: s.scope, value: s.effectiveValue, outcome: s.templateRow ? '' : s.outcome, status: s.templateRow ? '' : statusLabel(s.reported),
+    sources: s.sources.map((x, i) => ({ profile: x.profileName, type: TYPE_LABEL[x.profileType] ?? x.profileType, value: x.displayValue, status: statusLabel(x.reportedSummary), via: x.via,
+      ...(s.sources.length > 1 && s.baseline?.sources[i] ? { match: BASELINE_LABEL[s.baseline.sources[i]!] } : {}) })),
     flags: settingFlags(s), search: [s.displayName, ...s.sources.flatMap((x) => [x.profileName, x.displayValue])],
-    own: own.has(s.key) ? { value: own.get(s.key)!.effectiveValue, outcome: own.get(s.key)!.outcome } : null,
+    own: own.has(s.key) ? { value: own.get(s.key)!.effectiveValue, outcome: own.get(s.key)!.outcome, ...reportMatch(own.get(s.key)) } : null,
+    ...reportMatch(s),
   });
   const flat = (n: TreeSetting, prefix: string): ReportSetting[] => {
     // A setting listed in a second place shows once, at its own place.
@@ -112,14 +127,17 @@ const assignmentItem = (i: AssignmentItem, more: DetailRow[]): ReportItem => ({
   detail: [...i.detail, ...more].map(detailRow), flags: itemFlags(hasError(i), i.state.label, i.reported),
 });
 
-/** Everything loaded, so also what no profile reports. */
-export const everything = (): FilterState => ({ ...emptyFilter(), showNotReported: true });
+/** Everything loaded, so also what no profile reports and, with a template, what no profile sets. */
+export const everything = (): FilterState => ({ ...emptyFilter(), showNotReported: true, baseline: 'any' });
 /** The settings an export works on and those it shows: the same the panel draws (view.ts, phaseView) with the scope's filter. */
-function scopeSettings(state: ViewState, scope: ExportScope): { f: FilterState; settings: Setting[]; shown: Setting[] } {
+function scopeSettings(state: ViewState, scope: ExportScope): { f: FilterState; settings: Setting[]; shown: Setting[]; compared: Comparison | null } {
   if (!state.model) throw new Error('No device is loaded.');
-  const f = scope === 'all' ? everything() : state.filter;
-  const settings = [...withUnreportedConflicts(state.model.settings, f), ...sectionSettings(state.sections)];
-  return { f, settings, shown: filterSettings(settings, f) };
+  const f = scope === 'all' ? everything() : activeFilter(state);
+  const loaded = [...withUnreportedConflicts(state.model.settings, f), ...sectionSettings(state.sections)];
+  const compared = comparison(state, loaded);
+  const settings = compared?.settings ?? loaded;
+  // As in the panel, a setting no profile sets is only listed, never counted.
+  return { f, settings, shown: filterSettings([...settings, ...(compared?.rows ?? [])], f), compared };
 }
 
 /**
@@ -127,18 +145,25 @@ function scopeSettings(state: ViewState, scope: ExportScope): { f: FilterState; 
  * was looking at; a print and the filtered report show all they hold (a filtered one names its filters in the header).
  */
 export const openingFilter = (state: ViewState, scope: ExportScope, kind: 'html' | 'pdf'): FilterState =>
-  (scope === 'all' && kind === 'html' ? { ...state.filter } : everything());
+  (scope === 'all' && kind === 'html' ? { ...activeFilter(state) } : everything());
 
 export function exportCsv(state: ViewState, scope: ExportScope): string {
-  const { settings, shown } = scopeSettings(state, scope);
-  return toCsv(shown, settings);
+  const { settings, shown, compared } = scopeSettings(state, scope);
+  if (!compared) return toCsv(shown, settings);
+  const name = templateName(pickedTemplate(state)!);
+  return toCsv(shown, [...settings, ...compared.rows], {
+    head: ['Comparison', 'Recommended', 'Template'],
+    cells: (s) => { const { match } = reportMatch(s); return match ? [match.label, match.recommended, name] : ['', '', '']; },
+  });
 }
 
 export function buildReport(state: ViewState, now: Date, scope: ExportScope): Report {
-  const { f, settings, shown } = scopeSettings(state, scope);
+  const { f, settings, shown, compared } = scopeSettings(state, scope);
   const m = state.model!;
+  const template = pickedTemplate(state);
   // Only the full report can switch between the two readings; the filtered one holds the panel's.
-  const own = new Map(scope === 'all' ? m.settings.filter((s) => s.unreportedConflict).map((s) => [s.key, s]) : []);
+  const panels = scope === 'all' ? comparison(state, m.settings) : null;
+  const own = new Map(scope === 'all' ? (panels?.settings ?? m.settings).filter((s) => s.unreportedConflict).map((s) => [s.key, s]) : []);
   const counts = totalCounts(buildTree(settings));
   const issues = issueLists({ ...m, settings }, state);
   const itemFilter: ItemFilter = scope === 'all' ? { query: '', errors: false, showNotReported: true } : { ...state.profileFilter, showNotReported: f.showNotReported };
@@ -147,6 +172,7 @@ export function buildReport(state: ViewState, now: Date, scope: ExportScope): Re
   const filters = scope === 'all' ? [] : [
     f.query.trim() ? `Search settings: "${f.query.trim()}"` : '',
     f.conflicts ? 'Only conflicts' : '', f.multipleProfiles ? 'Only settings set by multiple profiles' : '', f.errors ? 'Only errors' : '', f.notReported ? 'Only not reported' : '',
+    f.baseline !== 'all' && f.baseline !== 'any' ? `Template: ${BASELINE_CHIP[f.baseline]}` : '',
     f.hideNotApplicable ? 'Hide not applicable' : '', f.showNotReported ? 'Show not reported' : '',
     state.profileFilter.query.trim() ? `Search assignments: "${state.profileFilter.query.trim()}"` : '',
     state.profileFilter.errors ? 'Assignments with errors only' : '',
@@ -208,7 +234,8 @@ export function buildReport(state: ViewState, now: Date, scope: ExportScope): Re
     sections,
     issues: issueGroups,
     // As in the panel header; each section part carries its own.
-    incomplete: m.incomplete,
+    incomplete: template && !compared ? [...m.incomplete, `${templateName(template)} was picked but not loaded, so nothing is compared with it.`] : m.incomplete,
     turnedOff: state.off.map(sectionTitle),
+    template: template && compared ? { name: templateName(template), counts: compared.counts, own: own.size > 0 ? panels!.counts : null } : null,
   };
 }

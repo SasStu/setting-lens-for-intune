@@ -111,6 +111,9 @@ describe('comparison in the Settings tab', () => {
     render(root, s, noActions());
     expect(rowText('Contoso Sign-in Notice')).toContain('Not set by Intune. Recommended: On');
     expect(rows().some((r) => r.textContent?.includes('Report unavailable'))).toBe(false);
+    s.expanded = new Set(rows().map((r) => `set:${r.getAttribute('data-key')}`));
+    render(root, s, noActions());
+    expect(root.querySelector('.tree .sources')).toBeNull();
     expect(counter()).toBe(String(s.model!.settings.length));
   });
   it('changes nothing while no template is picked', async () => {

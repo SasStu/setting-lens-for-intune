@@ -1,4 +1,5 @@
 import { PART_TEXT } from './html';
+import { COMPARE_NOTE, countsLine } from '../panel/labels';
 import type { Report, ReportItem } from './report';
 
 /** One cell or inline text: Markdown syntax escaped, line breaks joined, a leading formula character guarded like the CSV. */
@@ -22,6 +23,7 @@ export function toMarkdown(r: Report): string {
     `Loaded ${md(when(r.loadedAt))}, exported ${md(when(r.exportedAt))} with Setting Lens for Intune.`, '',
     r.counters.map((c) => `**${c.n}** ${md(c.label)}`).join(', '), '',
   ];
+  if (r.template) out.push(`Compared with ${md(r.template.name)}. ${countsLine(r.template.counts)} ${COMPARE_NOTE}`, '');
   if (r.filters.length > 0) out.push(`Filters: ${r.filters.map(md).join(', ')}`, '');
   if (r.turnedOff.length > 0) out.push(`Turned off in options: ${r.turnedOff.map(md).join(', ')}.`, '');
   out.push('## Settings', '');
@@ -29,9 +31,9 @@ export function toMarkdown(r: Report): string {
   for (const g of r.settings) {
     // Each source profile gets its own row under its setting. A Markdown viewer sizes columns by content, and one cell
     // with every profile and its assignment squeezed the setting column to a word per line (live check).
-    out.push(`### ${md(g.category)}`, '', table(['Setting', 'Value', 'Outcome', 'Status', 'Assignment'], g.settings.flatMap((s) => [
-      [`**${md(s.name)}** (${md(s.scope)})`, md(s.value), md(s.outcome), md(s.status), ''],
-      ...s.sources.map((x) => [`${SOURCE_MARK} ${md(x.profile)} (${md(x.type)})`, md(x.value), '', md(x.status), x.via.map(md).join('; ')]),
+    out.push(`### ${md(g.category)}`, '', table(['Setting', 'Value', 'Outcome', 'Status', 'Assignment', ...(r.template ? ['Template'] : [])], g.settings.flatMap((s) => [
+      [`**${md(s.name)}** (${md(s.scope)})`, md(s.value), md(s.outcome), md(s.status), '', ...(r.template ? [md(s.match?.text)] : [])],
+      ...s.sources.map((x) => [`${SOURCE_MARK} ${md(x.profile)} (${md(x.type)})`, md(x.value), '', md(x.status), x.via.map(md).join('; '), ...(r.template ? [md(x.match)] : [])]),
     ])), '');
   }
   out.push('## Assignments', '');

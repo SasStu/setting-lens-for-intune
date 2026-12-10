@@ -16,7 +16,7 @@ import { itemUrl, profileUrl } from './links';
 import { missingSections } from '../export/run';
 import type { Actions, ExportKind, Tab, ViewState } from './state';
 import { THEME_LABEL } from './theme';
-import { activeFilter, hasTemplates, settingsTree } from './template';
+import { activeFilter, hasTemplates, settingsTree, templateName } from './template';
 import { BASELINE_CHIP, BASELINE_LABEL, type BaselineChip, CHIP_LABEL, type ChipKey, COMPARE_NOTE, countsLine, matchText, formatErrorCode, issueLists, RESOLUTION_LABEL, statusLabel, TYPE_LABEL, when } from './labels';
 
 export { statusLabel, formatErrorCode } from './labels';
@@ -202,7 +202,7 @@ function templatePicker(state: ViewState, compared: Comparison | null, a: Action
     h('div', { class: 'template' },
       h('label', { for: 'template' }, 'Compare with template'),
       h('select', { id: 'template', disabled: !list, onchange: (e: Event) => a.pickTemplate((e.target as HTMLSelectElement).value || null) },
-        option('', 'None'), ...(list ?? []).map((t) => option(t.id, [t.name, t.version].filter(Boolean).join(', '))))),
+        option('', 'None'), ...(list ?? []).map((t) => option(t.id, templateName(t))))),
     message || loading ? h('p', { id: 'template-state', class: message ? 'warn' : 'note', role: 'status' }, message || loading) : null,
     compared ? h('p', { class: 'note compared' }, `${countsLine(compared.counts)} ${COMPARE_NOTE}`) : null,
     compared ? h('div', { class: 'chips', role: 'group', 'aria-label': 'Template comparison' }, ...(Object.keys(BASELINE_CHIP) as BaselineChip[]).map(chip)) : null,
@@ -316,7 +316,7 @@ function settingNode(n: TreeSetting, state: ViewState, a: Actions, pad = false):
     // Below the row, so a long recommended value has the full width.
     s.baseline ? h('p', { id: domId('m', id), class: `match ${s.baseline.label}` }, matchText(s.baseline)) : null,
     isOpen && elsewhere ? h('p', { class: 'note' }, `Also listed under ${elsewhere.join(' > ')}.`) : null,
-    isOpen ? h('div', { class: 'sources' }, ...s.sources.map((src, i) => sourceBlock(src, state.model?.profiles.find((p) => p.id === src.profileId), state, a, s.sources.length > 1 ? s.baseline?.sources[i] : null))) : null,
+    isOpen && s.sources.length > 0 ? h('div', { class: 'sources' }, ...s.sources.map((src, i) => sourceBlock(src, state.model?.profiles.find((p) => p.id === src.profileId), state, a, s.sources.length > 1 ? s.baseline?.sources[i] : null))) : null,
     isOpen && n.children.length > 0 ? h('ul', { role: 'group' }, ...n.children.map((c) => settingNode(c, state, a, opensAny(n.children)))) : null);
 }
 

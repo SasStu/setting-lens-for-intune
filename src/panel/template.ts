@@ -8,6 +8,10 @@ import type { ViewState } from './state';
 /** Templates are for Windows devices only. */
 export const hasTemplates = (m: Model | null) => m !== null && (m.platform ?? 'windows') === 'windows';
 
+export const templateName = (t: BaselineTemplate) => [t.name, t.version].filter(Boolean).join(', ');
+export const pickedTemplate = (state: ViewState): BaselineTemplate | null =>
+  (hasTemplates(state.model) ? state.template.list?.find((t) => t.id === state.template.picked) ?? null : null);
+
 /** The given settings compared with the picked template; null while none is picked or its content is not there. */
 export function comparison(state: ViewState, settings: Setting[]): Comparison | null {
   const m = state.model;

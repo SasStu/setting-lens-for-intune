@@ -1,7 +1,7 @@
 import { ICONS, type IconName } from '../panel/icons';
 import type { FilterState } from '../core/filter';
-import { CHIP_LABEL, type ChipKey } from '../panel/labels';
-import { everything, type PartStatus, type Report, type ReportIssue, type ReportItem, type ReportSetting, type RowFlag } from './report';
+import { BASELINE_CHIP, type BaselineChip, CHIP_LABEL, type ChipKey, COMPARE_NOTE, countsLine } from '../panel/labels';
+import { everything, type PartStatus, type Report, type ReportIssue, type ReportItem, type ReportMatch, type ReportSetting, type RowFlag } from './report';
 import { wire } from './wire';
 
 /** The one way a value gets into the document: as text, never as markup. */
@@ -135,6 +135,10 @@ details[open] > summary .twisty { transform: rotate(90deg); }
 ul { list-style: none; margin: 0; padding: 0; }
 .mini li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 2px 0; }
 .note { margin: 4px 6px; color: var(--fg3); font-size: 12px; }
+.row.tpl { flex-wrap: wrap; }
+.row.tpl .name { flex: 1 1 0; min-width: 30%; }
+.match { flex: 1 0 100%; padding-left: 8px; border-left: 2px solid var(--stroke); color: var(--fg3); font-size: 12px; font-weight: 400; overflow-wrap: anywhere; }
+.match.different { border-left-color: var(--brand); color: var(--fg2); }
 .issues li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-height: 28px; padding: 4px 6px; border-radius: 4px; }
 .issues li:hover { background: var(--bg2); }
 .path { color: var(--fg3); font-size: 12px; }
@@ -154,19 +158,24 @@ ul { list-style: none; margin: 0; padding: 0; }
 }
 `;
 
-function settingRow(s: ReportSetting, id: string): string {
+const matchClass = (m: ReportMatch | undefined) => `match ${m?.key ?? ''}`;
+/** `rows`: whether the report lists the settings no profile sets all the time (a print), or only when its filter asks. */
+function settingRow(s: ReportSetting, id: string, rows: boolean): string {
   const conflict = s.outcome === 'Conflict' && !s.own;
   const sources = s.sources.map((x) => `<div class="source"><div class="source-head">${svg('layers')}<span class="name">${esc(x.profile)}</span>`
-    + `<span class="type">${esc(x.type)}</span>${badge(x.status)}</div><dl class="fields">${field('Value', `<span class="v">${esc(x.value)}</span>`)}`
+    + `<span class="type">${esc(x.type)}</span>${badge(x.status)}</div><dl class="fields">${field('Value', `<span class="v">${esc(x.value)}</span>`)}${field('Template', esc(x.match))}`
     + `${field('Assigned', esc(x.via.join('; ')))}</dl></div>`).join('');
-  const own = !s.own ? '' : ` data-flags-own="${s.flags.filter((f) => f !== 'conflict').join(' ')}" data-search-own="${searchText([...s.search, s.own.value], '\n')}"`;
+  const own = !s.own ? '' : ` data-flags-own="${[...s.flags.filter((f) => f !== 'conflict' && f !== s.match?.key), ...(s.own.match && s.own.match.key !== 'same' ? [s.own.match.key] : [])].join(' ')}" data-search-own="${searchText([...s.search, s.own.value], '\n')}"`;
   const value = s.own ? readings(`<span class="conflict">${esc(s.value)}</span>`, esc(s.own.value)) : esc(s.value);
   const outcome = (text: string, also = '') => `<div class="source${also}"><dl class="fields">${field('Outcome', text)}</dl></div>`;
   const outcomes = s.own && s.own.outcome === 'Single' ? outcome(esc(s.outcome), ' uc-on') : s.own ? outcome(readings(esc(s.outcome), esc(s.own.outcome)))
     : s.outcome && s.outcome !== 'Single' ? outcome(esc(s.outcome)) : '';
-  return `<details class="node" id="${id}" data-flags="${s.flags.join(' ')}" data-search="${searchText([...s.search, s.value], '\n')}"${own}>`
-    + `<summary class="row set${conflict ? ' conflict' : ''}">${twisty}<span class="name">${esc(s.name)}</span><span class="scope">${esc(s.scope)}</span>`
-    + `<span class="value">${value}</span>${badge(s.status)}</summary><div class="sources">${outcomes}${sources}</div></details>`;
+  const match = !s.match ? '' : s.own ? `<span class="${matchClass(s.match)} uc-on">${esc(s.match.text)}</span><span class="${matchClass(s.own.match)} uc-off">${esc(s.own.match?.text)}</span>`
+    : `<span class="${matchClass(s.match)}">${esc(s.match.text)}</span>`;
+  const flags = rows ? s.flags.filter((f) => f !== 'templateRow') : s.flags;
+  return `<details class="node" id="${id}" data-flags="${flags.join(' ')}" data-search="${searchText([...s.search, s.value], '\n')}"${own}>`
+    + `<summary class="row set${conflict ? ' conflict' : ''}${match ? ' tpl' : ''}">${twisty}<span class="name">${esc(s.name)}</span><span class="scope">${esc(s.scope)}</span>`
+    + `<span class="value">${value}</span>${s.status ? badge(s.status) : ''}${match}</summary>${outcomes || sources ? `<div class="sources">${outcomes}${sources}</div>` : ''}</details>`;
 }
 
 function itemRow(i: ReportItem, id: string): string {
@@ -192,7 +201,7 @@ export function toHtml(r: Report, opening: FilterState = everything()): string {
     return ids.get(key)!;
   };
   const number = (label: string, n: number, reading = '') => `<span class="n${reading}${n > 0 && /error|conflict/i.test(label) ? ' err' : ''}">${n}</span>`;
-  const settings = r.settings.map((g) => group(g.category, g.settings.length, g.settings.map((s) => settingRow(s, idOf(s.key))).join(''))).join('');
+  const settings = r.settings.map((g) => group(g.category, g.settings.length, g.settings.map((s) => settingRow(s, idOf(s.key), opening.baseline === 'any')).join(''))).join('');
   const sections = r.sections.map((p) => group(p.title, p.status === 'loaded' ? p.items.length : PART_TEXT[p.status].replace(/\.$/, ''),
     p.status !== 'loaded' ? `<p class="note">${esc(PART_TEXT[p.status])}${p.message ? ` ${esc(p.message)}` : ''}</p>`
       : `${p.note ? `<p class="note">${esc(p.note)}</p>` : ''}${p.items.map((i) => itemRow(i, idOf(i.key))).join('')}${p.items.length > 0 || !p.note ? emptyNote('Nothing assigned matches.', p.items.length > 0) : ''}`
@@ -216,6 +225,11 @@ export function toHtml(r: Report, opening: FilterState = everything()): string {
   };
   const chips = (Object.keys(CHIP_LABEL) as ChipKey[]).map((key) => `<button type="button" class="chip" data-chip="${key}"`
     + `${CHIP_FLAG[key] ? ` data-show="${CHIP_FLAG[key]}"` : ''} aria-pressed="${opening[key]}">${esc(CHIP_LABEL[key])}</button>`).join('');
+  // A report that lists everything it holds opens on All.
+  const shownLabel = opening.baseline === 'any' ? 'all' : opening.baseline;
+  const labels = !r.template ? '' : `<div class="chips" role="group" aria-label="Template comparison">${(Object.keys(BASELINE_CHIP) as BaselineChip[])
+    .map((key) => `<button type="button" class="chip" data-baseline="${key}" aria-pressed="${key === shownLabel}">${esc(BASELINE_CHIP[key])}</button>`).join('')}</div>`;
+  const compared = !r.template ? '' : `<p class="meta compared">Compared with ${esc(r.template.name)}. ${r.template.own ? readings(esc(countsLine(r.template.counts)), esc(countsLine(r.template.own))) : esc(countsLine(r.template.counts))} ${esc(COMPARE_NOTE)}</p>`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">`
     + `<title>${esc(r.title)}</title><style>${CSS}</style></head><body>`
     + `<header class="head"><div class="title"><span class="device-tile">${svg('device', 20)}</span><div><h1>${esc(r.device.name)}</h1>`
@@ -224,6 +238,7 @@ export function toHtml(r: Report, opening: FilterState = everything()): string {
     + `<span>Last sync ${esc(when(r.device.lastSync))}</span></p>`
     + `<p class="meta">Loaded ${esc(when(r.loadedAt))}, exported ${esc(when(r.exportedAt))} with Setting Lens for Intune.</p>`
     + `<div class="counters">${r.counters.map(counter).join('')}</div>`
+    + compared
     + (r.filters.length > 0 ? `<p class="meta">Filters: ${esc(r.filters.join(', '))}</p>` : '')
     // Filled by the script: what hides rows now, also on paper.
     + '<p class="meta" id="showing" role="status" hidden></p>'
@@ -233,7 +248,7 @@ export function toHtml(r: Report, opening: FilterState = everything()): string {
     + '<button class="tool" type="button" id="theme" aria-label="Theme: Auto" title="Switch the theme (Auto, Dark, Light); Auto follows the browser.">'
     + `<span class="ti ti-auto">${svg('theme')}</span><span class="ti ti-dark">${svg('moon')}</span><span class="ti ti-light">${svg('sun')}</span><span class="theme-label">Auto</span></button>`
     + `<span class="spacer"></span><label class="search">${svg('search')}<input id="filter" type="search" placeholder="Search the report" aria-label="Search the report" autocomplete="off" value="${esc(opening.query)}"></label>`
-    + `<div class="chips" role="group" aria-label="Filters">${chips}</div></div>`
+    + `${labels}<div class="chips" role="group" aria-label="Filters">${chips}</div></div>`
     + `<h2 class="part">Settings</h2><div data-part="settings">${settings}${emptyNote('No settings match.', settings !== '')}</div>`
     + `<h2 class="part">Assignments</h2><div data-part="assignments">${sections}${emptyNote('No assignments match.', true)}</div>`
     + `<h2 class="part" id="issues">Issues</h2><div data-part="issues">${issues}</div>`

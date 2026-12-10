@@ -16,6 +16,6 @@ export const report = (patch: Partial<Report> = {}): Report => ({
   { title: 'Scripts', status: 'notLoaded', message: '', note: '', incomplete: [], items: [] }],
   issues: [{ title: 'Assignment errors', entries: [{ name: '7-Zip', detail: 'Apps > Failed', key: 'apps:7z', flags: ['error'] }] }],
   incomplete: ['Per-setting status of X is unavailable.'],
-  turnedOff: [],
+  turnedOff: [], template: null,
   ...patch,
 });

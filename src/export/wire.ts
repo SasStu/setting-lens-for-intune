@@ -11,6 +11,11 @@ export function wire(doc: Document): void {
   const setOpen = (open: boolean) => all('details').forEach((d) => { (d as HTMLDetailsElement).open = open; });
   const input = doc.getElementById('filter') as HTMLInputElement | null;
   const chips = all('[data-chip]');
+  // The template filter: one button at a time, 'all' is the usual list.
+  const labels = all('[data-baseline]');
+  const labelOf = (button: HTMLElement) => button.getAttribute('data-baseline') || '';
+  const label = () => labels.filter(isOn).map(labelOf).filter((x) => x !== 'all')[0] || '';
+  const pick = (key: string) => labels.forEach((b) => b.setAttribute('aria-pressed', String(labelOf(b) === key)));
   const keyOf = (chip: HTMLElement) => chip.getAttribute('data-chip') || '';
   const isOn = (chip: HTMLElement) => chip.getAttribute('aria-pressed') === 'true';
   const pressed = (key: string) => chips.some((c) => keyOf(c) === key && isOn(c));
@@ -22,10 +27,13 @@ export function wire(doc: Document): void {
     const q = typed.toLowerCase();
     // The flags a row must have: one per "show only" chip.
     const only = chips.filter((c) => isOn(c) && c.getAttribute('data-show')).map((c) => c.getAttribute('data-show') || '');
+    // Its labels are flags too.
+    const picked = label();
+    if (picked) only.push(picked);
     const active = q !== '' || only.length > 0;
     // A conflict between profiles Intune does not report counts only while not reported settings are shown.
     const counting = pressed('showNotReported') || pressed('notReported');
-    const hideUnreported = !counting && !pressed('conflicts');
+    const hideUnreported = !counting && !pressed('conflicts') && !picked;
     const hideNotApplicable = pressed('hideNotApplicable');
     if (counting) doc.documentElement.removeAttribute('data-unreported-conflicts');
     else doc.documentElement.setAttribute('data-unreported-conflicts', 'off');
@@ -37,6 +45,7 @@ export function wire(doc: Document): void {
       // Rows are details; an issue entry (li) names a problem and stays, unless its conflict does not count now.
       if (row.tagName === 'DETAILS') {
         if (hideUnreported && flags.indexOf('unreported') >= 0) hit = false;
+        if (!picked && flags.indexOf('templateRow') >= 0) hit = false;
         if (hideNotApplicable && flags.indexOf('notApplicable') >= 0) hit = false;
       } else if (!counting && row.hasAttribute('data-when-counted')) hit = false;
       row.hidden = !hit;
@@ -61,6 +70,7 @@ export function wire(doc: Document): void {
     const line = doc.getElementById('showing');
     if (line) {
       const names = chips.filter((c) => isOn(c) && keyOf(c) !== 'showNotReported').map((c) => c.textContent || '');
+      labels.filter((b) => isOn(b) && labelOf(b) !== 'all').forEach((b) => names.push(`Template: ${b.textContent}`));
       if (typed) names.unshift(`Search "${typed}"`);
       if (hideUnreported && all('details[data-search]').some((r) => flagsOf(r, 'data-flags').indexOf('unreported') >= 0)) names.push('Not reported hidden');
       line.textContent = names.length > 0 ? `Filtered in this report: ${names.join(', ')}` : '';
@@ -72,6 +82,7 @@ export function wire(doc: Document): void {
     if (!target) return;
     if (target.closest('[hidden]')) {
       chips.forEach((c) => { if (keyOf(c) !== 'showNotReported') c.setAttribute('aria-pressed', 'false'); });
+      pick('all');
       if (flagsOf(target, 'data-flags').indexOf('unreported') >= 0) press('showNotReported', true);
       if (input) input.value = '';
       filter();
@@ -112,8 +123,13 @@ export function wire(doc: Document): void {
     if (key) press(key, !pressed(key));
     else {
       chips.forEach((c) => { if (c.getAttribute('data-show')) c.setAttribute('aria-pressed', 'false'); });
+      pick('all');
       if (input) input.value = '';
     }
+    filter();
+  });
+  onClick('[data-baseline]', (el) => {
+    pick(labelOf(el));
     filter();
   });
   onClick('[data-goto]', (el) => reveal(doc.getElementById(el.getAttribute('data-goto') || '')));

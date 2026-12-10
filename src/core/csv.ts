@@ -5,11 +5,13 @@ function field(value: string): string {
   return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
+/** More columns at the end, for a picked template. */
+export interface CsvColumns { head: string[]; cells(s: Setting): string[] }
 /**
  * One line per setting. A nested setting is written with its parent settings ("Domain Profile > Allow Local Policy
  * Merge"), looked up in `all` so the path is complete when the list is filtered.
  */
-export function toCsv(settings: Setting[], all: Setting[] = settings): string {
+export function toCsv(settings: Setting[], all: Setting[] = settings, extra: CsvColumns = { head: [], cells: () => [] }): string {
   const byKey = new Map(all.map((s) => [s.key, s]));
   const path = (s: Setting): string => {
     const names = [s.displayName];
@@ -18,11 +20,11 @@ export function toCsv(settings: Setting[], all: Setting[] = settings): string {
     }
     return names.join(' > ');
   };
-  const lines = ['Scope,Category,Setting,Value,Outcome,Status,Profiles'];
+  const lines = [['Scope', 'Category', 'Setting', 'Value', 'Outcome', 'Status', 'Profiles', ...extra.head].join(',')];
   for (const s of settings) {
     lines.push([
-      s.scope, s.categoryPath.join(' > '), path(s), s.effectiveValue, s.outcome, s.reported,
-      s.sources.map((x) => x.profileName).join('; '),
+      s.scope, s.categoryPath.join(' > '), path(s), s.effectiveValue, s.templateRow ? '' : s.outcome, s.templateRow ? '' : s.reported,
+      s.sources.map((x) => x.profileName).join('; '), ...extra.cells(s),
     ].map(field).join(','));
   }
   return lines.join('\r\n');

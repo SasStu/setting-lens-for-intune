@@ -79,7 +79,7 @@ describe('what the HTML report opens with', () => {
   it('takes over the panel search and chips for the full download only', async () => {
     const filter = { ...emptyFilter(), query: 'archive', conflicts: true };
     const s = await ready({ filter, profileFilter: { query: 'zip', errors: true } });
-    const everything = { ...emptyFilter(), showNotReported: true };
+    const everything = { ...emptyFilter(), showNotReported: true, baseline: 'any' as const };
     expect(openingFilter(s, 'all', 'html')).toEqual(filter);
     expect(openingFilter(s, 'all', 'pdf')).toEqual(everything);
     expect(openingFilter(s, 'filtered', 'html')).toEqual(everything);
