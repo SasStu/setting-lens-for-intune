@@ -8,6 +8,7 @@ describe('export files', () => {
     expect(exportFileName('CONTOSO-PC-001', d, 'html')).toBe('SettingLens_CONTOSO-PC-001_2026-11-28.html');
     expect(exportFileName('a/b:c*d?"<e>|', d, 'md')).toBe('SettingLens_a_b_c_d_e_2026-11-28.md');
     expect(exportFileName('...', d, 'md')).toBe('SettingLens_device_2026-11-28.md');
+    expect(exportFileName('CONTOSO-PC-001', d, 'html', true)).toBe('SettingLens_CONTOSO-PC-001_template-comparison_2026-11-28.html');
   });
   it('downloads through a blob link and frees the URL', () => {
     const create = vi.fn(() => 'blob:x');

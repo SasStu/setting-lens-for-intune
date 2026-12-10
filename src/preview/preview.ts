@@ -28,6 +28,7 @@ import { applyTheme, nextTheme, parseTheme } from '../panel/theme';
 // state=needsPermission&section=<id> shows that section asking for its permission,
 // export=html shows the HTML export report of that state (after the sections from open= load) instead of the panel;
 // export=pdf the report as Save as PDF opens it; scope=filtered limits both to the filtered view,
+// only=template shows just the template comparison (with template=1 or template=audit) and ticks it in the Export menu,
 // menu=1 opens the Export menu of the panel (menu=waiting while an export waits for sections),
 // template=1 picks the invented template, template=audit the invented audit template, template=list only lists it, template=loading and template=error show those states;
 // baseline=different|notSet|manual presses that filter,
@@ -130,12 +131,14 @@ async function main(): Promise<void> {
   if (baseline && baseline in BASELINE_CHIP) state.filter.baseline = baseline as BaselineChip;
   for (const key of (params.get('chips') ?? '').split(',')) if (key in CHIP_LABEL) state.filter[key as ChipKey] = true;
   state.exportMenu.open = params.has('menu');
+  const only = params.get('only') === 'template';
+  state.exportMenu.onlyTemplate = only;
   state.exportMenu.waiting = params.get('menu') === 'waiting';
   if (params.get('notice')) state.notice = 'Loaded, copy again';
   const kind = params.get('export');
   if (kind === 'html' || kind === 'pdf') {
     const scope = params.get('scope') === 'filtered' ? 'filtered' : 'all';
-    showReport(document, toHtml(buildReport(state, new Date(), scope), openingFilter(state, scope, kind)), () => {});
+    showReport(document, toHtml(buildReport(state, new Date(), scope, only), openingFilter(state, scope, kind, only)), () => {});
     if (params.get('theme')) document.documentElement.setAttribute('data-theme', state.theme);
     return;
   }

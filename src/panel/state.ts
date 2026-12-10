@@ -58,6 +58,8 @@ export interface ExportMenu {
   open: boolean;
   /** "Only what the filters show": limits every export to the panel's current view. */
   filtered: boolean;
+  /** "Only the template comparison": leaves out everything the picked template does not have. Without a loaded template it does nothing. */
+  onlyTemplate: boolean;
   /** "Load ... first": opens the sections that are not loaded yet before exporting. */
   loadFirst: boolean;
   /** An export waits for that; its entries are disabled. */
@@ -67,7 +69,7 @@ export interface ExportMenu {
 export const initialState = (): ViewState => ({
   phase: 'noDevice', message: '', progress: '', model: null, tab: 'settings', filter: emptyFilter(), expanded: new Set(), collapsed: new Set(), pendingDevice: null, pendingSource: 'intune', defenderMachineId: null, profileFilter: { query: '', errors: false }, loadedAt: null, theme: 'auto',
   sections: initialSections(), off: [], openSections: new Set<SectionId>(['configuration']), more: new Map(),
-  exportMenu: { open: false, filtered: false, loadFirst: false, waiting: false }, notice: '',
+  exportMenu: { open: false, filtered: false, onlyTemplate: false, loadFirst: false, waiting: false }, notice: '',
   template: { list: null, picked: null, items: null, message: '' },
 });
 

@@ -3,6 +3,7 @@ import { SOURCES } from '../assign/registry';
 import type { SectionInfo } from '../assign/sections';
 import type { SectionId } from '../assign/types';
 import type { ExportKind, ViewState } from '../panel/state';
+import { templateReady } from '../panel/template';
 import type { ExportScope } from './report';
 
 /** The sections "Load ... first" names: shown, loaded only when opened, with something for the platform, and not opened yet. */
@@ -20,8 +21,8 @@ export interface ExporterDeps {
   sectionLoad(id: SectionId): Promise<void> | undefined;
   /** Opens and loads a section, as a click on it does. */
   openSection(id: SectionId): void;
-  /** Builds the report and saves, prints or copies it. */
-  write(kind: ExportKind, scope: ExportScope): Promise<void>;
+  /** Builds the report, or with `only` just the template comparison, and saves, prints or copies it. */
+  write(kind: ExportKind, scope: ExportScope, only: boolean): Promise<void>;
   failed(kind: ExportKind, e: unknown): void;
 }
 
@@ -65,13 +66,14 @@ export function createExporter(d: ExporterDeps) {
       if (!state.model || state.exportMenu.waiting) return;
       const mine = ++run;
       const scope: ExportScope = state.exportMenu.filtered ? 'filtered' : 'all';
+      const only = state.exportMenu.onlyTemplate && templateReady(state);
       state.notice = '';
       const waited = state.exportMenu.loadFirst ? await loadFirst(mine) : false;
       if (mine !== run) return;
       waiting(false);
       if (waited === null) return;
       try {
-        await d.write(kind, scope);
+        await d.write(kind, scope, only);
       } catch (e) {
         // The browser lets a page copy only while its window has the focus, which the user may have moved since the click.
         if (waited && kind.startsWith('copy')) {

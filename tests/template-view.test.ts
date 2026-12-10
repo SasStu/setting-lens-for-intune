@@ -128,3 +128,42 @@ describe('comparison in the Settings tab', () => {
     expect(root.querySelector('.tree')?.outerHTML).toBe(before);
   });
 });
+
+describe('"Only the template comparison" in the Export menu', () => {
+  const box = () => root.querySelector<HTMLInputElement>('#export-only-template');
+  const draw = (s: ViewState) => render(root, s, { ...noActions(), setExport: (patch) => { s.exportMenu = { ...s.exportMenu, ...patch }; draw(s); } });
+
+  it('is off at first, comes after "Only what the filters show" and stays ticked', async () => {
+    const s = await picked();
+    s.exportMenu.open = true;
+    draw(s);
+    expect([...root.querySelectorAll('.export-options label')].map((l) => l.textContent).slice(0, 2)).toEqual(['Only what the filters show', 'Only the template comparison']);
+    expect([box()!.checked, box()!.disabled]).toEqual([false, false]);
+    box()!.focus();
+    box()!.click();
+    expect([s.exportMenu.onlyTemplate, box()!.checked, document.activeElement === box()]).toEqual([true, true, true]);
+  });
+  it('shows only with a template picked', async () => {
+    const s = await ready();
+    s.template.list = [fixtureTemplate];
+    draw(s);
+    expect(box()).toBeNull();
+    const mac = await picked();
+    mac.model!.platform = 'macos';
+    draw(mac);
+    expect(box()).toBeNull();
+  });
+  it('is disabled and reads as off while the template is loading or could not be read, and comes back ticked', async () => {
+    const s = await picked();
+    s.exportMenu.onlyTemplate = true;
+    const { items } = s.template;
+    for (const message of ['', 'The template could not be read.']) {
+      s.template = { ...s.template, items: null, message };
+      draw(s);
+      expect([box()!.disabled, box()!.checked]).toEqual([true, false]);
+    }
+    s.template = { ...s.template, items, message: '' };
+    draw(s);
+    expect([box()!.disabled, box()!.checked]).toEqual([false, true]);
+  });
+});

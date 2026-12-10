@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { permissionText } from '../../src/assign/sections';
 import type { SectionId, SectionState } from '../../src/assign/types';
 import { createExporter, missingSections } from '../../src/export/run';
+import { fixtureTemplate, fixtureTemplateItems } from '../../src/dev/template';
 import type { ViewState } from '../../src/panel/state';
 import { ready } from './cases';
 
@@ -35,7 +36,7 @@ describe('exporter', () => {
   let s: ViewState;
   let device: ReturnType<typeof later> | null;
   let loads: Map<SectionId, ReturnType<typeof later>>;
-  const write = vi.fn(async (_kind: string, _scope: string) => {});
+  const write = vi.fn(async (_kind: string, _scope: string, _only: boolean) => {});
   const opened: SectionId[] = [];
   const make = () => createExporter({
     state: s, draw: () => {}, write,
@@ -66,8 +67,20 @@ describe('exporter', () => {
     await make().start('html');
     s.exportMenu.filtered = true;
     await make().start('copyCsv');
-    expect(write.mock.calls).toEqual([['html', 'all'], ['copyCsv', 'filtered']]);
+    expect(write.mock.calls).toEqual([['html', 'all', false], ['copyCsv', 'filtered', false]]);
     expect(opened).toEqual([]);
+  });
+  it('exports only the comparison when that is ticked and a template is loaded, the device report otherwise', async () => {
+    const list = [fixtureTemplate];
+    const only = async (template: ViewState['template']) => { s.template = template; await make().start('html'); return write.mock.lastCall![2]; };
+    const loaded = { list, picked: fixtureTemplate.id, items: fixtureTemplateItems({}), message: '' };
+    expect(await only(loaded)).toBe(false);
+    s.exportMenu.onlyTemplate = true;
+    expect(await only(loaded)).toBe(true);
+    expect(await only({ ...loaded, items: null })).toBe(false);
+    expect(await only({ ...loaded, picked: null, items: null })).toBe(false);
+    s.model!.platform = 'macos';
+    expect(await only(loaded)).toBe(false);
   });
   it('waits for the device, then opens the missing sections and waits for every section still loading', async () => {
     s.exportMenu.loadFirst = true;
@@ -84,7 +97,7 @@ describe('exporter', () => {
     await finish('scripts');
     expect(write).not.toHaveBeenCalled();
     await finish('compliance');
-    expect(write.mock.calls).toEqual([['html', 'all']]);
+    expect(write.mock.calls).toEqual([['html', 'all', false]]);
     expect(s.exportMenu.waiting).toBe(false);
   });
   it('waits for a section the user opens meanwhile', async () => {
@@ -114,7 +127,7 @@ describe('exporter', () => {
     s.exportMenu.filtered = false;
     await finish('apps');
     await finish('scripts');
-    expect(write.mock.calls).toEqual([['html', 'filtered']]);
+    expect(write.mock.calls).toEqual([['html', 'filtered', false]]);
   });
   it('exports nothing when it is cancelled: a refresh or another device', async () => {
     s.exportMenu.loadFirst = true;
@@ -143,7 +156,7 @@ describe('exporter', () => {
     await settle();
     await finish('apps');
     await finish('scripts');
-    expect(write.mock.calls).toEqual([['pdf', 'all']]);
+    expect(write.mock.calls).toEqual([['pdf', 'all', false]]);
   });
   it('exports nothing when the device fails to load', async () => {
     s.exportMenu.loadFirst = true;
@@ -162,7 +175,7 @@ describe('exporter', () => {
     await settle();
     await finish('apps');
     await finish('scripts');
-    expect(write.mock.calls).toEqual([['html', 'all']]);
+    expect(write.mock.calls).toEqual([['html', 'all', false]]);
   });
   it('asks to copy again when the browser refuses the clipboard after a wait; the second click copies at once', async () => {
     s.exportMenu.loadFirst = true;

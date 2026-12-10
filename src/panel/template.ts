@@ -12,6 +12,9 @@ export const templateName = (t: BaselineTemplate) => [t.name, t.version].filter(
 export const pickedTemplate = (state: ViewState): BaselineTemplate | null =>
   (hasTemplates(state.model) ? state.template.list?.find((t) => t.id === state.template.picked) ?? null : null);
 
+/** Whether there is something to compare with: a template is picked and its settings are here. */
+export const templateReady = (state: ViewState): boolean => pickedTemplate(state) !== null && state.template.items !== null;
+
 /** The given settings compared with the picked template; null while none is picked or its content is not there. */
 export function comparison(state: ViewState, settings: Setting[]): Comparison | null {
   const m = state.model;

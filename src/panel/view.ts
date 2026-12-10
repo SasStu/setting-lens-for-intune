@@ -16,7 +16,7 @@ import { itemUrl, profileUrl } from './links';
 import { missingSections } from '../export/run';
 import type { Actions, ExportKind, Tab, ViewState } from './state';
 import { THEME_LABEL } from './theme';
-import { activeFilter, hasTemplates, settingsTree, templateName } from './template';
+import { activeFilter, hasTemplates, pickedTemplate, settingsTree, templateName, templateReady } from './template';
 import { BASELINE_CHIP, BASELINE_LABEL, type BaselineChip, CHIP_LABEL, type ChipKey, COMPARE_NOTE, countsLine, matchText, formatErrorCode, issueLists, RESOLUTION_LABEL, statusLabel, TYPE_LABEL, when } from './labels';
 
 export { statusLabel, formatErrorCode } from './labels';
@@ -255,8 +255,8 @@ function exportMenu(state: ViewState, a: Actions): HTMLElement {
   // The button keeps the focus, which the entry loses when the menu closes.
   const close = () => { document.getElementById('export-menu')?.focus(); a.setExport({ open: false }); };
   const missing = missingSections(state).map((s) => s.title);
-  const box = (id: string, key: 'filtered' | 'loadFirst', label: string) => h('label', {}, h('input', {
-    id, type: 'checkbox', checked: state.exportMenu[key], onchange: (e: Event) => a.setExport({ [key]: (e.target as HTMLInputElement).checked }),
+  const box = (id: string, key: 'filtered' | 'onlyTemplate' | 'loadFirst', label: string, usable = true) => h('label', {}, h('input', {
+    id, type: 'checkbox', checked: usable && state.exportMenu[key], disabled: !usable, onchange: (e: Event) => a.setExport({ [key]: (e.target as HTMLInputElement).checked }),
   }), label);
   return h('details', { class: 'export', open: state.exportMenu.open, onkeydown: (e: Event) => { if ((e as KeyboardEvent).key === 'Escape' && state.exportMenu.open) close(); } },
     h('summary', { id: 'export-menu', class: 'tool', title: 'Export the device report', onclick: (e: Event) => { e.preventDefault(); a.setExport({ open: !state.exportMenu.open }); } },
@@ -264,6 +264,8 @@ function exportMenu(state: ViewState, a: Actions): HTMLElement {
     h('div', { class: 'export-menu' },
       h('div', { class: 'export-options', role: 'group', 'aria-label': 'Export options' },
         box('export-filtered', 'filtered', 'Only what the filters show'),
+        // Reads as off while the template is not there: the export is the device report then.
+        pickedTemplate(state) ? box('export-only-template', 'onlyTemplate', 'Only the template comparison', templateReady(state)) : null,
         missing.length > 0 ? box('export-load-first', 'loadFirst', `Load ${missing.join(', ')} first`) : null),
       h('div', { class: 'export-list', role: 'menu' }, ...EXPORTS.map(([kind, id, label]) => h('button', {
         id, class: 'tool', role: 'menuitem', disabled: state.exportMenu.waiting, onclick: () => { close(); a.exportAs(kind); },

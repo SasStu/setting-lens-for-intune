@@ -210,22 +210,22 @@ async function main(): Promise<void> {
     deviceLoad: () => deviceLoad,
     sectionLoad: (id) => sectionLoads.get(id),
     openSection: (id) => { state.openSections.add(id); startSection(id); },
-    write: async (kind, scope) => {
+    write: async (kind, scope, only) => {
       const now = new Date();
       if (kind === 'copyCsv') {
-        await navigator.clipboard.writeText(exportCsv(state, scope));
+        await navigator.clipboard.writeText(exportCsv(state, scope, only));
         notify('Copied to the clipboard');
         return;
       }
-      const report = buildReport(state, now, scope);
-      const name = (ext: string) => exportFileName(report.device.name, now, ext);
+      const report = buildReport(state, now, scope, only);
+      const name = (ext: string) => exportFileName(report.device.name, now, ext, only);
       if (kind === 'copyMarkdown') {
         await navigator.clipboard.writeText(toMarkdown(report));
         notify('Copied to the clipboard');
-      } else if (kind === 'html') downloadText(document, name('html'), 'text/html', toHtml(report, openingFilter(state, scope, 'html')));
+      } else if (kind === 'html') downloadText(document, name('html'), 'text/html', toHtml(report, openingFilter(state, scope, 'html', only)));
       else if (kind === 'markdown') downloadText(document, name('md'), 'text/markdown', toMarkdown(report));
       else {
-        await chrome.storage.session.set({ [REPORT_KEY]: toHtml(report, openingFilter(state, scope, 'pdf')) });
+        await chrome.storage.session.set({ [REPORT_KEY]: toHtml(report, openingFilter(state, scope, 'pdf', only)) });
         // Foreground: the print dialog needs the user.
         await chrome.tabs.create({ url: chrome.runtime.getURL('report.html'), active: true });
       }
