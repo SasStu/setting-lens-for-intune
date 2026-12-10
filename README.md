@@ -136,7 +136,7 @@ npm run check
 
 `npm run check` runs the release scans that tests do not cover: no en or em dashes, no manifest key or dev defaults in `dist/store`, a store manifest description of 132 characters at most, a `dist/release` key that gives the id in `config/extension-id.txt` and no dev defaults there, `config/local.json` not tracked, no old names and no private traces in the public files. GitHub Actions (`.github/workflows/ci.yml`) runs `npm ci`, typecheck, tests, the three builds and the check on every push to `main` and on pull requests.
 
-Extension icons: edit `assets/icons/icon-large.svg` (128 and 48 px) or `icon-small.svg` (32 and 16 px), then run `npm run icons` and commit the PNGs.
+Extension icons: edit `assets/icons/icon-large.svg` (128 and 48 px) or `icon-small.svg` (32 and 16 px), then run `npm run icons` and commit the PNGs and the website favicon (`docs/favicon.ico` and `docs/favicon.svg`).
 
 `npm run build` writes:
 - `dist/extension`: the unpacked extension with the fixed key, not minified, with the `config/local.json` defaults. Load it through `edge://extensions` or `chrome://extensions` (Developer mode, "Load unpacked").
