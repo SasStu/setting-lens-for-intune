@@ -12,7 +12,7 @@ import { graphScope } from '../core/constants';
 import { downloadText, exportFileName } from '../export/files';
 import { toHtml } from '../export/html';
 import { toMarkdown } from '../export/markdown';
-import { buildReport, exportCsv } from '../export/report';
+import { buildReport, exportCsv, openingFilter } from '../export/report';
 import { emptyFilter, filterSettings, unreported } from '../core/filter';
 import { buildModel } from '../core/model';
 import { buildTree, categoryId, categoryIds, singleChildChain } from '../core/tree';
@@ -25,7 +25,7 @@ import { loadSettings, validateSettings } from '../settings/settings';
 import { defenderUrl, deviceUrl, entraUrl, itemUrl, newTab, profileUrl } from './links';
 import { applyFilter, collapseAll, deviceSeen, expandAll, initialState, noActions, toggleNode, type Actions, type DeviceSource } from './state';
 import { followStoredTheme, nextTheme } from './theme';
-import { render } from './view';
+import { closeExportMenu, render } from './view';
 import { REPORT_KEY } from '../report/show';
 
 declare const DEV_DEFAULTS: Record<string, unknown>;
@@ -226,7 +226,7 @@ async function main(): Promise<void> {
       draw();
       document.getElementById(`b-${encodeURIComponent(`item:${section}:${id}`)}`)?.scrollIntoView({ block: 'center' });
     },
-    setTab: (tab) => { state.tab = tab; draw(); },
+    setTab: (tab) => { state.tab = tab; state.exportMenu.open = false; draw(); },
     setFilter: (patch) => { applyFilter(state, patch); draw(); },
     setProfileFilter: (patch) => { state.profileFilter = { ...state.profileFilter, ...patch }; draw(); },
     toggle: (id) => {
@@ -239,8 +239,10 @@ async function main(): Promise<void> {
     loadPending: () => { if (state.pendingDevice) open(state.pendingDevice); },
     expandAll: () => { expandAll(state, visibleCategories()); draw(); },
     collapseAll: () => { collapseAll(state, visibleCategories()); draw(); },
+    setExport: (patch) => { state.exportMenu = { ...state.exportMenu, ...patch }; draw(); },
     exportAs: async (kind) => {
       if (!state.model) return;
+      const scope = state.exportMenu.filtered ? 'filtered' : 'all';
       const now = new Date();
       const notify = (text: string) => {
         state.progress = text;
@@ -249,19 +251,19 @@ async function main(): Promise<void> {
       };
       try {
         if (kind === 'copyCsv') {
-          await navigator.clipboard.writeText(exportCsv(state, 'filtered'));
+          await navigator.clipboard.writeText(exportCsv(state, scope));
           notify('Copied to the clipboard');
           return;
         }
-        const report = buildReport(state, now, 'filtered');
+        const report = buildReport(state, now, scope);
         const name = (ext: string) => exportFileName(report.device.name, now, ext);
         if (kind === 'copyMarkdown') {
           await navigator.clipboard.writeText(toMarkdown(report));
           notify('Copied to the clipboard');
-        } else if (kind === 'html') downloadText(document, name('html'), 'text/html', toHtml(report));
+        } else if (kind === 'html') downloadText(document, name('html'), 'text/html', toHtml(report, openingFilter(state, scope, 'html')));
         else if (kind === 'markdown') downloadText(document, name('md'), 'text/markdown', toMarkdown(report));
         else {
-          await chrome.storage.session.set({ [REPORT_KEY]: toHtml(report) });
+          await chrome.storage.session.set({ [REPORT_KEY]: toHtml(report, openingFilter(state, scope, 'pdf')) });
           // Foreground: the print dialog needs the user.
           await chrome.tabs.create({ url: chrome.runtime.getURL('report.html'), active: true });
         }
@@ -371,6 +373,7 @@ async function main(): Promise<void> {
     if (lastTarget?.kind === 'defender' && pairs[lastTarget.machineId]) void seen(lastTarget);
     else draw();
   });
+  document.addEventListener('pointerdown', (e) => closeExportMenu(root, state, e.target));
   const win = await chrome.windows.getCurrent();
   const pushActive = async () => {
     const [tab] = await chrome.tabs.query({ active: true, windowId: win.id });

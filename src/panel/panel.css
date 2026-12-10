@@ -12,7 +12,10 @@
     --ok: #54b054; --okbg: #0b2a0b; --err: #ee8a8f; --errbg: #3b0d12; --warn: #faa06b; --warnbg: #3d1a05; --unk: #c6b1de; --unkbg: #2a1f38;
   }
 }
+/* Native controls (the Export menu checkboxes, scrollbars) follow a chosen theme too. */
+:root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] {
+  color-scheme: dark;
   --bg: #1f1f1f; --bg2: #292929; --bg3: #333333; --fg: #ffffff; --fg2: #d6d6d6; --fg3: #adadad;
   --stroke: #525252; --stroke2: #383838; --brand: #479ef5; --brandfg: #0a0a0a; --brandbg: #0e2a47;
   --ok: #54b054; --okbg: #0b2a0b; --err: #ee8a8f; --errbg: #3b0d12; --warn: #faa06b; --warnbg: #3d1a05; --unk: #c6b1de; --unkbg: #2a1f38;
@@ -169,6 +172,10 @@ details.export { position: relative; }
 details.export > summary { list-style: none; cursor: pointer; }
 details.export > summary::-webkit-details-marker { display: none; }
 details.export[open] > summary { background: var(--bg3); }
-.export-menu { position: absolute; right: 0; top: 100%; z-index: 5; display: flex; flex-direction: column; min-width: 180px; padding: 4px;
+.export-menu { position: absolute; right: 0; top: 100%; z-index: 5; width: max-content; min-width: 180px; max-width: calc(100vw - 24px); padding: 4px;
   background: var(--bg); border: 1px solid var(--stroke); border-radius: 6px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14); }
+.export-list { display: flex; flex-direction: column; }
 .export-menu .tool { justify-content: flex-start; text-align: left; }
+.export-options { margin-bottom: 4px; padding: 4px 8px 6px; border-bottom: 1px solid var(--stroke2); color: var(--fg2); }
+.export-options label { display: flex; align-items: flex-start; gap: 6px; padding: 4px 0; cursor: pointer; }
+.export-options input { flex: none; margin: 2px 0 0; accent-color: var(--brand); }

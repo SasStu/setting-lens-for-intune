@@ -212,7 +212,7 @@ function settingsTab(state: ViewState, m: Model, a: Actions): HTMLElement {
       h('button', { id: 'expand-all', class: 'tool', onclick: () => a.expandAll() }, 'Expand all'),
       h('button', { id: 'collapse-all', class: 'tool', onclick: () => a.collapseAll() }, 'Collapse all'),
       h('span', { class: 'spacer' }),
-      exportMenu(a)),
+      exportMenu(state, a)),
     items.length > 0
       ? h('ul', { class: 'tree', role: 'tree', 'aria-label': 'Settings' }, ...items)
       : h('p', { class: 'empty' }, 'No settings match.'));
@@ -222,13 +222,32 @@ const EXPORTS: [ExportKind, string, string][] = [
   ['html', 'export-html', 'Download HTML'], ['markdown', 'export-markdown', 'Download Markdown'], ['pdf', 'export-pdf', 'Save as PDF'],
   ['copyMarkdown', 'export-copy-markdown', 'Copy as Markdown'], ['copyCsv', 'export-copy-csv', 'Copy settings as CSV'],
 ];
-/** A details element: keyboard and screen reader friendly without menu state. The full report, whatever tab it opens from. */
-const exportMenu = (a: Actions) => h('details', { class: 'export' },
-  h('summary', { class: 'tool', title: 'Export the device report' }, icon('copy', 14), 'Export'),
-  h('div', { class: 'export-menu', role: 'menu' }, ...EXPORTS.map(([kind, id, label]) => h('button', {
-    id, class: 'tool', role: 'menuitem',
-    onclick: (e: Event) => { (e.currentTarget as HTMLElement).closest('details')?.removeAttribute('open'); a.exportAs(kind); },
-  }, label))));
+/**
+ * A details element, so it reads as one to keyboard and screen reader. Its open state is kept in the view state: the panel
+ * is drawn again when a box is ticked and while data loads in the background. The same menu on both tabs.
+ */
+function exportMenu(state: ViewState, a: Actions): HTMLElement {
+  // The button keeps the focus, which the entry loses when the menu closes.
+  const close = () => { document.getElementById('export-menu')?.focus(); a.setExport({ open: false }); };
+  return h('details', { class: 'export', open: state.exportMenu.open, onkeydown: (e: Event) => { if ((e as KeyboardEvent).key === 'Escape' && state.exportMenu.open) close(); } },
+    h('summary', { id: 'export-menu', class: 'tool', title: 'Export the device report', onclick: (e: Event) => { e.preventDefault(); a.setExport({ open: !state.exportMenu.open }); } },
+      icon('copy', 14), 'Export'),
+    h('div', { class: 'export-menu' },
+      h('div', { class: 'export-options', role: 'group', 'aria-label': 'Export options' },
+        h('label', {}, h('input', {
+          id: 'export-filtered', type: 'checkbox', checked: state.exportMenu.filtered, onchange: (e: Event) => a.setExport({ filtered: (e.target as HTMLInputElement).checked }),
+        }), 'Only what the filters show')),
+      h('div', { class: 'export-list', role: 'menu' }, ...EXPORTS.map(([kind, id, label]) => h('button', {
+        id, class: 'tool', role: 'menuitem', onclick: () => { close(); a.exportAs(kind); },
+      }, label)))));
+}
+
+/** A click outside the open Export menu closes it. It does not draw the panel: that would replace what is being clicked. */
+export function closeExportMenu(root: HTMLElement, state: ViewState, target: EventTarget | null): void {
+  if (!state.exportMenu.open || (target instanceof Element && target.closest('details.export'))) return;
+  state.exportMenu = { ...state.exportMenu, open: false };
+  root.querySelector('details.export')?.removeAttribute('open');
+}
 
 function countBadges(c: Counts): HTMLElement {
   return h('span', { class: 'counts' },
@@ -323,7 +342,7 @@ function assignmentsTab(state: ViewState, m: Model, a: Actions): HTMLElement {
       h('button', { class: 'chip', 'data-chip': 'profileErrors', 'aria-pressed': String(pf.errors), onclick: () => a.setProfileFilter({ errors: !pf.errors }) }, 'Errors'),
       h('button', { class: 'chip', 'data-chip': 'showNotReported', 'aria-pressed': String(show), onclick: () => a.setFilter({ showNotReported: !show }) }, 'Show not reported'),
       hidden > 0 && !show ? h('span', { class: 'meta' }, `${hidden} profiles not reported by Intune for this device`) : null),
-    h('div', { class: 'toolbar' }, h('span', { class: 'spacer' }), exportMenu(a)),
+    h('div', { class: 'toolbar' }, h('span', { class: 'spacer' }), exportMenu(state, a)),
     ...shownSections(state.off).map((s) => sectionBlock(s, state, m, a, { ...pf, showNotReported: show })));
 }
 

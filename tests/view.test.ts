@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render } from '../src/panel/view';
+import { closeExportMenu, render } from '../src/panel/view';
 import { initialState, noActions, type ViewState } from '../src/panel/state';
 import { emptyFilter, filterProfiles } from '../src/core/filter';
 import { buildModel } from '../src/core/model';
@@ -781,18 +781,64 @@ describe('export menu', () => {
       expect(root.querySelector('details.export > summary')?.textContent).toContain('Export');
     }
   });
+  /** The panel's own loop: every action changes the state and draws again. */
+  const live = async (patch: Partial<ViewState> = {}) => {
+    const s = await ready(patch);
+    const exportAs = vi.fn();
+    const draw = () => render(root, s, a);
+    const a = { ...noActions(), exportAs, setExport: (p: Partial<ViewState['exportMenu']>) => { s.exportMenu = { ...s.exportMenu, ...p }; draw(); } };
+    draw();
+    const $ = <T extends HTMLElement>(selector: string) => root.querySelector(selector) as T;
+    return { s, exportAs, draw, $, isOpen: () => $<HTMLDetailsElement>('details.export').open };
+  };
   it('calls exportAs with the chosen format and closes the menu', async () => {
-    const a = { ...noActions(), exportAs: vi.fn() };
-    render(root, await ready(), a);
-    const menu = root.querySelector('details.export') as HTMLDetailsElement;
-    const ids = ['export-html', 'export-markdown', 'export-pdf', 'export-copy-markdown', 'export-copy-csv'];
-    for (const id of ids) {
-      menu.open = true;
-      (root.querySelector(`#${id}`) as HTMLButtonElement).click();
-      expect(menu.open).toBe(false);
+    const { exportAs, $, isOpen } = await live();
+    for (const id of ['export-html', 'export-markdown', 'export-pdf', 'export-copy-markdown', 'export-copy-csv']) {
+      $('#export-menu').click();
+      expect(isOpen()).toBe(true);
+      $(`#${id}`).click();
+      expect(isOpen()).toBe(false);
+      expect(document.activeElement).toBe($('#export-menu'));
     }
-    expect(a.exportAs.mock.calls.map((c) => c[0])).toEqual(['html', 'markdown', 'pdf', 'copyMarkdown', 'copyCsv']);
-    expect([...menu.querySelectorAll('[role=menuitem]')].map((b) => b.textContent)).toEqual(['Download HTML', 'Download Markdown', 'Save as PDF', 'Copy as Markdown', 'Copy settings as CSV']);
+    expect(exportAs.mock.calls.map((c) => c[0])).toEqual(['html', 'markdown', 'pdf', 'copyMarkdown', 'copyCsv']);
+    expect([...root.querySelectorAll('.export [role=menuitem]')].map((b) => b.textContent)).toEqual(['Download HTML', 'Download Markdown', 'Save as PDF', 'Copy as Markdown', 'Copy settings as CSV']);
+  });
+  it('has "Only what the filters show", off at first, and stays open with the focus on it when ticked', async () => {
+    const { s, $, isOpen } = await live();
+    $('#export-menu').click();
+    expect($<HTMLInputElement>('#export-filtered').checked).toBe(false);
+    expect($('#export-filtered').closest('label')?.textContent).toBe('Only what the filters show');
+    $('#export-filtered').focus();
+    $('#export-filtered').click();
+    expect([s.exportMenu.filtered, $<HTMLInputElement>('#export-filtered').checked, isOpen()]).toEqual([true, true, true]);
+    expect(document.activeElement).toBe($('#export-filtered'));
+  });
+  it('stays open and keeps the focus when data that loads in the background draws the panel again', async () => {
+    const { s, $, draw, isOpen } = await live();
+    $('#export-menu').click();
+    for (const id of ['export-menu', 'export-filtered', 'export-pdf']) {
+      $(`#${id}`).focus();
+      s.progress = `Loading ${id}`;
+      draw();
+      expect(isOpen()).toBe(true);
+      expect(document.activeElement).toBe($(`#${id}`));
+    }
+  });
+  it('closes with the button, Escape or a click elsewhere, without drawing the panel under that click', async () => {
+    const { s, $, isOpen } = await live();
+    $('#export-menu').click();
+    $('#export-menu').click();
+    expect(isOpen()).toBe(false);
+    $('#export-menu').click();
+    $('#export-pdf').focus();
+    $('#export-pdf').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect([isOpen(), document.activeElement === $('#export-menu')]).toEqual([false, true]);
+    $('#export-menu').click();
+    closeExportMenu(root, s, $('#export-filtered'));
+    expect(isOpen()).toBe(true);
+    const elsewhere = $('#expand-all');
+    closeExportMenu(root, s, elsewhere);
+    expect([isOpen(), s.exportMenu.open, elsewhere.isConnected]).toEqual([false, false, true]);
   });
 });
 

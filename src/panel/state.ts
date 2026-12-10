@@ -36,11 +36,19 @@ export interface ViewState {
   /** Detail read when an item opens, by <section>:<id>; a string is the error. */
   more: Map<string, DetailRow[] | string>;
   theme: Theme;
+  /** The Export menu: open survives a redraw; the choice starts off and stays while the panel is open. */
+  exportMenu: ExportMenu;
+}
+export interface ExportMenu {
+  open: boolean;
+  /** "Only what the filters show": limits every export to the panel's current view. */
+  filtered: boolean;
 }
 
 export const initialState = (): ViewState => ({
   phase: 'noDevice', message: '', progress: '', model: null, tab: 'settings', filter: emptyFilter(), expanded: new Set(), collapsed: new Set(), pendingDevice: null, pendingSource: 'intune', defenderMachineId: null, profileFilter: { query: '', errors: false }, loadedAt: null, theme: 'auto',
   sections: initialSections(), off: [], openSections: new Set<SectionId>(['configuration']), more: new Map(),
+  exportMenu: { open: false, filtered: false },
 });
 
 const isCategory = (id: string) => id.startsWith('cat:');
@@ -100,8 +108,9 @@ export interface Actions {
   collapseAll(): void;
   loadPending(): void;
   setProfileFilter(patch: Partial<ViewState['profileFilter']>): void;
-  /** The Export menu: the full device report as a file, a print dialog or the clipboard; CSV copies the filtered settings. */
+  /** The Export menu: everything loaded, or the filtered view when that is ticked, as a file, a print dialog or the clipboard. */
   exportAs(kind: ExportKind): void;
+  setExport(patch: Partial<ExportMenu>): void;
   openProfile(id: string, type: ProfileType, name: string): void;
   openDevice(id: string): void;
   openDefender(machineId: string): void;
@@ -120,6 +129,6 @@ export interface Actions {
 }
 
 export const noActions = (): Actions => ({
-  signIn() {}, refresh() {}, openOptions() {}, setTab() {}, setFilter() {}, toggle() {}, expandAll() {}, collapseAll() {}, loadPending() {}, setProfileFilter() {}, exportAs() {}, openProfile() {}, openDevice() {}, openDefender() {}, openEntra() {}, reveal() {}, cycleTheme() {},
+  signIn() {}, refresh() {}, openOptions() {}, setTab() {}, setFilter() {}, toggle() {}, expandAll() {}, collapseAll() {}, loadPending() {}, setProfileFilter() {}, exportAs() {}, setExport() {}, openProfile() {}, openDevice() {}, openDefender() {}, openEntra() {}, reveal() {}, cycleTheme() {},
   openSection() {}, retrySection() {}, grantSection() {}, openItem() {}, revealItem() {},
 });
