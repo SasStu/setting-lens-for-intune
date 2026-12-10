@@ -26,7 +26,7 @@ import { applyTheme, nextTheme, parseTheme } from '../panel/theme';
 // state=needsPermission&section=<id> shows that section asking for its permission,
 // export=html shows the HTML export report of that state (after the sections from open= load) instead of the panel;
 // export=pdf the report as Save as PDF opens it; scope=filtered limits both to the filtered view,
-// menu=1 opens the Export menu of the panel,
+// menu=1 opens the Export menu of the panel (menu=waiting while an export waits for sections),
 // chips=<keys> (for example chips=conflicts,hideNotApplicable) presses those filter chips, in the panel and the report
 const PLATFORMS: readonly PlatformId[] = ['ios', 'macos', 'android', 'linux'];
 async function main(): Promise<void> {
@@ -115,7 +115,9 @@ async function main(): Promise<void> {
   };
   state.filter = { ...emptyFilter(), query: params.get('q') ?? '', showNotReported: params.get('notreported') === '1' };
   for (const key of (params.get('chips') ?? '').split(',')) if (key in CHIP_LABEL) state.filter[key as ChipKey] = true;
-  state.exportMenu.open = params.get('menu') === '1';
+  state.exportMenu.open = params.has('menu');
+  state.exportMenu.waiting = params.get('menu') === 'waiting';
+  if (params.get('notice')) state.notice = 'Loaded, copy again';
   const kind = params.get('export');
   if (kind === 'html' || kind === 'pdf') {
     const scope = params.get('scope') === 'filtered' ? 'filtered' : 'all';

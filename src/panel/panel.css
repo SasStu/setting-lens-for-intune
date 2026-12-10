@@ -167,6 +167,7 @@ p.warn, p.err, div.warn, div.err { margin: 0; font-size: 12px; }
 @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 @media (prefers-reduced-motion: reduce) { .bar span { width: 100%; animation: none; transform: none; } }
 .empty { padding: 12px 6px; color: var(--fg3); }
+.notice { margin: 0; font-size: 12px; font-weight: 600; }
 /* Export menu: a details element opening a list of tools under the toolbar. */
 details.export { position: relative; }
 details.export > summary { list-style: none; cursor: pointer; }
@@ -176,6 +177,7 @@ details.export[open] > summary { background: var(--bg3); }
   background: var(--bg); border: 1px solid var(--stroke); border-radius: 6px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14); }
 .export-list { display: flex; flex-direction: column; }
 .export-menu .tool { justify-content: flex-start; text-align: left; }
+.export-menu .tool:disabled { color: var(--fg3); opacity: 0.6; cursor: default; background: none; }
 .export-options { margin-bottom: 4px; padding: 4px 8px 6px; border-bottom: 1px solid var(--stroke2); color: var(--fg2); }
 .export-options label { display: flex; align-items: flex-start; gap: 6px; padding: 4px 0; cursor: pointer; }
 .export-options input { flex: none; margin: 2px 0 0; accent-color: var(--brand); }

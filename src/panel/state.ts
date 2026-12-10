@@ -36,19 +36,25 @@ export interface ViewState {
   /** Detail read when an item opens, by <section>:<id>; a string is the error. */
   more: Map<string, DetailRow[] | string>;
   theme: Theme;
-  /** The Export menu: open survives a redraw; the choice starts off and stays while the panel is open. */
+  /** The Export menu: open survives a redraw; the two choices start off and stay while the panel is open. */
   exportMenu: ExportMenu;
+  /** A short message that stays until the next export or load. */
+  notice: string;
 }
 export interface ExportMenu {
   open: boolean;
   /** "Only what the filters show": limits every export to the panel's current view. */
   filtered: boolean;
+  /** "Load ... first": opens the sections that are not loaded yet before exporting. */
+  loadFirst: boolean;
+  /** An export waits for that; its entries are disabled. */
+  waiting: boolean;
 }
 
 export const initialState = (): ViewState => ({
   phase: 'noDevice', message: '', progress: '', model: null, tab: 'settings', filter: emptyFilter(), expanded: new Set(), collapsed: new Set(), pendingDevice: null, pendingSource: 'intune', defenderMachineId: null, profileFilter: { query: '', errors: false }, loadedAt: null, theme: 'auto',
   sections: initialSections(), off: [], openSections: new Set<SectionId>(['configuration']), more: new Map(),
-  exportMenu: { open: false, filtered: false },
+  exportMenu: { open: false, filtered: false, loadFirst: false, waiting: false }, notice: '',
 });
 
 const isCategory = (id: string) => id.startsWith('cat:');

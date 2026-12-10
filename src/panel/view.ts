@@ -12,6 +12,7 @@ import { sectionSettings, sectionTitle, type SectionInfo } from '../assign/secti
 import type { AssignmentItem, ItemState, SectionId, SectionPhase, Tone } from '../assign/types';
 import { isUpdateProfile } from '../assign/updates';
 import { itemUrl, profileUrl } from './links';
+import { missingSections } from '../export/run';
 import type { Actions, ExportKind, Tab, ViewState } from './state';
 import { THEME_LABEL } from './theme';
 import { CHIP_LABEL, type ChipKey, formatErrorCode, issueLists, RESOLUTION_LABEL, statusLabel, TYPE_LABEL, when } from './labels';
@@ -154,6 +155,7 @@ function ready(state: ViewState, m: Model, a: Actions): Node[] {
       counter('Not reported', counts.notReported, `${counts.notReported} not reported, show only these`, '', only({ notReported: true })),
       counter('Gaps', gaps, `${gaps} resolution gaps, open Issues`, 'warn', () => a.setTab('issues'))),
     loadingLine(state),
+    state.notice ? h('p', { class: 'notice', role: 'status' }, state.notice) : null,
     h('p', { class: 'meta' }, `Loaded ${when(state.loadedAt)}`),
     m.incomplete.length > 0
       ? h('details', { class: 'incomplete' }, h('summary', {}, `Incomplete data (${m.incomplete.length})`), h('ul', {}, ...m.incomplete.map((t) => h('li', {}, t))))
@@ -229,16 +231,19 @@ const EXPORTS: [ExportKind, string, string][] = [
 function exportMenu(state: ViewState, a: Actions): HTMLElement {
   // The button keeps the focus, which the entry loses when the menu closes.
   const close = () => { document.getElementById('export-menu')?.focus(); a.setExport({ open: false }); };
+  const missing = missingSections(state).map((s) => s.title);
+  const box = (id: string, key: 'filtered' | 'loadFirst', label: string) => h('label', {}, h('input', {
+    id, type: 'checkbox', checked: state.exportMenu[key], onchange: (e: Event) => a.setExport({ [key]: (e.target as HTMLInputElement).checked }),
+  }), label);
   return h('details', { class: 'export', open: state.exportMenu.open, onkeydown: (e: Event) => { if ((e as KeyboardEvent).key === 'Escape' && state.exportMenu.open) close(); } },
     h('summary', { id: 'export-menu', class: 'tool', title: 'Export the device report', onclick: (e: Event) => { e.preventDefault(); a.setExport({ open: !state.exportMenu.open }); } },
       icon('copy', 14), 'Export'),
     h('div', { class: 'export-menu' },
       h('div', { class: 'export-options', role: 'group', 'aria-label': 'Export options' },
-        h('label', {}, h('input', {
-          id: 'export-filtered', type: 'checkbox', checked: state.exportMenu.filtered, onchange: (e: Event) => a.setExport({ filtered: (e.target as HTMLInputElement).checked }),
-        }), 'Only what the filters show')),
+        box('export-filtered', 'filtered', 'Only what the filters show'),
+        missing.length > 0 ? box('export-load-first', 'loadFirst', `Load ${missing.join(', ')} first`) : null),
       h('div', { class: 'export-list', role: 'menu' }, ...EXPORTS.map(([kind, id, label]) => h('button', {
-        id, class: 'tool', role: 'menuitem', onclick: () => { close(); a.exportAs(kind); },
+        id, class: 'tool', role: 'menuitem', disabled: state.exportMenu.waiting, onclick: () => { close(); a.exportAs(kind); },
       }, label)))));
 }
 

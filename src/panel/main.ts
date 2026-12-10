@@ -13,6 +13,7 @@ import { downloadText, exportFileName } from '../export/files';
 import { toHtml } from '../export/html';
 import { toMarkdown } from '../export/markdown';
 import { buildReport, exportCsv, openingFilter } from '../export/report';
+import { createExporter } from '../export/run';
 import { emptyFilter, filterSettings, unreported } from '../core/filter';
 import { buildModel } from '../core/model';
 import { buildTree, categoryId, categoryIds, singleChildChain } from '../core/tree';
@@ -83,12 +84,15 @@ async function main(): Promise<void> {
     if (!graphs.has(key)) graphs.set(key, new GraphClient({ getToken: (force) => auth.getToken(force, scopes.map(graphScope)), limiter }));
     return graphs.get(key) as GraphClient;
   };
+  /** The last load of each section and the device load that is running: an export can wait for them. */
+  const sectionLoads = new Map<SectionId, Promise<void>>();
+  let deviceLoad: Promise<void> | null = null;
   const startSection = (id: SectionId) => {
     const src = SOURCES[id];
     if (!src || !ctx || state.off.includes(id)) return;
     const mine = run;
     // A superseded run stops calling Graph instead of finishing in the background.
-    void loadSection(state.sections, src, { ...ctx, graph: guard(graphFor(src.scopes), () => mine === run) }, draw, () => mine === run);
+    sectionLoads.set(id, loadSection(state.sections, src, { ...ctx, graph: guard(graphFor(src.scopes), () => mine === run) }, draw, () => mine === run));
   };
   const findItem = (section: SectionId, id: string) => state.sections[section].data?.items.find((x) => x.id === id);
   /** Reads an opened item's `more` detail once (app dependencies and supersedence). */
@@ -104,7 +108,13 @@ async function main(): Promise<void> {
       .finally(() => { if (mine === run) draw(); });
   };
 
-  async function load(): Promise<void> {
+  function load(): Promise<void> {
+    exporter.cancel();
+    const mine = loadDevice().finally(() => { if (deviceLoad === mine) deviceLoad = null; });
+    deviceLoad = mine;
+    return mine;
+  }
+  async function loadDevice(): Promise<void> {
     const mine = ++run;
     const current = () => mine === run;
     state.model = null;
@@ -180,6 +190,39 @@ async function main(): Promise<void> {
   const allSettings = () => [...(state.model?.settings ?? []), ...sectionSettings(state.sections)];
   const visibleCategories = () => categoryIds(buildTree(filterSettings(allSettings(), state.filter)));
 
+  const notify = (text: string) => {
+    state.progress = text;
+    draw();
+    setTimeout(() => { if (state.progress === text) { state.progress = ''; draw(); } }, 2500);
+  };
+  const exporter = createExporter({
+    state, draw,
+    deviceLoad: () => deviceLoad,
+    sectionLoad: (id) => sectionLoads.get(id),
+    openSection: (id) => { state.openSections.add(id); startSection(id); },
+    write: async (kind, scope) => {
+      const now = new Date();
+      if (kind === 'copyCsv') {
+        await navigator.clipboard.writeText(exportCsv(state, scope));
+        notify('Copied to the clipboard');
+        return;
+      }
+      const report = buildReport(state, now, scope);
+      const name = (ext: string) => exportFileName(report.device.name, now, ext);
+      if (kind === 'copyMarkdown') {
+        await navigator.clipboard.writeText(toMarkdown(report));
+        notify('Copied to the clipboard');
+      } else if (kind === 'html') downloadText(document, name('html'), 'text/html', toHtml(report, openingFilter(state, scope, 'html')));
+      else if (kind === 'markdown') downloadText(document, name('md'), 'text/markdown', toMarkdown(report));
+      else {
+        await chrome.storage.session.set({ [REPORT_KEY]: toHtml(report, openingFilter(state, scope, 'pdf')) });
+        // Foreground: the print dialog needs the user.
+        await chrome.tabs.create({ url: chrome.runtime.getURL('report.html'), active: true });
+      }
+    },
+    failed: (kind, e) => notify(`${kind.startsWith('copy') ? 'Copy' : 'Export'} failed: ${e instanceof Error ? e.message : String(e)}`),
+  });
+
   actions = {
     signIn: async () => {
       try {
@@ -192,7 +235,7 @@ async function main(): Promise<void> {
       }
     },
     // Refresh also sends the lazy sections back to "Open to load".
-    refresh: async () => { await cache.clear(); state.openSections = new Set(['configuration']); await retry(); },
+    refresh: async () => { exporter.cancel(); await cache.clear(); state.openSections = new Set(['configuration']); await retry(); },
     openOptions: () => void chrome.runtime.openOptionsPage(),
     cycleTheme,
     openSection: (id, only) => {
@@ -240,37 +283,7 @@ async function main(): Promise<void> {
     expandAll: () => { expandAll(state, visibleCategories()); draw(); },
     collapseAll: () => { collapseAll(state, visibleCategories()); draw(); },
     setExport: (patch) => { state.exportMenu = { ...state.exportMenu, ...patch }; draw(); },
-    exportAs: async (kind) => {
-      if (!state.model) return;
-      const scope = state.exportMenu.filtered ? 'filtered' : 'all';
-      const now = new Date();
-      const notify = (text: string) => {
-        state.progress = text;
-        draw();
-        setTimeout(() => { if (state.progress === text) { state.progress = ''; draw(); } }, 2500);
-      };
-      try {
-        if (kind === 'copyCsv') {
-          await navigator.clipboard.writeText(exportCsv(state, scope));
-          notify('Copied to the clipboard');
-          return;
-        }
-        const report = buildReport(state, now, scope);
-        const name = (ext: string) => exportFileName(report.device.name, now, ext);
-        if (kind === 'copyMarkdown') {
-          await navigator.clipboard.writeText(toMarkdown(report));
-          notify('Copied to the clipboard');
-        } else if (kind === 'html') downloadText(document, name('html'), 'text/html', toHtml(report, openingFilter(state, scope, 'html')));
-        else if (kind === 'markdown') downloadText(document, name('md'), 'text/markdown', toMarkdown(report));
-        else {
-          await chrome.storage.session.set({ [REPORT_KEY]: toHtml(report, openingFilter(state, scope, 'pdf')) });
-          // Foreground: the print dialog needs the user.
-          await chrome.tabs.create({ url: chrome.runtime.getURL('report.html'), active: true });
-        }
-      } catch (e) {
-        notify(`${kind.startsWith('copy') ? 'Copy' : 'Export'} failed: ${e instanceof Error ? e.message : String(e)}`);
-      }
-    },
+    exportAs: (kind) => { void exporter.start(kind); },
     openProfile: (id, type, name) => {
       const imported = lastRaw?.admxPolicies.find((p) => p.id === id)?.policyConfigurationIngestionType === 'custom';
       const intent = lastRaw?.intentPolicies.find((p) => p.id === id);

@@ -813,6 +813,40 @@ describe('export menu', () => {
     expect([s.exportMenu.filtered, $<HTMLInputElement>('#export-filtered').checked, isOpen()]).toEqual([true, true, true]);
     expect(document.activeElement).toBe($('#export-filtered'));
   });
+  it('offers to load the missing sections first, by name, and only while some are missing', async () => {
+    const { s, $, draw, isOpen } = await live();
+    const label = () => $('#export-load-first')?.closest('label')?.textContent;
+    $('#export-menu').click();
+    expect(label()).toBe('Load Apps, Scripts and remediations first');
+    expect($<HTMLInputElement>('#export-load-first').checked).toBe(false);
+    $('#export-load-first').focus();
+    $('#export-load-first').click();
+    expect([s.exportMenu.loadFirst, isOpen(), document.activeElement === $('#export-load-first')]).toEqual([true, true, true]);
+    s.sections.scripts = { phase: 'ready', data: { items: [], incomplete: [] }, message: '', progress: '' };
+    draw();
+    expect(label()).toBe('Load Apps first');
+    s.sections.apps = { phase: 'loading', data: null, message: '', progress: 'Loading' };
+    draw();
+    expect(label()).toBeUndefined();
+  });
+  it('disables the exports while one waits', async () => {
+    const { s, $, draw, exportAs } = await live();
+    const entries = () => [...root.querySelectorAll<HTMLButtonElement>('.export [role=menuitem]')];
+    expect(entries().some((b) => b.disabled)).toBe(false);
+    s.exportMenu = { ...s.exportMenu, open: true, waiting: true };
+    draw();
+    expect(entries().every((b) => b.disabled)).toBe(true);
+    $('#export-html').click();
+    expect(exportAs).not.toHaveBeenCalled();
+  });
+  it('shows a notice without a spinner', async () => {
+    const { s, draw } = await live();
+    expect(root.querySelector('.notice')).toBeNull();
+    s.notice = 'Loaded, copy again';
+    draw();
+    expect(root.querySelector('.notice[role=status]')?.textContent).toBe('Loaded, copy again');
+    expect(root.querySelector('.spinner')).toBeNull();
+  });
   it('stays open and keeps the focus when data that loads in the background draws the panel again', async () => {
     const { s, $, draw, isOpen } = await live();
     $('#export-menu').click();
