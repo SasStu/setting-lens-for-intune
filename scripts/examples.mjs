@@ -17,8 +17,8 @@ process.env.TZ = 'UTC';
 const toLocale = Date.prototype.toLocaleString;
 Date.prototype.toLocaleString = function (locales, options) { return toLocale.call(this, locales ?? 'en-US', options); };
 
-// The state the panel has after "Expand all" with every assignment section open (as preview.html?open=all), exported
-// with the default filter. The export time is fixed so the files only change when the export code or the fixtures do.
+// The state the panel has with every assignment section open (as preview.html?open=all) and no filter chosen, exported
+// with everything loaded; the HTML opens as the panel does, the PDF shows every row. The export time is fixed so the files only change when the export code or the fixtures do.
 const entry = `
 import { SOURCES } from './assign/registry';
 import { loadSection, SECTIONS } from './assign/sections';
@@ -28,7 +28,7 @@ import { buildModel } from './core/model';
 import { initialState } from './panel/state';
 import { toHtml } from './export/html';
 import { toMarkdown } from './export/markdown';
-import { buildReport } from './export/report';
+import { buildReport, openingFilter } from './export/report';
 
 export async function examples() {
   const state = initialState();
@@ -45,8 +45,8 @@ export async function examples() {
       if (it.more && src.more) state.more.set(x.id + ':' + it.id, await src.more(ctx, it));
     }
   }
-  const report = buildReport(state, new Date(new Date(state.loadedAt).getTime() + 60000), 'filtered');
-  return { html: toHtml(report), markdown: toMarkdown(report) };
+  const report = buildReport(state, new Date(new Date(state.loadedAt).getTime() + 60000), 'all');
+  return { html: toHtml(report, openingFilter(state, 'all', 'html')), pdf: toHtml(report, openingFilter(state, 'all', 'pdf')), markdown: toMarkdown(report) };
 }
 `;
 
@@ -59,7 +59,7 @@ try {
   const mod = join(tmp, 'examples.mjs');
   writeFileSync(mod, bundle.outputFiles[0].text);
   const { examples } = await import(pathToFileURL(mod).href);
-  const { html, markdown } = await examples();
+  const { html, pdf, markdown } = await examples();
 
   mkdirSync(out, { recursive: true });
   writeFileSync(join(out, `${NAME}.html`), html);
@@ -78,7 +78,7 @@ try {
   if (!browser) throw new Error('No Edge or Chrome found for the PDF: set BROWSER to the browser executable');
   // As "Save as PDF" in the panel prints it: every node open.
   const printable = join(tmp, 'print.html');
-  writeFileSync(printable, html.replace(/<details(?![^>]*\bopen\b)/g, '<details open'));
+  writeFileSync(printable, pdf.replace(/<details(?![^>]*\bopen\b)/g, '<details open'));
   execFileSync(browser, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', `--user-data-dir=${join(tmp, 'profile')}`,
     '--no-pdf-header-footer', '--virtual-time-budget=5000', `--print-to-pdf=${join(out, `${NAME}.pdf`)}`, pathToFileURL(printable).href], { stdio: 'ignore' });
   console.log(`wrote ${NAME}.pdf`);

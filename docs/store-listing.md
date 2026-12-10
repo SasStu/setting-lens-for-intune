@@ -43,6 +43,8 @@ Platforms
 
 Export
 - Download the device report as HTML or Markdown, save it as PDF, or copy it as Markdown or the settings as CSV.
+- An export holds everything loaded, or only what the filters show. It can load the sections you have not opened first.
+- The HTML report has the panel's search and filter chips.
 
 Privacy and security
 - Read-only: the extension only reads from Microsoft Graph and never changes anything in your tenant.

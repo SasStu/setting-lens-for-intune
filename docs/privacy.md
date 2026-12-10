@@ -1,6 +1,6 @@
 # Setting Lens for Intune privacy policy
 
-Last updated: 2026-12-04
+Last updated: 2026-12-10
 
 Setting Lens for Intune is a side panel for Microsoft Edge and Google Chrome that shows the settings and assignments an Intune managed device receives, next to the Intune admin center. This policy describes what the extension reads, where it keeps it and where it sends it.
 
@@ -38,7 +38,7 @@ Setting Lens for Intune is a side panel for Microsoft Edge and Google Chrome tha
 
 ## Exports
 
-The Export menu writes a report of what the panel shows (device, user, group and policy names, settings, assignments and their states). It is written only to your browser's downloads folder or to the clipboard, and only when you choose an export. Secret setting values are always shown as `***`, and script bodies are never part of an export.
+The Export menu writes a report of everything loaded for the device (device, user, group and policy names, settings, assignments and their states), also what the panel's filters hide, unless you tick "Only what the filters show". A downloaded HTML report opens with the search and filters the panel had, but it still holds everything; the search text is in the file too. With "Load ... first" ticked, the assignment sections you have not opened are read from Microsoft Graph before the export, the same reads as opening them. It is written only to your browser's downloads folder or to the clipboard, and only when you choose an export. Secret setting values are always shown as `***`, and script bodies are never part of an export.
 
 ## Secrets
 

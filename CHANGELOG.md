@@ -2,6 +2,21 @@
 
 All notable changes to Setting Lens for Intune are listed here. Versions follow [Semantic Versioning](https://semver.org/); the extension manifest takes its version from `package.json`.
 
+## Unreleased
+
+### Export
+
+- An export holds everything that is loaded, whatever the panel filters, also settings and assignments no profile reports (marked "Not reported"). "Only what the filters show" in the Export menu limits all five exports to the current view, as before.
+- "Load Apps, Scripts and remediations first" in the Export menu loads the sections not opened yet before exporting. It names only the missing ones; a section that needs a permission or fails is named in the report.
+- The HTML report has the panel's filter chips. They combine, work together with the search on settings, assignments and issues, and start as they were in the panel. The counters switch the matching chip, and group counts follow the visible rows.
+- Printing the HTML report prints what its chips show, and a line in the header names the filter; before, printing cleared it. "Save as PDF" prints everything.
+- The search in the HTML report follows the panel's for settings: name, value, profiles and their values. It no longer matches the scope, status or outcome.
+- "Copy settings as CSV" of the filtered view shows a conflict between profiles Intune does not report as a conflict while "Show not reported" is on, as the panel does.
+
+### Panel
+
+- The Export menu stays open while data loads in the background and closes with Escape or a click elsewhere. Checkboxes and scrollbars follow a theme chosen in the panel.
+
 ## 0.10.0 - 2026-12-04
 
 ### Device pages

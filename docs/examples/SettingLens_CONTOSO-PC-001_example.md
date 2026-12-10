@@ -8,6 +8,15 @@ Loaded 11/24/2026, 9:00:00 AM, exported 11/24/2026, 9:01:00 AM with Setting Lens
 
 ## Settings
 
+### BitLocker
+
+| Setting | Value | Outcome | Status | Assignment |
+| --- | --- | --- | --- | --- |
+| **Require Device Encryption** (device) | Enabled | Single | Not reported |  |
+| ↳ Contoso Defender baseline (Settings catalog) | Enabled |  | Not reported | Group 'Contoso Devices' (device) |
+| **Require Device Encryption > Recovery Key** (device) | \*\*\* | Single | Not reported |  |
+| ↳ Contoso Defender baseline (Settings catalog) | \*\*\* |  | Not reported | Group 'Contoso Devices' (device) |
+
 ### BITS
 
 | Setting | Value | Outcome | Status | Assignment |
@@ -104,6 +113,20 @@ Loaded 11/24/2026, 9:00:00 AM, exported 11/24/2026, 9:01:00 AM with Setting Lens
 | **SmartScreen in the shell** (device) | true | Single | Succeeded |  |
 | ↳ Contoso app control (older) (Endpoint security (legacy)) | true |  | Succeeded | Group 'Contoso Devices' (device) |
 
+### Windows updates > Feature updates
+
+| Setting | Value | Outcome | Status | Assignment |
+| --- | --- | --- | --- | --- |
+| **Feature update version** (device) | Windows 11, version 25H2 | Single | Not reported |  |
+| ↳ Contoso feature update 25H2 (Windows update) | Windows 11, version 25H2 |  | Not reported | Group 'Contoso Devices' (device) |
+
+### Compliance policies > Contoso kiosk compliance
+
+| Setting | Value | Outcome | Status | Assignment |
+| --- | --- | --- | --- | --- |
+| **Secure boot enabled** (device) | true | Single | Not reported |  |
+| ↳ Contoso kiosk compliance (Compliance policy) | true |  | Not reported | Group 'Contoso devices' (device) |
+
 ### Compliance policies > Contoso Windows compliance
 
 | Setting | Value | Outcome | Status | Assignment |
@@ -164,6 +187,7 @@ Loaded 11/24/2026, 9:00:00 AM, exported 11/24/2026, 9:01:00 AM with Setting Lens
 
 | Name | Type | Intent | Assignment | State |
 | --- | --- | --- | --- | --- |
+| Contoso kiosk compliance | Compliance policy |  | Excluded (Group 'Contoso devices' (device)) | Not reported |
 | Contoso Windows compliance<br>Minimum OS version: 10.0.26100, Compliant<br>Require BitLocker: Off, Not compliant | Compliance policy |  | Applies (Group 'Contoso devices' (device)) | Not compliant |
 | Default Device Compliance Policy<br>Is active, Compliant | Built-in |  | Applies | Compliant |
 
@@ -171,6 +195,7 @@ Loaded 11/24/2026, 9:00:00 AM, exported 11/24/2026, 9:01:00 AM with Setting Lens
 
 | Name | Type | Intent | Assignment | State |
 | --- | --- | --- | --- | --- |
+| Contoso feature update 25H2 | Windows update |  | Applies (Group 'Contoso Devices' (device)) | Not reported |
 | Contoso update ring | Legacy template |  | Applies (Group 'Contoso Devices' (device)) | Succeeded |
 | Contoso update ring pilot | Legacy template |  | Applies (Group 'Contoso Devices' (device)) | Succeeded |
 
@@ -180,6 +205,7 @@ Loaded 11/24/2026, 9:00:00 AM, exported 11/24/2026, 9:01:00 AM with Setting Lens
 | --- | --- | --- | --- | --- |
 | 7-Zip<br>Version: 24.08<br>Depends on: Contoso runtime (installs automatically)<br>Supersedes: 7-Zip 22 (update) | Win32 app | Required | Applies (Group 'Contoso users' (user)) | Failed |
 | Company Portal<br>Version: 11.2 | Microsoft Store app | Required | Applies (Group 'Contoso devices' (device)) | Installed |
+| Contoso CAD | Win32 app | Required | Filtered out (Group 'Contoso devices' (device), filter include 'Contoso laptops' = notMatch) | Not reported |
 | Notepad++<br>Version: 8.6 | Win32 app | Available | Applies (Group 'Contoso users' (user)) | Available |
 | Old VPN client<br>Version: 3.1 | Win32 app | Uninstall | Applies (Group 'Contoso devices' (device)) | Not installed |
 
@@ -187,6 +213,7 @@ Loaded 11/24/2026, 9:00:00 AM, exported 11/24/2026, 9:01:00 AM with Setting Lens
 
 | Name | Type | Intent | Assignment | State |
 | --- | --- | --- | --- | --- |
+| Map drives | Platform script |  | Applies (Group 'Contoso users' (user)) | Not reported |
 | Restart stale services<br>Detection, Issue found<br>Remediation, Remediated | Remediation |  | Applies (Group 'Contoso devices' (device)) | Remediated |
 | Set time zone | Platform script |  | Applies (Group 'Contoso devices' (device)) | Succeeded |
 

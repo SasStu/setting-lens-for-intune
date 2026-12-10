@@ -23,9 +23,9 @@ From version 0.10, the panel can also open a device from its page in Microsoft D
 
 ## Example exports
 
-What an export of the synthetic Contoso test device looks like:
+What an export of the synthetic Contoso test device looks like. It holds everything loaded for the device:
 
-- [HTML](examples/SettingLens_CONTOSO-PC-001_example.html){:target="_blank" rel="noopener"}: the whole device as one page with search, folding and dark mode
+- [HTML](examples/SettingLens_CONTOSO-PC-001_example.html){:target="_blank" rel="noopener"}: the whole device as one page with the panel's filter chips, search, folding and dark mode
 - [PDF](examples/SettingLens_CONTOSO-PC-001_example.pdf){:target="_blank" rel="noopener"}
 - [Markdown](https://github.com/SasStu/setting-lens-for-intune/blob/main/docs/examples/SettingLens_CONTOSO-PC-001_example.md){:target="_blank" rel="noopener"}, shown on GitHub, which renders the tables
 
