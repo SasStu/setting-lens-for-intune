@@ -223,7 +223,10 @@ export function toHtml(r: Report, opening: FilterState = everything()): string {
     if (c.label === 'Gaps') return `<button type="button" class="counter" data-goto="${gapsTarget}" title="Go to Issues">${inner}</button>`;
     return `<div class="counter">${inner}</div>`;
   };
-  const chips = (Object.keys(CHIP_LABEL) as ChipKey[]).map((key) => `<button type="button" class="chip" data-chip="${key}"`
+  // The comparison has only the chips with something to act on.
+  const flagged = (flag: RowFlag) => r.settings.some((g) => g.settings.some((s) => s.flags.includes(flag) || (flag === 'unreported' && s.own !== null)));
+  const offered = (Object.keys(CHIP_LABEL) as ChipKey[]).filter((key) => !r.comparison || flagged(CHIP_FLAG[key] ?? (key === 'hideNotApplicable' ? 'notApplicable' : 'unreported')));
+  const chips = offered.map((key) => `<button type="button" class="chip" data-chip="${key}"`
     + `${CHIP_FLAG[key] ? ` data-show="${CHIP_FLAG[key]}"` : ''} aria-pressed="${opening[key]}">${esc(CHIP_LABEL[key])}</button>`).join('');
   // A report that lists everything it holds opens on All.
   const shownLabel = opening.baseline === 'any' ? 'all' : opening.baseline;
@@ -232,12 +235,12 @@ export function toHtml(r: Report, opening: FilterState = everything()): string {
   const compared = !r.template ? '' : `<p class="meta compared">Compared with ${esc(r.template.name)}. ${r.template.own ? readings(esc(countsLine(r.template.counts)), esc(countsLine(r.template.own))) : esc(countsLine(r.template.counts))} ${esc(COMPARE_NOTE)}</p>`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">`
     + `<title>${esc(r.title)}</title><style>${CSS}</style></head><body>`
-    + `<header class="head"><div class="title"><span class="device-tile">${svg('device', 20)}</span><div><h1>${esc(r.device.name)}</h1>`
+    + `<header class="head"><div class="title"><span class="device-tile">${svg('device', 20)}</span><div><h1>${r.comparison ? 'Template comparison: ' : ''}${esc(r.device.name)}</h1>`
     + `<p class="os">${esc(r.device.os)}</p></div></div>`
     + `<p class="meta"><span class="meta-item">${svg('person', 14)}${esc(r.device.user)}</span><span>Serial ${esc(r.device.serial)}</span>`
     + `<span>Last sync ${esc(when(r.device.lastSync))}</span></p>`
     + `<p class="meta">Loaded ${esc(when(r.loadedAt))}, exported ${esc(when(r.exportedAt))} with Setting Lens for Intune.</p>`
-    + `<div class="counters">${r.counters.map(counter).join('')}</div>`
+    + (r.comparison ? '' : `<div class="counters">${r.counters.map(counter).join('')}</div>`)
     + compared
     + (r.filters.length > 0 ? `<p class="meta">Filters: ${esc(r.filters.join(', '))}</p>` : '')
     // Filled by the script: what hides rows now, also on paper.
@@ -248,10 +251,10 @@ export function toHtml(r: Report, opening: FilterState = everything()): string {
     + '<button class="tool" type="button" id="theme" aria-label="Theme: Auto" title="Switch the theme (Auto, Dark, Light); Auto follows the browser.">'
     + `<span class="ti ti-auto">${svg('theme')}</span><span class="ti ti-dark">${svg('moon')}</span><span class="ti ti-light">${svg('sun')}</span><span class="theme-label">Auto</span></button>`
     + `<span class="spacer"></span><label class="search">${svg('search')}<input id="filter" type="search" placeholder="Search the report" aria-label="Search the report" autocomplete="off" value="${esc(opening.query)}"></label>`
-    + `${labels}<div class="chips" role="group" aria-label="Filters">${chips}</div></div>`
-    + `<h2 class="part">Settings</h2><div data-part="settings">${settings}${emptyNote('No settings match.', settings !== '')}</div>`
-    + `<h2 class="part">Assignments</h2><div data-part="assignments">${sections}${emptyNote('No assignments match.', true)}</div>`
-    + `<h2 class="part" id="issues">Issues</h2><div data-part="issues">${issues}</div>`
+    + `${labels}${offered.length > 0 ? `<div class="chips" role="group" aria-label="Filters">${chips}</div>` : ''}</div>`
+    + `<h2 class="part">${r.comparison ? 'Settings of the template' : 'Settings'}</h2><div data-part="settings">${settings}${emptyNote('No settings match.', settings !== '')}</div>`
+    + (r.comparison ? '' : `<h2 class="part">Assignments</h2><div data-part="assignments">${sections}${emptyNote('No assignments match.', true)}</div>`
+    + `<h2 class="part" id="issues">Issues</h2><div data-part="issues">${issues}</div>`)
     + (r.incomplete.length > 0 ? `<h2 class="part tail">Incomplete data</h2><ul class="incomplete">${r.incomplete.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : '')
     + `<script>(${wire.toString()})(document)</script>`
     + '</body></html>';

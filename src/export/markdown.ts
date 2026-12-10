@@ -18,15 +18,15 @@ const nameCell = (i: ReportItem) => [md(i.name), ...i.detail.map((d) =>
 
 export function toMarkdown(r: Report): string {
   const out: string[] = [
-    `# ${md(r.device.name)}`, '',
+    `# ${r.comparison ? 'Template comparison: ' : ''}${md(r.device.name)}`, '',
     `${md(r.device.os)}. Primary user ${md(r.device.user)}. Serial ${md(r.device.serial)}. Last sync ${md(when(r.device.lastSync))}.`, '',
     `Loaded ${md(when(r.loadedAt))}, exported ${md(when(r.exportedAt))} with Setting Lens for Intune.`, '',
-    r.counters.map((c) => `**${c.n}** ${md(c.label)}`).join(', '), '',
+    ...(r.comparison ? [] : [r.counters.map((c) => `**${c.n}** ${md(c.label)}`).join(', '), '']),
   ];
   if (r.template) out.push(`Compared with ${md(r.template.name)}. ${countsLine(r.template.counts)} ${COMPARE_NOTE}`, '');
   if (r.filters.length > 0) out.push(`Filters: ${r.filters.map(md).join(', ')}`, '');
   if (r.turnedOff.length > 0) out.push(`Turned off in options: ${r.turnedOff.map(md).join(', ')}.`, '');
-  out.push('## Settings', '');
+  out.push(r.comparison ? '## Settings of the template' : '## Settings', '');
   if (r.settings.length === 0) out.push('No settings match.', '');
   for (const g of r.settings) {
     // Each source profile gets its own row under its setting. A Markdown viewer sizes columns by content, and one cell
@@ -36,7 +36,7 @@ export function toMarkdown(r: Report): string {
       ...s.sources.map((x) => [`${SOURCE_MARK} ${md(x.profile)} (${md(x.type)})`, md(x.value), '', md(x.status), x.via.map(md).join('; '), ...(r.template ? [md(x.match)] : [])]),
     ])), '');
   }
-  out.push('## Assignments', '');
+  if (!r.comparison) out.push('## Assignments', '');
   for (const p of r.sections) {
     out.push(`### ${md(p.title)}`, '');
     if (p.status !== 'loaded') { out.push(`${PART_TEXT[p.status]}${p.message ? ` ${md(p.message)}` : ''}`, ''); continue; }
@@ -50,8 +50,8 @@ export function toMarkdown(r: Report): string {
     for (const t of p.incomplete) out.push(`- ${md(t)}`);
     if (p.incomplete.length > 0) out.push('');
   }
-  out.push('## Issues', '');
-  if (r.issues.length === 0) out.push('No issues found in what was loaded.', '');
+  if (!r.comparison) out.push('## Issues', '');
+  if (r.issues.length === 0 && !r.comparison) out.push('No issues found in what was loaded.', '');
   for (const g of r.issues) out.push(`### ${md(g.title)} (${g.entries.length})`, '', ...g.entries.map((e) => `- ${md(e.name)}: ${md(e.detail)}`), '');
   if (r.incomplete.length > 0) out.push('## Incomplete data', '', ...r.incomplete.map((t) => `- ${md(t)}`), '');
   return out.join('\n');
