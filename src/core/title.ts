@@ -154,9 +154,11 @@ function judgeText(text: string, v: TitleValue, source: Source, setting: Setting
   if (values.some((x) => x.includes('<'))) return 'manual';
   const wanted = plainText(text) === 'no one' ? [] : text.split(',').map((x) => accountSid(x));
   if (!wanted.includes(null)) {
-    const have = values.map(accountSid);
+    // Intune can store an empty list as one entry of two quote characters.
+    const accounts = values.filter((x) => x !== '""');
+    const have = accounts.map(accountSid);
     const all = wanted.every((w) => have.includes(w));
-    if (v.include ? all : wanted.length === 0 && values.length > 0) return v.include ? 'same' : 'different';
+    if (v.include ? all : wanted.length === 0 && accounts.length > 0) return v.include ? 'same' : 'different';
     return have.includes(null) ? 'manual' : verdict(all && (v.include || new Set(have).size === new Set(wanted).size));
   }
   if (v.include || values.length !== 1) return 'manual';

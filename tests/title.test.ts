@@ -112,6 +112,17 @@ describe('judgeTitle', () => {
     const include = (configured: string[]) => judgeTitle({ texts: ['Guests'], include: true, limit: null }, { values: configured } as Source, { displayName: 'M' } as Setting, []);
     expect([include(['Guests', 'Users']), include(['Users']), include(['Contoso'])]).toEqual(['same', 'different', 'manual']);
   });
+  it('an account list stored as two quote characters is empty', () => {
+    expect([judge("'No One'", ['""']), judge("'No One'", [' "" ']), judge("'No One'", '""')]).toEqual(['same', 'same', 'same']);
+    expect([judge("'No One'", ['""', 'Guests']), judge("'No One'", ['""', 'Contoso Admins'])]).toEqual(['different', 'different']);
+    expect([judge("'Administrators'", ['""']), judge("'Administrators, LOCAL SERVICE'", ['""'])]).toEqual(['different', 'different']);
+    // Quotes around or in anything else may mean something.
+    expect([judge("'No One'", ['"Guests"']), judge("'No One'", ['"'])]).toEqual(['different', 'different']);
+    expect(judge("'Administrators'", ['"Administrators"'])).toBe('manual');
+  });
+  it('quotes in another text keep their label', () => {
+    expect([judge("'O:SYG:SYD:(A;;GA;;;SY)'", '"O:SYG:SYD:(A;;GA;;;SY)"'), judge("'Contoso text'", '""'), judge("'5'", '""')]).toEqual(['same', 'manual', 'manual']);
+  });
   it('other text: the same, or for the user', () => {
     expect([judge("'Contoso text'", 'contoso text'), judge("'Contoso text'", 'something else'), judge("'Enabled'", '1')]).toEqual(['same', 'manual', 'manual']);
   });
