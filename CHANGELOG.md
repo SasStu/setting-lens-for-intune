@@ -2,7 +2,7 @@
 
 All notable changes to Setting Lens for Intune are listed here. Versions follow [Semantic Versioning](https://semver.org/); the extension manifest takes its version from `package.json`.
 
-## Unreleased
+## 0.11.0 - 2026-12-10
 
 ### Compare with template
 
@@ -23,7 +23,7 @@ All notable changes to Setting Lens for Intune are listed here. Versions follow 
 
 ### Panel
 
-- The Export menu stays open while data loads in the background and closes with Escape or a click elsewhere. Checkboxes and scrollbars follow a theme chosen in the panel.
+- The Export menu stays open while data loads in the background and closes with Escape or a click elsewhere. Scrollbars follow a theme chosen in the panel.
 
 ## 0.10.0 - 2026-12-04
 

@@ -1,6 +1,6 @@
 {
   "name": "setting-lens-for-intune",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "Setting Lens for Intune: a side panel for Edge and Chrome",
   "directories": {
     "doc": "docs"
