@@ -207,12 +207,15 @@ export interface Source {
 export type StatusFrom = 'parent' | 'profile';
 /** How a setting compares with the picked template. Never a compliance result: it only says what the profiles configure. */
 export type BaselineLabel = 'same' | 'different' | 'notSet' | 'manual';
+/** A recommendation of an audit template: its number and level (L1, L2, BL). */
+export interface TemplateRule { id: string; level: string }
 export interface BaselineMatch {
   label: BaselineLabel;
   /** The recommended value as text, '' when the template gives none. */
   recommended: string;
   /** One per source; null for a source that does not count for the shown value. */
   sources: (BaselineLabel | null)[];
+  rules?: TemplateRule[];
 }
 export interface Setting {
   key: string;

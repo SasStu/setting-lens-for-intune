@@ -1,7 +1,8 @@
 import { activeSources, comparable } from './aggregate';
 import { categoryPath } from './categories';
 import { normalizeUri } from './legacy';
-import type { BaselineLabel, BaselineMatch, Category, Setting, SettingDefinition, Source } from './types';
+import { judgeTitle, type Child, type TitleValue } from './title';
+import type { BaselineLabel, BaselineMatch, Category, Setting, SettingDefinition, Source, TemplateRule } from './types';
 
 /** A setting of a Graph template. Like setting instances, templates are deeply polymorphic and read dynamically. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -13,11 +14,15 @@ export type Expected =
   | { kind: 'options'; ids: string[] }
   | { kind: 'optionList'; ids: string[] }
   | { kind: 'value'; value: string }
-  | { kind: 'list'; values: string[] };
+  | { kind: 'list'; values: string[] }
+  /** The value in a recommendation's title (core/title.ts). */
+  | { kind: 'title'; value: TitleValue };
 /** One setting of a template, whatever the template looks like in Graph. */
 export interface BaselineItem {
-  /** Setting definition id; it also tells device settings from user settings. */
+  /** Setting definition id; it also tells device settings from user settings. '' when the template names no single setting. */
   id: string;
+  /** Without an id: the settings its name may mean. */
+  candidates?: string[];
   /** The setting this one belongs to. */
   parentId: string | null;
   name: string;
@@ -28,6 +33,8 @@ export interface BaselineItem {
   recommended: string;
   /** null: no rule covers it, the user compares. */
   expected: Expected | null;
+  /** The recommendation, for an audit template. Several can be about one setting. */
+  rule?: TemplateRule;
 }
 export type BaselineCounts = Record<BaselineLabel, number>;
 export interface Comparison {
@@ -133,15 +140,17 @@ const sameSet = (a: string[], b: string[]) => {
 const verdict = (same: boolean): BaselineLabel => (same ? 'same' : 'different');
 
 /** The option ids a source sets. A joined OMA-URI gives the option's value instead; null when that names no single option. */
-function optionIds(source: Source, setting: Setting): string[] | null {
+export function optionIds(source: Source, setting: Setting): string[] | null {
   if (source.values) return source.values;
   const hits = (setting.options ?? []).filter((o) => comparable(o.value) === comparable(source.rawValue.trim()));
   return hits.length === 1 ? [hits[0].id] : null;
 }
 
-function compareSource(source: Source, setting: Setting, expected: Expected | null): BaselineLabel {
+function compareSource(source: Source, setting: Setting, expected: Expected | null, children: Child[]): BaselineLabel {
   if (!expected || source.rawValue === '***' || source.values?.includes('***')) return 'manual';
   switch (expected.kind) {
+    case 'title':
+      return judgeTitle(expected.value, source, setting, children);
     case 'options': {
       const ids = optionIds(source, setting);
       return ids?.length === 1 ? verdict(expected.ids.includes(ids[0])) : 'manual';
@@ -177,12 +186,22 @@ const OTHER_KINDS = new Set(['CustomOmaUri', 'AdministrativeTemplates', 'LegacyT
  * as for the effective value. Nothing here reads the device, so "notSet" means: no Intune profile sets it.
  */
 export function compareWithTemplate(settings: Setting[], items: BaselineItem[], deviceReports: boolean): Comparison {
-  const byId = new Map(items.map((i) => [i.id, i]));
+  const byId = new Map<string, BaselineItem[]>();
+  for (const i of items) for (const id of i.id ? [i.id] : i.candidates ?? []) byId.set(id, [...(byId.get(id) ?? []), i]);
+  const named = items.filter((i) => i.id);
+  const about = (list: BaselineItem[]) => ({
+    recommended: [...new Set(list.map((i) => i.recommended).filter(Boolean))].join('; '),
+    ...(list.some((i) => i.rule) ? { rules: list.flatMap((i) => (i.rule ? [i.rule] : [])) } : {}),
+  });
+  const childrenOf = new Map<string, Setting[]>();
+  for (const s of settings) if (s.parentKey) childrenOf.set(s.parentKey, [...(childrenOf.get(s.parentKey) ?? []), s]);
+  const children = (s: Setting, x: Source): Child[] =>
+    (childrenOf.get(s.key) ?? []).flatMap((setting) => setting.sources.filter((y) => y.profileId === x.profileId).map((source) => ({ source, setting })));
   const byUri = new Map<string, BaselineItem>();
   // ADMX-backed settings share their OMA-URI with their sub-settings, which come later: the first one is meant.
-  for (const i of items) if (i.uri && !byUri.has(`oma:${i.uri}`)) byUri.set(`oma:${i.uri}`, i);
+  for (const i of named) if (i.uri && !byUri.has(`oma:${i.uri}`)) byUri.set(`oma:${i.uri}`, i);
   const byName = new Map<string, BaselineItem[]>();
-  for (const i of items) byName.set(nameKey(i.name, itemScope(i)), [...(byName.get(nameKey(i.name, itemScope(i))) ?? []), i]);
+  for (const i of named) byName.set(nameKey(i.name, itemScope(i)), [...(byName.get(nameKey(i.name, itemScope(i))) ?? []), i]);
   const entries = new Map<string, number>();
   const entryKey = (s: Setting, x: Source) => `${s.definitionId}|${x.profileId}`;
   for (const s of settings) if (s.definitionId) for (const x of s.sources) entries.set(entryKey(s, x), (entries.get(entryKey(s, x)) ?? 0) + 1);
@@ -194,24 +213,25 @@ export function compareWithTemplate(settings: Setting[], items: BaselineItem[], 
   const maybeSet = new Map<string, string>();
 
   const match = (s: Setting): BaselineMatch | null => {
-    const item = s.definitionId ? byId.get(s.definitionId) : undefined;
-    if (item) {
-      if (!keys.has(item.id)) keys.set(item.id, s.key);
+    const list = s.definitionId ? byId.get(s.definitionId) : undefined;
+    if (s.definitionId && list) {
+      if (!keys.has(s.definitionId)) keys.set(s.definitionId, s.key);
       // Several entries of a repeated group in one profile: no rule.
       const repeated = s.sources.some((x) => (entries.get(entryKey(s, x)) ?? 0) > 1);
       const counting = activeSources(s.sources, deviceReports && !(s.unreportedConflict && s.outcome === 'Conflict'));
       // When none counts, the value shown is still one of them.
       const applying = s.sources.filter((x) => x.resolution === 'Applies');
       const active = new Set(counting.length > 0 ? counting : applying.length > 0 ? applying : s.sources);
-      const labels = s.sources.map((x) => (active.has(x) ? compareSource(x, s, repeated ? null : item.expected) : null));
-      return { label: worst(labels), recommended: item.recommended, sources: labels };
+      const labels = s.sources.map((x) => (active.has(x) ? worst(list.map((i) => compareSource(x, s, repeated || !i.id ? null : i.expected, children(s, x)))) : null));
+      return { label: worst(labels), ...about(list), sources: labels };
     }
     if (s.definitionId || !s.sources.some((x) => OTHER_KINDS.has(x.profileType))) return null;
     const uri = byUri.get(s.key);
-    const hits = (uri ? [uri] : byName.get(nameKey(s.displayName, s.scope)) ?? []).filter((i) => !configured.has(i.id));
+    const hits = (uri ? named.filter((i) => i.id === uri.id) : byName.get(nameKey(s.displayName, s.scope)) ?? []).filter((i) => !configured.has(i.id));
     if (hits.length === 0) return null;
     for (const i of hits) if (!maybeSet.has(i.id)) maybeSet.set(i.id, s.key);
-    return { label: 'manual', recommended: hits.length === 1 ? hits[0].recommended : '', sources: s.sources.map(() => 'manual') };
+    const ids = new Set(hits.map((i) => i.id));
+    return { label: 'manual', ...about(ids.size === 1 ? hits : hits.map((i) => ({ ...i, recommended: '' }))), sources: s.sources.map(() => 'manual') };
   };
 
   const compared = settings.map((s) => {
@@ -222,18 +242,25 @@ export function compareWithTemplate(settings: Setting[], items: BaselineItem[], 
   });
   for (const [id, key] of maybeSet) keys.set(id, key);
   // A profile that may set a setting may set its sub-settings with it (the XML of an ADMX-backed OMA-URI holds both).
-  const underMaybe = (i: BaselineItem): boolean => i.parentId !== null && (maybeSet.has(i.parentId) || (byId.has(i.parentId) && underMaybe(byId.get(i.parentId)!)));
-  const rows = items.filter((i) => !configured.has(i.id) && !maybeSet.has(i.id)).map((i): Setting => {
-    const label = underMaybe(i) ? 'manual' : 'notSet';
+  const underMaybe = (i: BaselineItem): boolean => i.parentId !== null && (maybeSet.has(i.parentId) || named.some((p) => p.id === i.parentId && underMaybe(p)));
+  const missing = new Map<string, BaselineItem[]>();
+  for (const i of items) {
+    if (i.id ? configured.has(i.id) || maybeSet.has(i.id) : i.candidates?.some((id) => configured.has(id))) continue;
+    const key = `template:${i.id || `rule:${i.rule?.id}`}`;
+    missing.set(key, [...(missing.get(key) ?? []), i]);
+  }
+  const rows = [...missing].map(([key, list]): Setting => {
+    const [i] = list;
+    // Without a single setting nobody can say that none is set.
+    const label = !i.id || underMaybe(i) ? 'manual' : 'notSet';
     counts[label]++;
-    const key = `template:${i.id}`;
-    keys.set(i.id, key);
+    if (i.id) keys.set(i.id, key);
     return {
       key, parentKey: null, scope: itemScope(i), displayName: i.name, categoryPath: i.category, outcome: 'Single', reported: 'Unavailable', effectiveValue: '', sources: [],
-      templateRow: true, baseline: { label, recommended: i.recommended, sources: [] },
+      templateRow: true, ...(i.id ? { definitionId: i.id } : {}), baseline: { label, ...about(list), sources: [] },
     };
   });
   // Below the parent, whether a profile sets that one or not.
-  for (const r of rows) r.parentKey = keys.get(byId.get(r.key.slice('template:'.length))?.parentId ?? '') ?? null;
+  for (const r of rows) r.parentKey = keys.get(missing.get(r.key)?.[0].parentId ?? '') ?? null;
   return { settings: compared, rows, counts };
 }
