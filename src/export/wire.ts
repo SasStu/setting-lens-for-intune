@@ -1,6 +1,8 @@
 /**
- * Sets up the report like the panel: Expand all, Collapse all, search, the theme button (Auto, Dark, Light), counters
- * that show only conflicts or errors, issue entries that open the row they name, and everything open for printing.
+ * Sets up the report like the panel: the filter chips and the search (the rules of core/filter.ts, kept equal by
+ * tests/export/parity.test.ts), counters that switch a chip, Expand all, Collapse all, the theme button (Auto, Dark,
+ * Light), issue entries that open the row they name, and the shown rows open for printing. The state is in the markup:
+ * the chips' aria-pressed and the value of the search box, so this code holds no data.
  * Its source text is copied into the exported file (see toHtml), so it imports nothing and uses nothing outside
  * itself. The report page and the preview call it directly, because extension pages block inline scripts.
  */
@@ -8,36 +10,72 @@ export function wire(doc: Document): void {
   const all = (selector: string, root?: Element) => Array.prototype.slice.call((root || doc).querySelectorAll(selector)) as HTMLElement[];
   const setOpen = (open: boolean) => all('details').forEach((d) => { (d as HTMLDetailsElement).open = open; });
   const input = doc.getElementById('filter') as HTMLInputElement | null;
-  let only = '';
+  const chips = all('[data-chip]');
+  const keyOf = (chip: HTMLElement) => chip.getAttribute('data-chip') || '';
+  const isOn = (chip: HTMLElement) => chip.getAttribute('aria-pressed') === 'true';
+  const pressed = (key: string) => chips.some((c) => keyOf(c) === key && isOn(c));
+  const press = (key: string, on: boolean) => chips.forEach((c) => { if (keyOf(c) === key) c.setAttribute('aria-pressed', String(on)); });
+  const flagsOf = (row: HTMLElement, attribute: string) => (row.getAttribute(attribute) || '').split(' ');
 
   const filter = () => {
-    const q = (input ? input.value : '').trim().toLowerCase();
-    const active = q !== '' || only !== '';
+    const typed = (input ? input.value : '').trim();
+    const q = typed.toLowerCase();
+    // The flags a row must have: one per "show only" chip.
+    const only = chips.filter((c) => isOn(c) && c.getAttribute('data-show')).map((c) => c.getAttribute('data-show') || '');
+    const active = q !== '' || only.length > 0;
+    // A conflict between profiles Intune does not report counts only while not reported settings are shown.
+    const counting = pressed('showNotReported') || pressed('notReported');
+    const hideUnreported = !counting && !pressed('conflicts');
+    const hideNotApplicable = pressed('hideNotApplicable');
+    if (counting) doc.documentElement.removeAttribute('data-unreported-conflicts');
+    else doc.documentElement.setAttribute('data-unreported-conflicts', 'off');
+
     all('[data-search]').forEach((row) => {
-      const text = row.getAttribute('data-search') || '';
-      const flags = (row.getAttribute('data-flags') || '').split(' ');
-      const hit = (q === '' || text.indexOf(q) >= 0) && (only === '' || flags.indexOf(only) >= 0);
+      const own = !counting && row.hasAttribute('data-flags-own') ? '-own' : '';
+      const flags = flagsOf(row, `data-flags${own}`);
+      let hit = only.every((f) => flags.indexOf(f) >= 0) && (q === '' || (row.getAttribute(`data-search${own}`) || '').indexOf(q) >= 0);
+      // Rows are details; an issue entry (li) names a problem and stays, unless its conflict does not count now.
+      if (row.tagName === 'DETAILS') {
+        if (hideUnreported && flags.indexOf('unreported') >= 0) hit = false;
+        if (hideNotApplicable && flags.indexOf('notApplicable') >= 0) hit = false;
+      } else if (!counting && row.hasAttribute('data-when-counted')) hit = false;
       row.hidden = !hit;
       if (active && hit && row.tagName === 'DETAILS') (row as HTMLDetailsElement).open = true;
     });
     all('[data-group]').forEach((group) => {
-      const shown = all('[data-search]', group).some((r) => !r.hidden);
-      group.hidden = active && !shown;
-      if (active && shown) (group as HTMLDetailsElement).open = true;
+      const shown = all('[data-search]', group).filter((r) => !r.hidden).length;
+      // A section stays with its note; a category or an issue list has nothing to say without rows.
+      group.hidden = shown === 0 && (active || !group.hasAttribute('data-keep'));
+      if (active && shown > 0) (group as HTMLDetailsElement).open = true;
+      all('[data-count]', group).forEach((n) => { n.textContent = String(shown); });
     });
-    all('[data-only]').forEach((c) => {
-      if (c.getAttribute('data-only')) c.setAttribute('aria-pressed', String(c.getAttribute('data-only') === only));
+    all('[data-empty]').forEach((note) => {
+      note.hidden = !!note.parentElement && all('[data-search], [data-group]', note.parentElement).some((x) => !x.hidden);
     });
+    all('[data-switch]').forEach((c) => {
+      const key = c.getAttribute('data-switch') || '';
+      if (key) c.setAttribute('aria-pressed', String(pressed(key)));
+    });
+
+    // Names everything that hides rows, so a filtered page or print does not read as the whole device.
+    const line = doc.getElementById('showing');
+    if (line) {
+      const names = chips.filter((c) => isOn(c) && keyOf(c) !== 'showNotReported').map((c) => c.textContent || '');
+      if (typed) names.unshift(`Search "${typed}"`);
+      if (hideUnreported && all('details[data-search]').some((r) => flagsOf(r, 'data-flags').indexOf('unreported') >= 0)) names.push('Not reported hidden');
+      line.textContent = names.length > 0 ? `Filtered in this report: ${names.join(', ')}` : '';
+      line.hidden = names.length === 0;
+    }
   };
-  const reset = () => {
-    only = '';
-    if (input) input.value = '';
-    filter();
-  };
-  /** Opens a row or group and everything around it, clearing a filter that hides it. */
+  /** Opens a row or group and everything around it, clearing a filter that hides it (the panel's reveal). */
   const reveal = (target: HTMLElement | null) => {
     if (!target) return;
-    for (let n: HTMLElement | null = target; n; n = n.parentElement) if (n.hidden) { reset(); break; }
+    if (target.closest('[hidden]')) {
+      chips.forEach((c) => { if (keyOf(c) !== 'showNotReported') c.setAttribute('aria-pressed', 'false'); });
+      if (flagsOf(target, 'data-flags').indexOf('unreported') >= 0) press('showNotReported', true);
+      if (input) input.value = '';
+      filter();
+    }
     for (let n: HTMLElement | null = target; n; n = n.parentElement) if (n.tagName === 'DETAILS') (n as HTMLDetailsElement).open = true;
     if (target.scrollIntoView) target.scrollIntoView({ block: 'center' });
     target.classList.add('flash');
@@ -65,9 +103,17 @@ export function wire(doc: Document): void {
   }));
   onClick('#expand-all', () => setOpen(true));
   onClick('#collapse-all', () => setOpen(false));
-  onClick('[data-only]', (el) => {
-    const v = el.getAttribute('data-only') || '';
-    only = v === '' || v === only ? '' : v;
+  onClick('[data-chip]', (el) => {
+    press(keyOf(el), !isOn(el));
+    filter();
+  });
+  onClick('[data-switch]', (el) => {
+    const key = el.getAttribute('data-switch') || '';
+    if (key) press(key, !pressed(key));
+    else {
+      chips.forEach((c) => { if (c.getAttribute('data-show')) c.setAttribute('aria-pressed', 'false'); });
+      if (input) input.value = '';
+    }
     filter();
   });
   onClick('[data-goto]', (el) => reveal(doc.getElementById(el.getAttribute('data-goto') || '')));
@@ -75,8 +121,8 @@ export function wire(doc: Document): void {
   if (input) input.addEventListener('input', filter);
   if (doc.defaultView) {
     doc.defaultView.addEventListener('beforeprint', () => {
-      reset();
-      setOpen(true);
+      all('details').forEach((d) => { if (!d.closest('[hidden]')) (d as HTMLDetailsElement).open = true; });
     });
   }
+  filter();
 }

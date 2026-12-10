@@ -2,16 +2,12 @@
 import { describe, expect, it } from 'vitest';
 import { esc, toHtml } from '../../src/export/html';
 import { wire } from '../../src/export/wire';
+import { emptyFilter } from '../../src/core/filter';
+import { buildReport } from '../../src/export/report';
+import { mixed } from './cases';
+import { chip, load, pressed, reading, visible } from './load';
 import { report } from './sample';
 
-/** Loads an exported file into this document the way a browser would, running its one script. */
-const load = (html: string) => {
-  const parsed = new DOMParser().parseFromString(html, 'text/html');
-  const scripts = [...parsed.querySelectorAll('script')].map((s) => s.textContent ?? '');
-  parsed.querySelectorAll('script').forEach((s) => s.remove());
-  document.body.replaceChildren(...[...parsed.body.childNodes].map((n) => document.importNode(n, true)));
-  for (const text of scripts) new Function('document', text)(document);
-};
 const details = () => [...document.querySelectorAll('details')];
 
 describe('toHtml', () => {
@@ -71,7 +67,7 @@ describe('toHtml', () => {
     load(toHtml(report()));
     const counters = [...document.querySelectorAll('.counter')];
     expect(counters.map((c) => c.tagName)).toEqual(['BUTTON', 'BUTTON']);
-    expect(counters.map((c) => c.getAttribute('data-only'))).toEqual(['', 'error']);
+    expect(counters.map((c) => c.getAttribute('data-switch'))).toEqual(['', 'errors']);
     const item = [...document.querySelectorAll('details[data-search]')].find((d) => d.querySelector('summary .name')?.textContent === '7-Zip')!;
     expect(item.getAttribute('data-flags')).toBe('error');
     const link = document.querySelector('.issues a[data-reveal]') as HTMLAnchorElement;
@@ -98,6 +94,40 @@ describe('toHtml', () => {
     input.dispatchEvent(new Event('input'));
     (document.getElementById('expand-all') as HTMLButtonElement).click();
     expect((details() as HTMLDetailsElement[]).every((d) => d.open && !d.hidden)).toBe(true);
+  });
+  it('has the panel chips, with everything shown unless told otherwise', () => {
+    load(toHtml(report()));
+    expect([...document.querySelectorAll('[data-chip]')].map((c) => c.textContent)).toEqual(['Conflicts', 'Multiple profiles', 'Errors', 'Only not reported', 'Hide not applicable', 'Show not reported']);
+    expect([...document.querySelectorAll('[data-chip]')].map((c) => c.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'false', 'false', 'false', 'true']);
+    expect(document.getElementById('showing')?.hidden).toBe(true);
+  });
+  it('opens with the given search and chips, the search escaped', () => {
+    const query = '"><script>alert(1)</script>';
+    const html = toHtml(report(), { ...emptyFilter(), query, errors: true });
+    expect(html.match(/<script/gi)).toHaveLength(1);
+    load(html);
+    expect((document.getElementById('filter') as HTMLInputElement).value).toBe(query);
+    expect([pressed('errors'), pressed('showNotReported')]).toEqual([true, false]);
+    expect(document.querySelector('[data-switch="errors"]')?.getAttribute('aria-pressed')).toBe('true');
+    expect(document.getElementById('showing')?.textContent).toBe(`Filtered in this report: Search "${query}", Errors`);
+    expect([...document.querySelectorAll('details.node')].some(visible)).toBe(false);
+    expect([...document.querySelectorAll('[data-empty]')].filter(visible).map((n) => n.textContent)).toEqual(['No settings match.', 'No assignments match.', 'No issues match.']);
+  });
+  it('shows every row and the higher conflict count without the script', async () => {
+    const r = buildReport(await mixed(), new Date('2026-11-28T10:00:00Z'), 'all');
+    load(toHtml(r, emptyFilter()), false);
+    expect([...document.querySelectorAll('details, li')].every(visible)).toBe(true);
+    expect(reading(document.querySelector('[data-switch="conflicts"]'))).toBe(`${r.counters.find((c) => c.label === 'Conflicts')!.n}Conflicts`);
+  });
+  it('holds both readings of a conflict between unreported profiles', async () => {
+    load(toHtml(buildReport(await mixed(), new Date('2026-11-28T10:00:00Z'), 'all')));
+    const row = [...document.querySelectorAll('details.node')].find((d) => d.querySelector('.name')?.textContent === 'Unreported conflict')!;
+    const outcome = () => reading(row.querySelector('.sources .source dd'));
+    expect([reading(row.querySelector('.value')), outcome()]).toEqual(['Conflict', 'Conflict']);
+    chip('showNotReported').click();
+    expect([reading(row.querySelector('.value')), outcome()]).toEqual(['90', 'Duplicate']);
+    expect([...document.querySelectorAll('.issues li')].filter((li) => visible(li) && li.textContent?.startsWith('Unreported conflict')).length)
+      .toBeLessThan([...document.querySelectorAll('.issues li')].filter((li) => li.textContent?.startsWith('Unreported conflict')).length);
   });
   it('names turned-off sections in the header only when there are some', () => {
     expect(toHtml(report({ turnedOff: ['Apps'] }))).toContain('Turned off in options: Apps.');

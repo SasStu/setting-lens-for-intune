@@ -1,5 +1,7 @@
 import { ICONS, type IconName } from '../panel/icons';
-import type { PartStatus, Report, ReportItem, ReportSetting } from './report';
+import type { FilterState } from '../core/filter';
+import { CHIP_LABEL, type ChipKey } from '../panel/labels';
+import { everything, type PartStatus, type Report, type ReportIssue, type ReportItem, type ReportSetting, type RowFlag } from './report';
 import { wire } from './wire';
 
 /** The one way a value gets into the document: as text, never as markup. */
@@ -23,14 +25,25 @@ const badge = (label: string, tone?: string | null) => {
   return `<span class="st ${t}">${svg(TONE_ICON[t] ?? 'question', 12)}${esc(label)}</span>`;
 };
 const twisty = `<span class="twisty">${svg('chevronRight')}</span>`;
-/** What the search looks in, lowercased. */
-const searchText = (parts: string[]) => esc(parts.filter(Boolean).join(' ').toLowerCase());
-/** A category, section or issue group: open by default, hidden by the search when nothing in it matches. */
-const group = (name: string, count: string, body: string, id = '') => `<details class="grp" data-group open${id ? ` id="${id}"` : ''}><summary class="row cat">${twisty}`
-  + `<span class="name">${esc(name)}</span><span class="counts">${esc(count)}</span></summary><div class="grp-body">${body}</div></details>`;
-/** Counters filter like the panel's; Gaps goes to Issues. */
-const COUNTER_ONLY: Record<string, string> = { Settings: '', Conflicts: 'conflict', Errors: 'error', 'Not reported': 'notreported' };
-const ISSUE_FLAG: Record<string, string> = { Conflicts: 'conflict', Errors: 'error', 'Assignment errors': 'error', 'Not reported': 'notreported' };
+/** What the search looks in, lowercased. A setting's texts are kept apart by line breaks, so a search never matches across two of them, as in the panel. */
+const searchText = (parts: string[], separator = ' ') => esc(parts.filter(Boolean).join(separator).toLowerCase());
+/**
+ * A category, section or issue group: open by default. A number is the count of its rows, which the script keeps to the
+ * visible ones; `keep` marks a section, which stays without rows unless the user looks for something.
+ */
+const group = (name: string, count: number | string, body: string, { id = '', keep = false } = {}) => `<details class="grp" data-group${keep ? ' data-keep' : ''} open${id ? ` id="${id}"` : ''}><summary class="row cat">${twisty}`
+  + `<span class="name">${esc(name)}</span><span class="counts"${typeof count === 'number' ? ' data-count' : ''}>${esc(count)}</span></summary><div class="grp-body">${body}</div></details>`;
+/** A note for when the filter leaves nothing; with no rows at all it shows from the start. */
+const emptyNote = (text: string, hidden: boolean) => `<p class="note" data-empty${hidden ? ' hidden' : ''}>${esc(text)}</p>`;
+/** The "show only" chips and the flag each one asks for; the other two hide and show rows by their own rules. */
+const CHIP_FLAG: Partial<Record<ChipKey, RowFlag>> = { conflicts: 'conflict', multipleProfiles: 'multiple', errors: 'error', notReported: 'notReported' };
+/** Counters switch a chip ('' shows all); Gaps goes to Issues. */
+const COUNTER_CHIP: Record<string, ChipKey | ''> = { Settings: '', Conflicts: 'conflicts', Errors: 'errors', 'Not reported': 'notReported' };
+/**
+ * Two readings of one value: while conflicts between unreported profiles count, and while they do not. The script picks
+ * one with an attribute on the root; without it the first one shows, which fits a report that then shows every row.
+ */
+const readings = (counted: string, own: string) => `<span class="uc-on">${counted}</span><span class="uc-off">${own}</span>`;
 const field = (label: string, value: string) => (value ? `<dt>${esc(label)}</dt><dd>${value}</dd>` : '');
 
 const DARK = '--bg: #1f1f1f; --bg2: #292929; --bg3: #333333; --fg: #ffffff; --fg2: #d6d6d6; --fg3: #adadad; '
@@ -64,10 +77,12 @@ h2.part::after { content: ""; flex: 1; height: 1px; background: var(--stroke2); 
 .counter { display: flex; flex-direction: column; padding: 6px 8px; border: 1px solid var(--stroke2); border-radius: 6px; }
 .counter .n { font-size: 18px; line-height: 24px; font-weight: 600; }
 .counter .label { font-size: 11px; line-height: 14px; color: var(--fg3); overflow-wrap: normal; }
-.counter.err .n { color: var(--err); }
+.counter .n.err { color: var(--err); }
 button.counter { font: inherit; color: inherit; background: none; text-align: left; cursor: pointer; }
 button.counter:hover { border-color: var(--stroke); background: var(--bg2); }
 button.counter[aria-pressed="true"] { border-color: var(--brand); background: var(--brandbg); }
+.uc-off, :root[data-unreported-conflicts="off"] .uc-on { display: none; }
+:root[data-unreported-conflicts="off"] .uc-off { display: revert; }
 .ti { display: none; }
 :root:not([data-theme]) .ti-auto, :root[data-theme="dark"] .ti-dark, :root[data-theme="light"] .ti-light { display: inline-flex; }
 .link { color: var(--brand); text-decoration: none; }
@@ -77,6 +92,10 @@ button.counter[aria-pressed="true"] { border-color: var(--brand); background: va
 .tool { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border: 0; border-radius: 4px; background: none; color: var(--fg2); font: inherit; font-size: 12px; cursor: pointer; }
 .tool:hover { background: var(--bg3); }
 .spacer { flex: 1; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 0 100%; margin-top: 4px; }
+.chip { height: 28px; padding: 0 10px; border: 1px solid var(--stroke); border-radius: 14px; background: none; color: var(--fg2); font: inherit; font-size: 12px; cursor: pointer; }
+.chip:hover { background: var(--bg2); }
+.chip[aria-pressed="true"] { border-color: var(--brand); background: var(--brandbg); color: var(--brand); font-weight: 600; }
 .search { display: flex; align-items: center; gap: 6px; height: 32px; min-width: 240px; padding: 0 8px; border: 1px solid var(--stroke); border-bottom: 2px solid var(--fg3); border-radius: 4px; color: var(--fg3); }
 .search:focus-within { border-bottom-color: var(--brand); }
 .search input { flex: 1; min-width: 0; padding: 0; border: 0; background: transparent; color: var(--fg); font: inherit; outline: none; }
@@ -87,7 +106,7 @@ summary::-webkit-details-marker { display: none; }
 .row .name { flex: 1 1 40%; min-width: 0; }
 .row.cat .name { font-weight: 600; }
 .row .value { flex: 0 1 35%; min-width: 0; color: var(--fg3); font-size: 12px; text-align: right; }
-.row.conflict .value { color: var(--err); font-weight: 600; }
+.row.conflict .value, .row .value .conflict { color: var(--err); font-weight: 600; }
 .row > .scope, .row > .type, .row > .st { flex: none; white-space: nowrap; overflow-wrap: normal; }
 .twisty { display: inline-flex; width: 16px; height: 16px; color: var(--fg3); flex: none; transition: transform 0.1s; }
 details[open] > summary .twisty { transform: rotate(90deg); }
@@ -104,6 +123,7 @@ details[open] > summary .twisty { transform: rotate(90deg); }
 .sources, .detail { display: flex; flex-direction: column; margin: 2px 4px 8px 22px; border: 1px solid var(--stroke2); border-radius: 6px; }
 .source { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; }
 .source + .source { border-top: 1px solid var(--stroke2); }
+:root[data-unreported-conflicts="off"] .source.uc-on + .source { border-top: 0; }
 .source-head { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .source-head .icon { color: var(--fg3); }
 .source-head .name { flex: 1; min-width: 12ch; font-weight: 600; }
@@ -119,6 +139,8 @@ ul { list-style: none; margin: 0; padding: 0; }
 .issues li:hover { background: var(--bg2); }
 .path { color: var(--fg3); font-size: 12px; }
 .incomplete li { color: var(--warn); padding: 2px 6px; }
+/* In a narrow window the chips wrap to several lines; a toolbar that tall must not stay over the rows. */
+@media (max-width: 600px) { .toolbar { position: static; } }
 @media print {
   :root, :root[data-theme] { color-scheme: light;
     --bg: #ffffff; --bg2: #f5f5f5; --bg3: #ebebeb; --fg: #000000; --fg2: #242424; --fg3: #444444; --stroke: #999999; --stroke2: #cccccc; --brand: #0f6cbd; --brandbg: #ebf3fc;
@@ -133,21 +155,24 @@ ul { list-style: none; margin: 0; padding: 0; }
 `;
 
 function settingRow(s: ReportSetting, id: string): string {
-  const conflict = s.outcome === 'Conflict';
+  const conflict = s.outcome === 'Conflict' && !s.own;
   const sources = s.sources.map((x) => `<div class="source"><div class="source-head">${svg('layers')}<span class="name">${esc(x.profile)}</span>`
     + `<span class="type">${esc(x.type)}</span>${badge(x.status)}</div><dl class="fields">${field('Value', `<span class="v">${esc(x.value)}</span>`)}`
     + `${field('Assigned', esc(x.via.join('; ')))}</dl></div>`).join('');
-  const flags = [conflict ? 'conflict' : '', s.status === 'Error' ? 'error' : '', s.status === 'Not reported' ? 'notreported' : ''].filter(Boolean).join(' ');
-  return `<details class="node" id="${id}" data-flags="${flags}" data-search="${searchText([s.name, s.scope, s.value, s.status, s.outcome, ...s.sources.map((x) => x.profile)])}">`
+  const own = !s.own ? '' : ` data-flags-own="${s.flags.filter((f) => f !== 'conflict').join(' ')}" data-search-own="${searchText([...s.search, s.own.value], '\n')}"`;
+  const value = s.own ? readings(`<span class="conflict">${esc(s.value)}</span>`, esc(s.own.value)) : esc(s.value);
+  const outcome = (text: string, also = '') => `<div class="source${also}"><dl class="fields">${field('Outcome', text)}</dl></div>`;
+  const outcomes = s.own && s.own.outcome === 'Single' ? outcome(esc(s.outcome), ' uc-on') : s.own ? outcome(readings(esc(s.outcome), esc(s.own.outcome)))
+    : s.outcome && s.outcome !== 'Single' ? outcome(esc(s.outcome)) : '';
+  return `<details class="node" id="${id}" data-flags="${s.flags.join(' ')}" data-search="${searchText([...s.search, s.value], '\n')}"${own}>`
     + `<summary class="row set${conflict ? ' conflict' : ''}">${twisty}<span class="name">${esc(s.name)}</span><span class="scope">${esc(s.scope)}</span>`
-    + `<span class="value">${esc(s.value)}</span>${badge(s.status)}</summary>`
-    + `<div class="sources">${s.outcome && s.outcome !== 'Single' ? `<div class="source"><dl class="fields">${field('Outcome', esc(s.outcome))}</dl></div>` : ''}${sources}</div></details>`;
+    + `<span class="value">${value}</span>${badge(s.status)}</summary><div class="sources">${outcomes}${sources}</div></details>`;
 }
 
 function itemRow(i: ReportItem, id: string): string {
   const detail = i.detail.length === 0 ? '' : `<ul class="mini">${i.detail.map((d) => `<li><span>${esc(d.name)}${d.value ? `: ${esc(d.value)}` : ''}</span>`
     + `${d.state ? badge(d.state, d.tone) : ''}${d.errorCode ? `<span class="path">Error code ${esc(d.errorCode)}</span>` : ''}</li>`).join('')}</ul>`;
-  return `<details class="node" id="${id}" data-flags="${i.tone === 'err' ? 'error' : ''}" data-search="${searchText([i.name, i.type, i.intent, i.resolution, i.state, ...i.detail.map((d) => d.name)])}">`
+  return `<details class="node" id="${id}" data-flags="${i.flags.join(' ')}" data-search="${searchText([i.name, i.type, i.intent, i.resolution, i.state, ...i.detail.map((d) => d.name)])}">`
     + `<summary class="row item">${twisty}<span class="name">${esc(i.name)}</span><span class="type">${esc(i.type)}</span>`
     + `${i.intent ? `<span class="type">${esc(i.intent)}</span>` : ''}${badge(i.state, i.tone)}</summary>`
     + `<div class="detail"><dl class="fields">${field('Assignment', esc(i.resolution))}${field('Via', esc(i.via.join('; ') || i.reason))}`
@@ -156,37 +181,41 @@ function itemRow(i: ReportItem, id: string): string {
 
 /**
  * A standalone document that looks like the panel: inline CSS for light, dark and print, every value escaped, and one
- * script with no data in it (the toolbar code from wire.ts). The tree is native <details>, so it works without the script.
+ * script with no data in it (the toolbar code from wire.ts). The tree is native <details>, so it works without the script
+ * and then shows every row. `opening` is the search and the chips the script applies at the start.
  */
-export function toHtml(r: Report): string {
+export function toHtml(r: Report, opening: FilterState = everything()): string {
   // Element ids by key, so an issue can link to its row; the first place a key shows wins.
   const ids = new Map<string, string>();
   const idOf = (key: string) => {
     if (!ids.has(key)) ids.set(key, `r${ids.size + 1}`);
     return ids.get(key)!;
   };
-  const counterTone = (label: string, n: number) => (n > 0 && /error|conflict/i.test(label) ? ' err' : '');
-  const settings = r.settings.map((g) => group(g.category, String(g.settings.length), g.settings.map((s) => settingRow(s, idOf(s.key))).join(''))).join('');
-  const sections = r.sections.map((p) => group(p.title, p.status === 'loaded' ? String(p.items.length) : PART_TEXT[p.status].replace(/\.$/, ''),
+  const number = (label: string, n: number, reading = '') => `<span class="n${reading}${n > 0 && /error|conflict/i.test(label) ? ' err' : ''}">${n}</span>`;
+  const settings = r.settings.map((g) => group(g.category, g.settings.length, g.settings.map((s) => settingRow(s, idOf(s.key))).join(''))).join('');
+  const sections = r.sections.map((p) => group(p.title, p.status === 'loaded' ? p.items.length : PART_TEXT[p.status].replace(/\.$/, ''),
     p.status !== 'loaded' ? `<p class="note">${esc(PART_TEXT[p.status])}${p.message ? ` ${esc(p.message)}` : ''}</p>`
-      : `${p.note ? `<p class="note">${esc(p.note)}</p>` : ''}${p.items.map((i) => itemRow(i, idOf(i.key))).join('') || (p.note ? '' : '<p class="note">Nothing assigned matches.</p>')}`
-        + (p.incomplete.length > 0 ? `<ul class="incomplete">${p.incomplete.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''))).join('');
+      : `${p.note ? `<p class="note">${esc(p.note)}</p>` : ''}${p.items.map((i) => itemRow(i, idOf(i.key))).join('')}${p.items.length > 0 || !p.note ? emptyNote('Nothing assigned matches.', p.items.length > 0) : ''}`
+        + (p.incomplete.length > 0 ? `<ul class="incomplete">${p.incomplete.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''), { keep: true })).join('');
+  const entry = (e: ReportIssue) => `<li data-search="${searchText([e.name, e.detail])}" data-flags="${e.flags.join(' ')}"${e.unreportedConflict ? ' data-when-counted' : ''}>`
+    + (ids.has(e.key) ? `<a class="link" href="#${ids.get(e.key)}" data-reveal>${esc(e.name)}</a>` : `<span>${esc(e.name)}</span>`)
+    + `<span class="path">${esc(e.detail)}</span></li>`;
   const issues = r.issues.length === 0 ? '<p class="note">No issues found in what was loaded.</p>'
-    : r.issues.map((g) => group(g.title, String(g.entries.length), `<ul class="issues">${g.entries.map((e) =>
-      `<li data-search="${searchText([e.name, e.detail])}" data-flags="${ISSUE_FLAG[g.title] ?? ''}">`
-      + (ids.has(e.key) ? `<a class="link" href="#${ids.get(e.key)}" data-reveal>${esc(e.name)}</a>` : `<span>${esc(e.name)}</span>`)
-      + `<span class="path">${esc(e.detail)}</span></li>`).join('')}</ul>`, g.title === 'Resolution gaps' ? 'gaps' : '')).join('');
+    : r.issues.map((g) => group(g.title, g.entries.length, `<ul class="issues">${g.entries.map(entry).join('')}</ul>`, { id: g.title === 'Resolution gaps' ? 'gaps' : '' })).join('')
+      + emptyNote('No issues match.', true);
   const gapsTarget = r.issues.some((g) => g.title === 'Resolution gaps') ? 'gaps' : 'issues';
-  const counter = (c: { label: string; n: number }) => {
-    const inner = `<span class="n">${c.n}</span><span class="label">${esc(c.label)}</span>`;
-    const tone = counterTone(c.label, c.n);
-    const only = COUNTER_ONLY[c.label];
-    if (only !== undefined) {
-      return `<button type="button" class="counter${tone}" data-only="${only}"${only ? ' aria-pressed="false" title="Show only these"' : ' title="Show all"'}>${inner}</button>`;
+  const counter = (c: Report['counters'][number]) => {
+    const n = c.own === undefined ? number(c.label, c.n) : number(c.label, c.n, ' uc-on') + number(c.label, c.own, ' uc-off');
+    const inner = `${n}<span class="label">${esc(c.label)}</span>`;
+    const key = COUNTER_CHIP[c.label];
+    if (key !== undefined) {
+      return `<button type="button" class="counter" data-switch="${key}"${key ? ` aria-pressed="${opening[key]}" title="Show only these"` : ' title="Show all"'}>${inner}</button>`;
     }
-    if (c.label === 'Gaps') return `<button type="button" class="counter${tone}" data-goto="${gapsTarget}" title="Go to Issues">${inner}</button>`;
-    return `<div class="counter${tone}">${inner}</div>`;
+    if (c.label === 'Gaps') return `<button type="button" class="counter" data-goto="${gapsTarget}" title="Go to Issues">${inner}</button>`;
+    return `<div class="counter">${inner}</div>`;
   };
+  const chips = (Object.keys(CHIP_LABEL) as ChipKey[]).map((key) => `<button type="button" class="chip" data-chip="${key}"`
+    + `${CHIP_FLAG[key] ? ` data-show="${CHIP_FLAG[key]}"` : ''} aria-pressed="${opening[key]}">${esc(CHIP_LABEL[key])}</button>`).join('');
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">`
     + `<title>${esc(r.title)}</title><style>${CSS}</style></head><body>`
     + `<header class="head"><div class="title"><span class="device-tile">${svg('device', 20)}</span><div><h1>${esc(r.device.name)}</h1>`
@@ -196,15 +225,18 @@ export function toHtml(r: Report): string {
     + `<p class="meta">Loaded ${esc(when(r.loadedAt))}, exported ${esc(when(r.exportedAt))} with Setting Lens for Intune.</p>`
     + `<div class="counters">${r.counters.map(counter).join('')}</div>`
     + (r.filters.length > 0 ? `<p class="meta">Filters: ${esc(r.filters.join(', '))}</p>` : '')
+    // Filled by the script: what hides rows now, also on paper.
+    + '<p class="meta" id="showing" role="status" hidden></p>'
     + (r.turnedOff.length > 0 ? `<p class="meta">Turned off in options: ${esc(r.turnedOff.join(', '))}.</p>` : '')
     + '</header>'
     + '<div class="toolbar"><button class="tool" type="button" id="expand-all">Expand all</button><button class="tool" type="button" id="collapse-all">Collapse all</button>'
     + '<button class="tool" type="button" id="theme" aria-label="Theme: Auto" title="Switch the theme (Auto, Dark, Light); Auto follows the browser.">'
     + `<span class="ti ti-auto">${svg('theme')}</span><span class="ti ti-dark">${svg('moon')}</span><span class="ti ti-light">${svg('sun')}</span><span class="theme-label">Auto</span></button>`
-    + `<span class="spacer"></span><label class="search">${svg('search')}<input id="filter" type="search" placeholder="Search the report" aria-label="Search the report"></label></div>`
-    + `<h2 class="part">Settings</h2>${settings || '<p class="note">No settings match.</p>'}`
-    + `<h2 class="part">Assignments</h2>${sections}`
-    + `<h2 class="part" id="issues">Issues</h2>${issues}`
+    + `<span class="spacer"></span><label class="search">${svg('search')}<input id="filter" type="search" placeholder="Search the report" aria-label="Search the report" autocomplete="off" value="${esc(opening.query)}"></label>`
+    + `<div class="chips" role="group" aria-label="Filters">${chips}</div></div>`
+    + `<h2 class="part">Settings</h2><div data-part="settings">${settings}${emptyNote('No settings match.', settings !== '')}</div>`
+    + `<h2 class="part">Assignments</h2><div data-part="assignments">${sections}${emptyNote('No assignments match.', true)}</div>`
+    + `<h2 class="part" id="issues">Issues</h2><div data-part="issues">${issues}</div>`
     + (r.incomplete.length > 0 ? `<h2 class="part tail">Incomplete data</h2><ul class="incomplete">${r.incomplete.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : '')
     + `<script>(${wire.toString()})(document)</script>`
     + '</body></html>';

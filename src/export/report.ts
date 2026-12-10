@@ -113,7 +113,7 @@ const assignmentItem = (i: AssignmentItem, more: DetailRow[]): ReportItem => ({
 });
 
 /** Everything loaded, so also what no profile reports. */
-const everything = (): FilterState => ({ ...emptyFilter(), showNotReported: true });
+export const everything = (): FilterState => ({ ...emptyFilter(), showNotReported: true });
 /** The settings an export works on and those it shows: the same the panel draws (view.ts, phaseView) with the scope's filter. */
 function scopeSettings(state: ViewState, scope: ExportScope): { f: FilterState; settings: Setting[]; shown: Setting[] } {
   if (!state.model) throw new Error('No device is loaded.');
@@ -121,6 +121,13 @@ function scopeSettings(state: ViewState, scope: ExportScope): { f: FilterState; 
   const settings = [...withUnreportedConflicts(state.model.settings, f), ...sectionSettings(state.sections)];
   return { f, settings, shown: filterSettings(settings, f) };
 }
+
+/**
+ * The search and chips the HTML report opens with. The full report takes over the panel's, so it opens on what the user
+ * was looking at; a print and the filtered report show all they hold (a filtered one names its filters in the header).
+ */
+export const openingFilter = (state: ViewState, scope: ExportScope, kind: 'html' | 'pdf'): FilterState =>
+  (scope === 'all' && kind === 'html' ? { ...state.filter } : everything());
 
 export function exportCsv(state: ViewState, scope: ExportScope): string {
   const { settings, shown } = scopeSettings(state, scope);

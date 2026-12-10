@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { emptyFilter } from '../../src/core/filter';
 import { toMarkdown } from '../../src/export/markdown';
-import { buildReport, exportCsv, type ExportScope } from '../../src/export/report';
+import { buildReport, exportCsv, openingFilter, type ExportScope } from '../../src/export/report';
 import type { ViewState } from '../../src/panel/state';
 import { mixed, ready } from './cases';
 
@@ -72,6 +72,18 @@ describe('export scope: filtered', () => {
     const on = await mixed({ filter: { ...emptyFilter(), showNotReported: true } });
     expect(byName(on, 'filtered', 'Conflict with an unreported profile')).toEqual(expect.objectContaining({ value: 'Conflict', own: null }));
     expect(buildReport(on, NOW, 'filtered').issues.flatMap((g) => g.entries).some((e) => e.unreportedConflict)).toBe(false);
+  });
+});
+
+describe('what the HTML report opens with', () => {
+  it('takes over the panel search and chips for the full download only', async () => {
+    const filter = { ...emptyFilter(), query: 'archive', conflicts: true };
+    const s = await ready({ filter, profileFilter: { query: 'zip', errors: true } });
+    const everything = { ...emptyFilter(), showNotReported: true };
+    expect(openingFilter(s, 'all', 'html')).toEqual(filter);
+    expect(openingFilter(s, 'all', 'pdf')).toEqual(everything);
+    expect(openingFilter(s, 'filtered', 'html')).toEqual(everything);
+    expect(openingFilter(s, 'filtered', 'pdf')).toEqual(everything);
   });
 });
 

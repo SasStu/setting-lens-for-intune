@@ -11,9 +11,10 @@ import type { PlatformId } from '../core/platform';
 import { fixtureRaw } from '../dev/fixture';
 import { applyFilter, collapseAll, expandAll, initialState, toggleNode, type Actions } from '../panel/state';
 import { categoryIds, singleChildChain } from '../core/tree';
+import { CHIP_LABEL, type ChipKey } from '../panel/labels';
 import { render } from '../panel/view';
 import { toHtml } from '../export/html';
-import { buildReport } from '../export/report';
+import { buildReport, openingFilter } from '../export/report';
 import { showReport } from '../report/show';
 import { applyTheme, nextTheme, parseTheme } from '../panel/theme';
 
@@ -23,7 +24,9 @@ import { applyTheme, nextTheme, parseTheme } from '../panel/theme';
 // platform=ios|macos|android|linux (that platform's fixture device instead of the Windows one),
 // open=all also loads and opens every assignment section; open=<ids> (for example open=apps,scripts) loads and opens those,
 // state=needsPermission&section=<id> shows that section asking for its permission,
-// export=html shows the HTML export report of that state (after the sections from open= load) instead of the panel
+// export=html shows the HTML export report of that state (after the sections from open= load) instead of the panel;
+// export=pdf the report as Save as PDF opens it; scope=filtered limits both to the filtered view,
+// chips=<keys> (for example chips=conflicts,hideNotApplicable) presses those filter chips, in the panel and the report
 const PLATFORMS: readonly PlatformId[] = ['ios', 'macos', 'android', 'linux'];
 async function main(): Promise<void> {
   const params = new URLSearchParams(location.search);
@@ -109,8 +112,12 @@ async function main(): Promise<void> {
     document.title = root.scrollWidth > root.clientWidth + 1 ? 'OVERFLOW' : 'OK';
   };
   state.filter = { ...emptyFilter(), query: params.get('q') ?? '', showNotReported: params.get('notreported') === '1' };
-  if (params.get('export') === 'html') {
-    showReport(document, toHtml(buildReport(state, new Date(), 'filtered')), () => {});
+  for (const key of (params.get('chips') ?? '').split(',')) if (key in CHIP_LABEL) state.filter[key as ChipKey] = true;
+  const kind = params.get('export');
+  if (kind === 'html' || kind === 'pdf') {
+    const scope = params.get('scope') === 'filtered' ? 'filtered' : 'all';
+    showReport(document, toHtml(buildReport(state, new Date(), scope), openingFilter(state, scope, kind)), () => {});
+    if (params.get('theme')) document.documentElement.setAttribute('data-theme', state.theme);
     return;
   }
   draw();

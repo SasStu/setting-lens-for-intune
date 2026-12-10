@@ -14,7 +14,7 @@ import { isUpdateProfile } from '../assign/updates';
 import { itemUrl, profileUrl } from './links';
 import type { Actions, ExportKind, Tab, ViewState } from './state';
 import { THEME_LABEL } from './theme';
-import { formatErrorCode, issueLists, RESOLUTION_LABEL, statusLabel, TYPE_LABEL, when } from './labels';
+import { CHIP_LABEL, type ChipKey, formatErrorCode, issueLists, RESOLUTION_LABEL, statusLabel, TYPE_LABEL, when } from './labels';
 
 export { statusLabel, formatErrorCode } from './labels';
 
@@ -190,11 +190,13 @@ function settingsTab(state: ViewState, m: Model, a: Actions): HTMLElement {
   const firstTemplate = roots.find((r) => TEMPLATE_ROOTS.includes(r.name) && !ASSIGNMENT_ROOTS.includes(r.name));
   const firstAssignment = roots.find((r) => ASSIGNMENT_ROOTS.includes(r.name));
   const open = isFiltering(state.filter);
-  const chip = (label: string, key: keyof Omit<FilterState, 'query'>, n?: number) =>
-    h('button', { class: 'chip', 'data-chip': key, 'aria-pressed': String(state.filter[key]), onclick: () => a.setFilter({ [key]: !state.filter[key] } as Partial<FilterState>) }, n === undefined ? label : `${label} · ${n}`);
-  const notApplicable = m.settings.filter((s) => s.reported === 'NotApplicable').length;
-  const multiple = m.settings.filter((s) => profileCount(s) >= 2).length;
-  const notReported = m.settings.filter(unreported).length;
+  const counted: Partial<Record<ChipKey, number>> = {
+    multipleProfiles: m.settings.filter((s) => profileCount(s) >= 2).length,
+    hideNotApplicable: m.settings.filter((s) => s.reported === 'NotApplicable').length,
+    showNotReported: m.settings.filter(unreported).length,
+  };
+  const chip = (key: ChipKey) =>
+    h('button', { class: 'chip', 'data-chip': key, 'aria-pressed': String(state.filter[key]), onclick: () => a.setFilter({ [key]: !state.filter[key] } as Partial<FilterState>) }, counted[key] === undefined ? CHIP_LABEL[key] : `${CHIP_LABEL[key]} · ${counted[key]}`);
   const items = roots.flatMap((r) => [
     r === firstTemplate ? h('li', { class: 'divider', 'aria-hidden': 'true' }, 'Template profiles') : null,
     r === firstAssignment ? h('li', { class: 'divider', 'aria-hidden': 'true' }, 'Assignment settings') : null,
@@ -205,9 +207,7 @@ function settingsTab(state: ViewState, m: Model, a: Actions): HTMLElement {
       id: 'search', type: 'search', placeholder: 'Search settings, values, profiles', 'aria-label': 'Search settings, values, profiles',
       value: state.filter.query, oninput: (e: Event) => a.setFilter({ query: (e.target as HTMLInputElement).value }),
     })),
-    h('div', { class: 'chips' },
-      chip('Conflicts', 'conflicts'), chip('Multiple profiles', 'multipleProfiles', multiple), chip('Errors', 'errors'), chip('Only not reported', 'notReported'), chip('Hide not applicable', 'hideNotApplicable', notApplicable),
-      chip('Show not reported', 'showNotReported', notReported)),
+    h('div', { class: 'chips' }, ...(Object.keys(CHIP_LABEL) as ChipKey[]).map(chip)),
     h('div', { class: 'toolbar' },
       h('button', { id: 'expand-all', class: 'tool', onclick: () => a.expandAll() }, 'Expand all'),
       h('button', { id: 'collapse-all', class: 'tool', onclick: () => a.collapseAll() }, 'Collapse all'),
