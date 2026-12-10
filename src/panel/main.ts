@@ -24,6 +24,8 @@ import { machineIdFor, PAIRS_KEY, type Pairs } from '../devicepages/pairs';
 import { createLimiter, GraphClient, guard } from '../graph/client';
 import { loadSettings, validateSettings } from '../settings/settings';
 import { defenderUrl, deviceUrl, entraUrl, itemUrl, newTab, profileUrl } from './links';
+import { loadTemplateItems, loadTemplates } from '../collect/baselines';
+import { createTemplatePicker, settingsTree } from './template';
 import { applyFilter, collapseAll, deviceSeen, expandAll, initialState, noActions, toggleNode, type Actions, type DeviceSource } from './state';
 import { followStoredTheme, nextTheme } from './theme';
 import { closeExportMenu, render } from './view';
@@ -122,6 +124,7 @@ async function main(): Promise<void> {
     state.sections = initialSections();
     state.more.clear();
     ctx = null;
+    templates.deviceLeaves();
     if (!deviceId) { state.phase = 'noDevice'; draw(); return; }
     state.phase = 'loading';
     state.progress = 'Signing in';
@@ -165,6 +168,7 @@ async function main(): Promise<void> {
       for (const s of shown) if (!s.lazy) startSection(s.id);
       for (const id of state.openSections) if (shown.find((s) => s.id === id)?.lazy) startSection(id);
       await chain;
+      if (current()) void templates.deviceReady();
     } catch (e) {
       if (!current()) return;
       state.model = null;
@@ -188,13 +192,19 @@ async function main(): Promise<void> {
 
   /** The Settings tab shows the model's settings plus those of the loaded assignment sections. */
   const allSettings = () => [...(state.model?.settings ?? []), ...sectionSettings(state.sections)];
-  const visibleCategories = () => categoryIds(buildTree(filterSettings(allSettings(), state.filter)));
+  const visibleCategories = () => categoryIds(settingsTree(state, allSettings()).roots);
 
   const notify = (text: string) => {
     state.progress = text;
     draw();
     setTimeout(() => { if (state.progress === text) { state.progress = ''; draw(); } }, 2500);
   };
+  /** "Compare with template": read-only, with the same client and cache as the device load. */
+  const templates = createTemplatePicker({
+    state, draw,
+    list: () => loadTemplates(graph, cache, settings.cacheHours),
+    items: (t) => loadTemplateItems(graph, cache, settings.cacheHours, t, lastRaw?.categories ?? {}),
+  });
   const exporter = createExporter({
     state, draw,
     deviceLoad: () => deviceLoad,
@@ -235,7 +245,7 @@ async function main(): Promise<void> {
       }
     },
     // Refresh also sends the lazy sections back to "Open to load".
-    refresh: async () => { exporter.cancel(); await cache.clear(); state.openSections = new Set(['configuration']); await retry(); },
+    refresh: async () => { exporter.cancel(); await cache.clear(); templates.deviceLeaves(true); state.openSections = new Set(['configuration']); await retry(); },
     openOptions: () => void chrome.runtime.openOptionsPage(),
     cycleTheme,
     openSection: (id, only) => {
@@ -273,7 +283,7 @@ async function main(): Promise<void> {
     setFilter: (patch) => { applyFilter(state, patch); draw(); },
     setProfileFilter: (patch) => { state.profileFilter = { ...state.profileFilter, ...patch }; draw(); },
     toggle: (id) => {
-      toggleNode(state, id, singleChildChain(buildTree(filterSettings(allSettings(), state.filter)), id));
+      toggleNode(state, id, singleChildChain(settingsTree(state, allSettings()).roots, id));
       const m = /^item:([^:]+):(.+)$/.exec(id);
       if (m && state.expanded.has(id)) loadMore(m[1] as SectionId, m[2]);
       draw();
@@ -283,6 +293,7 @@ async function main(): Promise<void> {
     expandAll: () => { expandAll(state, visibleCategories()); draw(); },
     collapseAll: () => { collapseAll(state, visibleCategories()); draw(); },
     setExport: (patch) => { state.exportMenu = { ...state.exportMenu, ...patch }; draw(); },
+    pickTemplate: (id) => { void templates.pick(id); },
     exportAs: (kind) => { void exporter.start(kind); },
     openProfile: (id, type, name) => {
       const imported = lastRaw?.admxPolicies.find((p) => p.id === id)?.policyConfigurationIngestionType === 'custom';

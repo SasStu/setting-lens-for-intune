@@ -2,7 +2,8 @@ import { ASSIGNMENT_ROOTS, TEMPLATE_ROOTS, ZERO_GUID } from '../core/constants';
 import { emptyFilter, filterProfiles, filterSettings, isFiltering, profileCount, unreported, withUnreportedConflicts, type FilterState } from '../core/filter';
 import { worstStatus } from '../core/status';
 import { buildTree, totalCounts, type Counts, type TreeCategory, type TreeNode, type TreeSetting } from '../core/tree';
-import type { Model, Profile, ProfileType, Setting, Source, Status, StatusFrom } from '../core/types';
+import type { Comparison } from '../core/baseline';
+import type { BaselineLabel, Model, Profile, ProfileType, Setting, Source, Status, StatusFrom } from '../core/types';
 import { icon, type IconName } from './icons';
 import { platformById } from '../core/platform';
 import { filterItems, type ItemFilter } from '../assign/filter';
@@ -15,7 +16,8 @@ import { itemUrl, profileUrl } from './links';
 import { missingSections } from '../export/run';
 import type { Actions, ExportKind, Tab, ViewState } from './state';
 import { THEME_LABEL } from './theme';
-import { CHIP_LABEL, type ChipKey, formatErrorCode, issueLists, RESOLUTION_LABEL, statusLabel, TYPE_LABEL, when } from './labels';
+import { activeFilter, hasTemplates, settingsTree } from './template';
+import { BASELINE_CHIP, BASELINE_LABEL, type BaselineChip, CHIP_LABEL, type ChipKey, COMPARE_NOTE, countsLine, matchText, formatErrorCode, issueLists, RESOLUTION_LABEL, statusLabel, TYPE_LABEL, when } from './labels';
 
 export { statusLabel, formatErrorCode } from './labels';
 
@@ -187,11 +189,31 @@ function loadingLine(state: ViewState): HTMLElement | null {
   return h('p', { class: 'progress', role: 'status' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), parts.join('. '));
 }
 
+/** "Compare with template": the picker, and once the template is there the count line and its filter group. */
+function templatePicker(state: ViewState, compared: Comparison | null, a: Actions): (HTMLElement | null)[] {
+  if (!hasTemplates(state.model)) return [];
+  const { list, picked, items, message } = state.template;
+  const option = (value: string, label: string) => h('option', { value, selected: value === (picked ?? '') }, label);
+  const loading = message ? '' : !list ? 'Loading the templates' : picked && !items ? 'Loading the template' : '';
+  const chip = (key: BaselineChip) => h('button', {
+    id: `baseline-${key}`, class: 'chip', 'data-baseline': key, 'aria-pressed': String(state.filter.baseline === key), onclick: () => a.setFilter({ baseline: key }),
+  }, key === 'all' || !compared ? BASELINE_CHIP[key] : `${BASELINE_CHIP[key]} · ${compared.counts[key]}`);
+  return [
+    h('div', { class: 'template' },
+      h('label', { for: 'template' }, 'Compare with template'),
+      h('select', { id: 'template', disabled: !list, onchange: (e: Event) => a.pickTemplate((e.target as HTMLSelectElement).value || null) },
+        option('', 'None'), ...(list ?? []).map((t) => option(t.id, [t.name, t.version].filter(Boolean).join(', '))))),
+    message || loading ? h('p', { id: 'template-state', class: message ? 'warn' : 'note', role: 'status' }, message || loading) : null,
+    compared ? h('p', { class: 'note compared' }, `${countsLine(compared.counts)} ${COMPARE_NOTE}`) : null,
+    compared ? h('div', { class: 'chips', role: 'group', 'aria-label': 'Template comparison' }, ...(Object.keys(BASELINE_CHIP) as BaselineChip[]).map(chip)) : null,
+  ];
+}
+
 function settingsTab(state: ViewState, m: Model, a: Actions): HTMLElement {
-  const roots = buildTree(filterSettings(m.settings, state.filter));
+  const { roots, compared } = settingsTree(state, m.settings);
   const firstTemplate = roots.find((r) => TEMPLATE_ROOTS.includes(r.name) && !ASSIGNMENT_ROOTS.includes(r.name));
   const firstAssignment = roots.find((r) => ASSIGNMENT_ROOTS.includes(r.name));
-  const open = isFiltering(state.filter);
+  const open = isFiltering(activeFilter(state));
   const counted: Partial<Record<ChipKey, number>> = {
     multipleProfiles: m.settings.filter((s) => profileCount(s) >= 2).length,
     hideNotApplicable: m.settings.filter((s) => s.reported === 'NotApplicable').length,
@@ -209,6 +231,7 @@ function settingsTab(state: ViewState, m: Model, a: Actions): HTMLElement {
       id: 'search', type: 'search', placeholder: 'Search settings, values, profiles', 'aria-label': 'Search settings, values, profiles',
       value: state.filter.query, oninput: (e: Event) => a.setFilter({ query: (e.target as HTMLInputElement).value }),
     })),
+    ...templatePicker(state, compared, a),
     h('div', { class: 'chips' }, ...(Object.keys(CHIP_LABEL) as ChipKey[]).map(chip)),
     h('div', { class: 'toolbar' },
       h('button', { id: 'expand-all', class: 'tool', onclick: () => a.expandAll() }, 'Expand all'),
@@ -282,23 +305,25 @@ function settingNode(n: TreeSetting, state: ViewState, a: Actions, pad = false):
   const elsewhere = n.alias ? s.categoryPath : s.alsoUnder;
   const isOpen = state.expanded.has(id);
   return h('li', { role: 'treeitem', 'aria-expanded': String(isOpen), 'data-key': s.key },
-    h('button', { id: domId('b', id), class: `row set${s.outcome === 'Conflict' ? ' conflict' : ''}`, onclick: () => a.toggle(id) },
+    h('button', { id: domId('b', id), class: `row set${s.outcome === 'Conflict' ? ' conflict' : ''}`, 'aria-describedby': s.baseline ? domId('m', id) : undefined, onclick: () => a.toggle(id) },
       // A setting with children (a nested dictionary, the items of an array) shows that it opens, like a category.
       n.children.length > 0 ? h('span', { class: 'twisty', 'aria-hidden': 'true' }, icon(isOpen ? 'chevronDown' : 'chevronRight'))
         : pad ? h('span', { class: 'twisty', 'aria-hidden': 'true' }) : null,
       h('span', { class: 'name' }, s.displayName),
       h('span', { class: 'value', title: s.effectiveValue }, s.effectiveValue),
       s.scope === 'user' ? h('span', { class: 'scope' }, 'User') : null,
-      badge(s.reported, s.reportedFrom)),
+      s.templateRow ? null : badge(s.reported, s.reportedFrom)),
+    // Below the row, so a long recommended value has the full width.
+    s.baseline ? h('p', { id: domId('m', id), class: `match ${s.baseline.label}` }, matchText(s.baseline)) : null,
     isOpen && elsewhere ? h('p', { class: 'note' }, `Also listed under ${elsewhere.join(' > ')}.`) : null,
-    isOpen ? h('div', { class: 'sources' }, ...s.sources.map((src) => sourceBlock(src, state.model?.profiles.find((p) => p.id === src.profileId), state, a))) : null,
+    isOpen ? h('div', { class: 'sources' }, ...s.sources.map((src, i) => sourceBlock(src, state.model?.profiles.find((p) => p.id === src.profileId), state, a, s.sources.length > 1 ? s.baseline?.sources[i] : null))) : null,
     isOpen && n.children.length > 0 ? h('ul', { role: 'group' }, ...n.children.map((c) => settingNode(c, state, a, opensAny(n.children)))) : null);
 }
 
 /** Assignment settings link through their item in the Assignments tab (its admin center form). */
 const ITEM_SECTION: Partial<Record<ProfileType, SectionId>> = { Compliance: 'compliance', AppProtection: 'appProtection', Enrollment: 'enrollment' };
 
-function sourceBlock(src: Source, profile: Profile | undefined, state: ViewState, a: Actions): HTMLElement {
+function sourceBlock(src: Source, profile: Profile | undefined, state: ViewState, a: Actions, label?: BaselineLabel | null): HTMLElement {
   const section = ITEM_SECTION[src.profileType];
   const item = section ? state.sections[section].data?.items.find((i) => i.id === src.profileId) : undefined;
   // Same rule as the profile list in the Assignments tab: a profile kind without a verified link form shows its name as text.
@@ -321,6 +346,9 @@ function sourceBlock(src: Source, profile: Profile | undefined, state: ViewState
       badge(src.reportedSummary, src.statusFrom)),
     h('dl', { class: 'fields' },
       h('dt', {}, 'Value'), h('dd', { class: 'v' }, ...value),
+      // With several profiles each one says how it compares; one that does not count for the shown value says nothing.
+      label ? h('dt', {}, 'Template') : null,
+      label ? h('dd', {}, BASELINE_LABEL[label]) : null,
       src.via.length > 0 ? h('dt', {}, 'Assigned') : null,
       src.via.length > 0 ? h('dd', {}, ...src.via.map((v) => h('div', { class: 'via' }, v))) : null),
     src.statusFrom ? h('p', { class: 'note' }, FROM_TEXT[src.statusFrom]) : null,

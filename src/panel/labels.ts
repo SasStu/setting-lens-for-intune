@@ -1,8 +1,9 @@
 import { SOURCES } from '../assign/registry';
 import { shownSections } from '../assign/choice';
 import { sectionSettings } from '../assign/sections';
-import type { FilterState } from '../core/filter';
-import type { Model, ProfileType, Status } from '../core/types';
+import type { BaselineCounts } from '../core/baseline';
+import type { BaselineFilter, FilterState } from '../core/filter';
+import type { BaselineLabel, BaselineMatch, Model, ProfileType, Status } from '../core/types';
 import type { ViewState } from './state';
 
 /** Labels and lists the panel and the export share. Must not import the view. */
@@ -18,11 +19,21 @@ export const TYPE_LABEL: Record<ProfileType, string> = {
 export const RESOLUTION_LABEL: Record<string, string> = {
   Applies: 'Applies', Uncertain: 'Uncertain', Excluded: 'Excluded', FilteredOut: 'Filtered out', NotTargeted: 'Not targeted', NotResolved: 'Not resolved',
 };
-export type ChipKey = keyof Omit<FilterState, 'query'>;
+export type ChipKey = keyof Omit<FilterState, 'query' | 'baseline'>;
 /** The filter chips, in the order the Settings tab and the HTML report show them. */
 export const CHIP_LABEL: Record<ChipKey, string> = {
   conflicts: 'Conflicts', multipleProfiles: 'Multiple profiles', errors: 'Errors', notReported: 'Only not reported', hideNotApplicable: 'Hide not applicable', showNotReported: 'Show not reported',
 };
+/** "Compare with template". The words only say what the profiles configure, never whether that is good. */
+export const BASELINE_LABEL: Record<BaselineLabel, string> = {
+  same: 'Same as template', different: 'Different from template', notSet: 'Not set by Intune', manual: 'Compare manually',
+};
+export type BaselineChip = Exclude<BaselineFilter, 'any'>;
+export const BASELINE_CHIP: Record<BaselineChip, string> = { all: 'All', different: 'Different', notSet: 'Not set', manual: 'Compare manually' };
+export const COMPARE_NOTE = "Compares what Intune profiles configure with Microsoft's template. This is not a compliance result.";
+export const countsLine = (c: BaselineCounts) => `${(Object.keys(BASELINE_LABEL) as BaselineLabel[]).map((k) => `${BASELINE_LABEL[k]} ${c[k]}`).join(', ')}.`;
+/** The label with the recommended value, which a setting that is the same does not need. */
+export const matchText = (b: BaselineMatch) => (b.label === 'same' || b.recommended === '' ? BASELINE_LABEL[b.label] : `${BASELINE_LABEL[b.label]}. Recommended: ${b.recommended}`);
 export const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : 'unknown');
 
 export function formatErrorCode(code: number | null): string {

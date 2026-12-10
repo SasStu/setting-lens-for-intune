@@ -1,6 +1,11 @@
 import { worstStatus } from './status';
 import type { Profile, Setting } from './types';
 
+/**
+ * Which settings of the picked template to show, one at a time. 'all' is the usual list, without the settings no profile sets;
+ * 'any' adds those (full exports).
+ */
+export type BaselineFilter = 'all' | 'different' | 'notSet' | 'manual' | 'any';
 export interface FilterState {
   query: string;
   conflicts: boolean;
@@ -11,16 +16,19 @@ export interface FilterState {
   multipleProfiles: boolean;
   /** Off by default: settings that no profile reports for the device are hidden. */
   showNotReported: boolean;
+  baseline: BaselineFilter;
 }
+/** True for a filter that shows one label only. */
+const byLabel = (b: BaselineFilter) => b !== 'all' && b !== 'any';
 
-export const emptyFilter = (): FilterState => ({ query: '', conflicts: false, errors: false, notReported: false, hideNotApplicable: false, multipleProfiles: false, showNotReported: false });
+export const emptyFilter = (): FilterState => ({ query: '', conflicts: false, errors: false, notReported: false, hideNotApplicable: false, multipleProfiles: false, showNotReported: false, baseline: 'all' });
 
 /**
  * True when the user looks for something (search or a "show only" chip); the tree then opens every branch.
  * Chips that only hide or show rows (Hide not applicable, Show not reported) leave the tree as it is.
  */
 export function isFiltering(f: FilterState): boolean {
-  return f.query.trim() !== '' || f.conflicts || f.errors || f.notReported || f.multipleProfiles;
+  return f.query.trim() !== '' || f.conflicts || f.errors || f.notReported || f.multipleProfiles || byLabel(f.baseline);
 }
 
 /** No profile reports this setting for the device (Intune shows nothing for it). */
@@ -43,7 +51,9 @@ export function profileCount(s: Setting): number {
 }
 
 export function settingMatches(s: Setting, f: FilterState): boolean {
-  if (!f.showNotReported && !f.notReported && !f.conflicts && unreported(s)) return false;
+  if (s.templateRow && f.baseline === 'all') return false;
+  if (byLabel(f.baseline) && s.baseline?.label !== f.baseline) return false;
+  if (!f.showNotReported && !f.notReported && !f.conflicts && !byLabel(f.baseline) && unreported(s)) return false;
   if (f.conflicts && s.outcome !== 'Conflict') return false;
   if (f.errors && s.reported !== 'Error') return false;
   if (f.multipleProfiles && profileCount(s) < 2) return false;

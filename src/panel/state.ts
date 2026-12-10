@@ -2,6 +2,8 @@ import { emptyFilter, isFiltering, type FilterState } from '../core/filter';
 import { initialSections } from '../assign/sections';
 import type { DetailRow, SectionId, SectionState } from '../assign/types';
 import type { Model, ProfileType } from '../core/types';
+import type { BaselineTemplate } from '../collect/baselines';
+import type { BaselineItem } from '../core/baseline';
 import type { Theme } from './theme';
 
 export type Phase = 'config' | 'noDevice' | 'signIn' | 'loading' | 'ready' | 'notSupported' | 'error' | 'defenderWaiting' | 'notInIntune';
@@ -40,6 +42,17 @@ export interface ViewState {
   exportMenu: ExportMenu;
   /** A short message that stays until the next export or load. */
   notice: string;
+  template: TemplateState;
+}
+/** "Compare with template": starts with None each time the panel opens, nothing of it is stored. */
+export interface TemplateState {
+  /** null until the list is read. */
+  list: BaselineTemplate[] | null;
+  picked: string | null;
+  /** The settings of the picked template; null until they are read. */
+  items: BaselineItem[] | null;
+  /** What could not be read. */
+  message: string;
 }
 export interface ExportMenu {
   open: boolean;
@@ -55,6 +68,7 @@ export const initialState = (): ViewState => ({
   phase: 'noDevice', message: '', progress: '', model: null, tab: 'settings', filter: emptyFilter(), expanded: new Set(), collapsed: new Set(), pendingDevice: null, pendingSource: 'intune', defenderMachineId: null, profileFilter: { query: '', errors: false }, loadedAt: null, theme: 'auto',
   sections: initialSections(), off: [], openSections: new Set<SectionId>(['configuration']), more: new Map(),
   exportMenu: { open: false, filtered: false, loadFirst: false, waiting: false }, notice: '',
+  template: { list: null, picked: null, items: null, message: '' },
 });
 
 const isCategory = (id: string) => id.startsWith('cat:');
@@ -117,6 +131,8 @@ export interface Actions {
   /** The Export menu: everything loaded, or the filtered view when that is ticked, as a file, a print dialog or the clipboard. */
   exportAs(kind: ExportKind): void;
   setExport(patch: Partial<ExportMenu>): void;
+  /** null: None. */
+  pickTemplate(id: string | null): void;
   openProfile(id: string, type: ProfileType, name: string): void;
   openDevice(id: string): void;
   openDefender(machineId: string): void;
@@ -135,6 +151,6 @@ export interface Actions {
 }
 
 export const noActions = (): Actions => ({
-  signIn() {}, refresh() {}, openOptions() {}, setTab() {}, setFilter() {}, toggle() {}, expandAll() {}, collapseAll() {}, loadPending() {}, setProfileFilter() {}, exportAs() {}, setExport() {}, openProfile() {}, openDevice() {}, openDefender() {}, openEntra() {}, reveal() {}, cycleTheme() {},
+  signIn() {}, refresh() {}, openOptions() {}, setTab() {}, setFilter() {}, toggle() {}, expandAll() {}, collapseAll() {}, loadPending() {}, setProfileFilter() {}, exportAs() {}, setExport() {}, pickTemplate() {}, openProfile() {}, openDevice() {}, openDefender() {}, openEntra() {}, reveal() {}, cycleTheme() {},
   openSection() {}, retrySection() {}, grantSection() {}, openItem() {}, revealItem() {},
 });

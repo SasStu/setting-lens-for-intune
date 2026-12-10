@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { emptyFilter, filterProfiles, filterSettings, isFiltering, profileCount, withUnreportedConflicts } from '../src/core/filter';
+import { emptyFilter, type FilterState, filterProfiles, filterSettings, isFiltering, profileCount, settingMatches, withUnreportedConflicts } from '../src/core/filter';
 import { buildModel } from '../src/core/model';
+import type { Setting } from '../src/core/types';
 import { fixtureRaw } from '../src/dev/fixture';
 
 const settings = async () => (await buildModel(await fixtureRaw())).settings;
@@ -100,5 +101,33 @@ describe('filterProfiles', () => {
     const p = await profiles();
     p[0].reported = [];
     expect(filterProfiles(p, { ...all, showNotReported: false })).toHaveLength(p.length - 1);
+  });
+});
+
+describe('template filter', () => {
+  const s = (label?: 'same' | 'different' | 'notSet' | 'manual', templateRow = false): Setting => ({
+    key: 'k', parentKey: null, scope: 'device', displayName: 'Contoso', categoryPath: ['C'], outcome: 'Single', reported: templateRow ? 'Unavailable' : 'Succeeded', effectiveValue: '', sources: [],
+    ...(label ? { baseline: { label, recommended: 'On', sources: [] } } : {}), ...(templateRow ? { templateRow: true as const } : {}),
+  });
+  const at = (baseline: FilterState['baseline'], patch: Partial<FilterState> = {}): FilterState => ({ ...emptyFilter(), baseline, ...patch });
+  it('shows one label at a time; All leaves the settings no profile sets out', () => {
+    expect(emptyFilter().baseline).toBe('all');
+    const rows = [s(), s('same'), s('different'), s('manual'), s('notSet', true), s('manual', true)];
+    const shown = (f: FilterState['baseline']) => rows.map((x) => (settingMatches(x, at(f)) ? 1 : 0)).join('');
+    expect([shown('all'), shown('different'), shown('notSet'), shown('manual'), shown('any')]).toEqual(['111100', '001000', '000010', '000101', '111111']);
+  });
+  it('combines with the chips and the search', () => {
+    expect(settingMatches(s('different'), at('different', { errors: true }))).toBe(false);
+    expect(settingMatches({ ...s('different'), reported: 'Error' }, at('different', { errors: true }))).toBe(true);
+    expect(settingMatches(s('notSet', true), at('notSet', { query: 'conto' }))).toBe(true);
+    expect(settingMatches(s('notSet', true), at('notSet', { query: 'other' }))).toBe(false);
+    expect(settingMatches(s('notSet', true), at('notSet', { notReported: true }))).toBe(false);
+  });
+  it('a label also shows settings no profile reports, so its number is what it lists', () => {
+    const hidden = { ...s('different'), reported: 'NotReported' as const, sources: [{ reportedSummary: 'NotReported' }] as never };
+    expect([settingMatches(hidden, at('all')), settingMatches(hidden, at('different'))]).toEqual([false, true]);
+  });
+  it('opens the tree like the other filters', () => {
+    expect([isFiltering(at('all')), isFiltering(at('any')), isFiltering(at('notSet'))]).toEqual([false, false, true]);
   });
 });

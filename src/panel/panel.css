@@ -85,6 +85,10 @@ h2 { font-size: 13px; margin: 12px 0 4px; }
 .chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--stroke); border-radius: 14px; font-size: 12px; color: var(--fg2); }
 .chip:hover { background: var(--bg2); }
 .chip[aria-pressed="true"] { background: var(--brandbg); border-color: var(--brand); color: var(--brand); font-weight: 600; }
+.template { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 8px 4px 0; font-size: 12px; color: var(--fg2); }
+.template select { flex: 1 1 200px; min-width: 0; height: 28px; padding: 0 6px; border: 1px solid var(--stroke); border-radius: 4px; background: var(--bg); color: var(--fg); font: inherit; }
+.template select:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+.tab-settings > .note, .tab-settings > .warn { margin: 6px 4px 0; font-size: 12px; }
 .toolbar { display: flex; align-items: center; gap: 2px; margin: 0 0 4px; font-size: 12px; }
 .toolbar .spacer { flex: 1; }
 .tool { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border-radius: 4px; color: var(--fg2); }
@@ -101,6 +105,9 @@ ul { list-style: none; margin: 0; padding: 0; }
 .row.prof .name { min-width: 12ch; }
 .row .value { flex: 0 1 35%; min-width: 0; color: var(--fg3); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: right; }
 .row.conflict .value { color: var(--err); font-weight: 600; }
+/* How a setting compares with the picked template. Different is not an error: it only says the values differ. */
+.match { margin: 0 6px 4px; padding-left: 8px; border-left: 2px solid var(--stroke); font-size: 12px; color: var(--fg3); overflow-wrap: anywhere; }
+.match.different { border-left-color: var(--brand); color: var(--fg2); }
 .twisty { display: inline-flex; width: 16px; height: 16px; color: var(--fg3); flex: none; }
 .counts { display: flex; gap: 4px; align-items: center; color: var(--fg3); font-size: 12px; }
 .counts .n { min-width: 24px; text-align: right; }
