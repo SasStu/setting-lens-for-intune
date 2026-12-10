@@ -13,6 +13,7 @@ import type {
 } from '../core/types';
 import { GraphError } from '../graph/client';
 import type { TenantCache } from './cache';
+import { addCategories } from './categories';
 import { evaluateFilters, filterIds } from './filters';
 import { mapLimit } from './limit';
 
@@ -233,18 +234,7 @@ export async function collect(deviceId: string, o: CollectOptions): Promise<Raw>
     const list = await graph.getAll<Category>(`/deviceManagement/configurationCategories?$filter=${platform.categoryFilter}&$select=id,displayName,parentCategoryId`)
       .catch((e) => { raw.incomplete.push(`Setting categories could not be read: ${message(e)}`); return [] as Category[]; });
     cats = Object.fromEntries(list.map((c) => [c.id, { id: c.id, displayName: c.displayName, parentCategoryId: c.parentCategoryId ?? null }]));
-    const queue = missing(cats);
-    while (queue.length > 0) {
-      const id = queue.shift() as string;
-      if (cats[id]) continue;
-      try {
-        const c = await graph.get<Category>(`/deviceManagement/configurationCategories/${id}?$select=id,displayName,parentCategoryId`);
-        cats[id] = { id: c.id, displayName: c.displayName, parentCategoryId: c.parentCategoryId ?? null };
-        if (c.parentCategoryId && c.parentCategoryId !== ZERO_GUID && !cats[c.parentCategoryId]) queue.push(c.parentCategoryId);
-      } catch {
-        raw.incomplete.push(`Setting category ${id} could not be read.`);
-      }
-    }
+    await addCategories(graph, missing(cats), cats, (id) => raw.incomplete.push(`Setting category ${id} could not be read.`));
     // The Linux filter returns nothing (docs/graph-notes.md#settings-catalog-order-and-categories); its categories come from the per-id reads above.
     if (Object.keys(cats).length > 0) await cache.put(catsKey, cats);
   }
