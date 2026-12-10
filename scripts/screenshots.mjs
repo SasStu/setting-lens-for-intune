@@ -34,7 +34,7 @@ const shots = [
   { file: '02-issues', theme: 'dark', title: 'Conflicts and errors at a glance', lines: ['The Issues tab collects conflicts, errors, settings that are not reported and resolution gaps.'], panels: ['tab=issues&open=all'] },
   { file: '03-assignments', theme: 'light', title: 'Every assignment that reaches it', lines: ['Configuration, compliance, updates, apps, scripts and remediations, enrollment and app protection.', 'Each with its group, include or exclude, assignment filter and state.'], panels: ['tab=assignments&open=all'] },
   { file: '04-platforms', theme: 'dark', title: 'Windows, Apple, Android and Linux', lines: ['iOS/iPadOS and macOS (including .mobileconfig payloads), Android Enterprise and Linux devices.'], panels: ['tab=settings&open=all&platform=macos', 'tab=settings&open=all&platform=android'] },
-  { file: '05-export', theme: 'light', title: 'Export the whole device', lines: ['HTML, Markdown, PDF or CSV, filtered as the panel shows it. Secrets stay masked.'], panels: ['tab=settings&open=all&export=html'], wide: true },
+  { file: '05-export', theme: 'light', title: 'Export the whole device', lines: ['HTML, Markdown, PDF or CSV, with everything loaded or only what the filters show. Secrets stay masked.'], panels: ['tab=settings&open=all&export=html'], wide: true },
   /** Promotional tiles: the small one has no panel, which would be unreadable at that size. */
   { file: 'promo-small-440x280', theme: 'light', w: 440, h: 280, tile: true, title: 'Which profile sets this?' },
   { file: 'promo-large-1400x560', theme: 'light', w: 1400, h: 560, big: true, title: 'Which profile sets this?', lines: ['Search any Intune setting on a device and see which profiles set it.'], panels: ['tab=settings&open=all&q=archive'] },
