@@ -12,7 +12,7 @@ import { fixtureRaw } from '../dev/fixture';
 import { applyFilter, collapseAll, expandAll, initialState, toggleNode, type Actions } from '../panel/state';
 import { categoryIds, singleChildChain } from '../core/tree';
 import { settingsTree } from '../panel/template';
-import { fixtureTemplate, fixtureTemplateItems } from '../dev/template';
+import { auditTemplate, auditTemplateItems, fixtureTemplate, fixtureTemplateItems } from '../dev/template';
 import { BASELINE_CHIP, type BaselineChip, CHIP_LABEL, type ChipKey } from '../panel/labels';
 import { render } from '../panel/view';
 import { toHtml } from '../export/html';
@@ -29,7 +29,7 @@ import { applyTheme, nextTheme, parseTheme } from '../panel/theme';
 // export=html shows the HTML export report of that state (after the sections from open= load) instead of the panel;
 // export=pdf the report as Save as PDF opens it; scope=filtered limits both to the filtered view,
 // menu=1 opens the Export menu of the panel (menu=waiting while an export waits for sections),
-// template=1 picks the invented template, template=list only lists it, template=loading and template=error show those states;
+// template=1 picks the invented template, template=audit the invented audit template, template=list only lists it, template=loading and template=error show those states;
 // baseline=different|notSet|manual presses that filter,
 // chips=<keys> (for example chips=conflicts,hideNotApplicable) presses those filter chips, in the panel and the report
 const PLATFORMS: readonly PlatformId[] = ['ios', 'macos', 'android', 'linux'];
@@ -103,7 +103,7 @@ async function main(): Promise<void> {
       else if (!state.openSections.delete(id)) state.openSections.add(id);
       draw();
     },
-    pickTemplate: (id) => { state.template = { ...state.template, picked: id, items: id ? fixtureTemplateItems(categories) : null }; state.filter.baseline = 'all'; draw(); },
+    pickTemplate: (id) => { state.template = { ...state.template, picked: id, items: id === auditTemplate.id ? auditTemplateItems(categories) : id ? fixtureTemplateItems(categories) : null }; state.filter.baseline = 'all'; draw(); },
     setExport: (p) => { state.exportMenu = { ...state.exportMenu, ...p }; draw(); },
     setTab: (t) => { state.tab = t; draw(); },
     setFilter: (p) => { applyFilter(state, p); draw(); },
@@ -121,9 +121,10 @@ async function main(): Promise<void> {
   };
   state.filter = { ...emptyFilter(), query: params.get('q') ?? '', showNotReported: params.get('notreported') === '1' };
   const template = params.get('template');
-  if (template !== 'none') state.template.list = [fixtureTemplate];
-  if (template && template !== 'list' && template !== 'none') state.template.picked = fixtureTemplate.id;
+  if (template !== 'none') state.template.list = [fixtureTemplate, auditTemplate];
+  if (template && template !== 'list' && template !== 'none') state.template.picked = template === 'audit' ? auditTemplate.id : fixtureTemplate.id;
   if (template === '1') state.template.items = fixtureTemplateItems(categories);
+  if (template === 'audit') state.template.items = auditTemplateItems(categories);
   if (template === 'error') state.template.message = 'The template could not be read: Graph returned 500.';
   const baseline = params.get('baseline');
   if (baseline && baseline in BASELINE_CHIP) state.filter.baseline = baseline as BaselineChip;

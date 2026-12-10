@@ -12,7 +12,7 @@ import { buildTree, totalCounts, type TreeCategory, type TreeSetting } from '../
 import type { BaselineCounts, Comparison } from '../core/baseline';
 import type { BaselineLabel, Profile, Setting, Status } from '../core/types';
 import { activeFilter, comparison, pickedTemplate, templateName } from '../panel/template';
-import { BASELINE_CHIP, BASELINE_LABEL, matchText, formatErrorCode, issueLists, RESOLUTION_LABEL, statusLabel, TYPE_LABEL } from '../panel/labels';
+import { BASELINE_CHIP, BASELINE_LABEL, matchText, ruleText, formatErrorCode, issueLists, RESOLUTION_LABEL, statusLabel, TYPE_LABEL } from '../panel/labels';
 import type { ViewState } from '../panel/state';
 
 /** 'all': everything loaded, whatever the panel filters. 'filtered': only what the panel shows. */
@@ -22,7 +22,7 @@ export type RowFlag = 'conflict' | 'multiple' | 'error' | 'notReported' | 'notAp
   /** Of a picked template: how the setting compares, and 'templateRow' for one no profile sets. */
   | Exclude<BaselineLabel, 'same'> | 'templateRow';
 /** How a setting compares with the picked template, in the panel's words. */
-export interface ReportMatch { key: BaselineLabel; label: string; recommended: string; text: string }
+export interface ReportMatch { key: BaselineLabel; label: string; recommended: string; text: string; /** Number and level, for an audit template. */ rule?: string }
 export interface ReportSource { profile: string; type: string; value: string; status: string; via: string[]; /** Its own label, when several profiles set the setting. */ match?: string }
 export interface ReportSetting {
   key: string; name: string; scope: string; value: string; outcome: string; status: string; sources: ReportSource[];
@@ -67,8 +67,15 @@ const STATUS_TONE = (s: Status): Tone => (s === 'Error' ? 'err' : s === 'Succeed
 const PHASE: Record<SectionPhase, PartStatus> = { idle: 'notLoaded', loading: 'loading', ready: 'loaded', needsPermission: 'needsPermission', error: 'error' };
 
 const flagList = (flags: Record<RowFlag, boolean>) => (Object.keys(flags) as RowFlag[]).filter((f) => flags[f]);
-const reportMatch = (s: Setting | undefined): { match?: ReportMatch } => (s?.baseline
-  ? { match: { key: s.baseline.label, label: BASELINE_LABEL[s.baseline.label], recommended: s.baseline.label === 'same' ? '' : s.baseline.recommended, text: matchText(s.baseline) } } : {});
+/** The value an audit template recommends is part of the title of its recommendation, and titles stay out of exports. */
+function reportMatch(s: Setting | undefined): { match?: ReportMatch } {
+  if (!s?.baseline) return {};
+  const b = s.baseline.rules ? { ...s.baseline, recommended: '' } : s.baseline;
+  return { match: { key: b.label, label: BASELINE_LABEL[b.label], recommended: b.label === 'same' ? '' : b.recommended, text: matchText(b), ...(b.rules ? { rule: ruleText(b.rules) } : {}) } };
+}
+/** A recommendation that names no single setting has only its title for a name; an export gives its number. */
+const exportName = (s: Setting): Setting => (s.templateRow && !s.definitionId && s.baseline?.rules
+  ? { ...s, displayName: `Recommendation ${s.baseline.rules.map((r) => r.id).join(', ')}` } : s);
 const settingFlags = (s: Setting) => flagList({
   conflict: s.outcome === 'Conflict', multiple: profileCount(s) >= 2, error: s.reported === 'Error',
   notReported: s.reported === 'NotReported', notApplicable: s.reported === 'NotApplicable', unreported: unreported(s),
@@ -137,7 +144,7 @@ function scopeSettings(state: ViewState, scope: ExportScope): { f: FilterState; 
   const compared = comparison(state, loaded);
   const settings = compared?.settings ?? loaded;
   // As in the panel, a setting no profile sets is only listed, never counted.
-  return { f, settings, shown: filterSettings([...settings, ...(compared?.rows ?? [])], f), compared };
+  return { f, settings, shown: filterSettings([...settings, ...(compared?.rows ?? [])], f).map(exportName), compared };
 }
 
 /**
@@ -150,10 +157,11 @@ export const openingFilter = (state: ViewState, scope: ExportScope, kind: 'html'
 export function exportCsv(state: ViewState, scope: ExportScope): string {
   const { settings, shown, compared } = scopeSettings(state, scope);
   if (!compared) return toCsv(shown, settings);
-  const name = templateName(pickedTemplate(state)!);
+  const { audit, ...template } = pickedTemplate(state)!;
+  const name = templateName(template);
   return toCsv(shown, [...settings, ...compared.rows], {
-    head: ['Comparison', 'Recommended', 'Template'],
-    cells: (s) => { const { match } = reportMatch(s); return match ? [match.label, match.recommended, name] : ['', '', '']; },
+    head: ['Comparison', 'Recommended', ...(audit ? ['Recommendation'] : []), 'Template'],
+    cells: (s) => { const { match } = reportMatch(s); return [match?.label ?? '', match?.recommended ?? '', ...(audit ? [match?.rule ?? ''] : []), match ? name : '']; },
   });
 }
 

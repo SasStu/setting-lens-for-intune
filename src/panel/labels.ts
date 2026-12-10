@@ -3,7 +3,7 @@ import { shownSections } from '../assign/choice';
 import { sectionSettings } from '../assign/sections';
 import type { BaselineCounts } from '../core/baseline';
 import type { BaselineFilter, FilterState } from '../core/filter';
-import type { BaselineLabel, BaselineMatch, Model, ProfileType, Status } from '../core/types';
+import type { BaselineLabel, BaselineMatch, Model, ProfileType, Status, TemplateRule } from '../core/types';
 import type { ViewState } from './state';
 
 /** Labels and lists the panel and the export share. Must not import the view. */
@@ -32,8 +32,14 @@ export type BaselineChip = Exclude<BaselineFilter, 'any'>;
 export const BASELINE_CHIP: Record<BaselineChip, string> = { all: 'All', different: 'Different', notSet: 'Not set', manual: 'Compare manually' };
 export const COMPARE_NOTE = "Compares what Intune profiles configure with Microsoft's template. This is not a compliance result.";
 export const countsLine = (c: BaselineCounts) => `${(Object.keys(BASELINE_LABEL) as BaselineLabel[]).map((k) => `${BASELINE_LABEL[k]} ${c[k]}`).join(', ')}.`;
+/** Number and level of the recommendations of an audit template. */
+export const ruleText = (rules: TemplateRule[]) => rules.map((r) => `${r.id} (${r.level})`).join(', ');
 /** The label with the recommended value, which a setting that is the same does not need. */
-export const matchText = (b: BaselineMatch) => (b.label === 'same' || b.recommended === '' ? BASELINE_LABEL[b.label] : `${BASELINE_LABEL[b.label]}. Recommended: ${b.recommended}`);
+export const matchText = (b: BaselineMatch) => [
+  BASELINE_LABEL[b.label],
+  b.label === 'same' || b.recommended === '' ? '' : `Recommended: ${b.recommended}`,
+  b.rules?.length ? `Recommendation ${ruleText(b.rules)}` : '',
+].filter(Boolean).join('. ');
 export const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : 'unknown');
 
 export function formatErrorCode(code: number | null): string {
