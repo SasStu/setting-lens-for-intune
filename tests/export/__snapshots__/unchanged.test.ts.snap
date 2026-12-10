@@ -1,0 +1,30 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`keeps the exports as they are 1`] = `
+{
+  "audit template, different, all": "html 5f5a7d964cb81b0c pdf b5027a658e864f77 markdown 3a8efe510abcc4ee csv 8c8009fddb65f11a",
+  "audit template, different, filtered": "html e01a6d915f4fe28d pdf e01a6d915f4fe28d markdown 198ea21ccc0db4f8 csv 442f9257e02c41f7",
+  "audit template, no filter, all": "html 2f439e0757250ed1 pdf b5027a658e864f77 markdown 3a8efe510abcc4ee csv 8c8009fddb65f11a",
+  "audit template, no filter, filtered": "html 6a035a138bfe1027 pdf 6a035a138bfe1027 markdown d8009448e2446b75 csv 7ffff7e9f2860826",
+  "audit template, search, all": "html bfe3c452f25e3cf8 pdf b5027a658e864f77 markdown 3a8efe510abcc4ee csv 8c8009fddb65f11a",
+  "audit template, search, filtered": "html fdd08acc148d15ac pdf fdd08acc148d15ac markdown 265b13e68c0527d9 csv 678f5981d50ab98a",
+  "no template, different, all": "html 3f97e4d8e473e27a pdf 72fe255e6248b5aa markdown d5e75a4649c75de2 csv 11b051edcc3717a3",
+  "no template, different, filtered": "html 0d8446166c0b3576 pdf 0d8446166c0b3576 markdown 0bed6d76e3c72e66 csv ae412c0f2200c6ea",
+  "no template, no filter, all": "html 3f97e4d8e473e27a pdf 72fe255e6248b5aa markdown d5e75a4649c75de2 csv 11b051edcc3717a3",
+  "no template, no filter, filtered": "html 0d8446166c0b3576 pdf 0d8446166c0b3576 markdown 0bed6d76e3c72e66 csv ae412c0f2200c6ea",
+  "no template, search, all": "html 7a01611fcf664fb5 pdf 72fe255e6248b5aa markdown d5e75a4649c75de2 csv 11b051edcc3717a3",
+  "no template, search, filtered": "html 01c5a6cdf58cd0f7 pdf 01c5a6cdf58cd0f7 markdown e9a7808a1afc2f5a csv 11b051edcc3717a3",
+  "template still loading, different, all": "html ed46f59af2282771 pdf 8e11d46bab65e364 markdown 0adb2ca3bcdf8584 csv 11b051edcc3717a3",
+  "template still loading, different, filtered": "html 61e24c246731b7c6 pdf 61e24c246731b7c6 markdown 8dbdf9ee2f4494a8 csv ae412c0f2200c6ea",
+  "template still loading, no filter, all": "html ed46f59af2282771 pdf 8e11d46bab65e364 markdown 0adb2ca3bcdf8584 csv 11b051edcc3717a3",
+  "template still loading, no filter, filtered": "html 61e24c246731b7c6 pdf 61e24c246731b7c6 markdown 8dbdf9ee2f4494a8 csv ae412c0f2200c6ea",
+  "template still loading, search, all": "html 34f030dccb76f965 pdf 8e11d46bab65e364 markdown 0adb2ca3bcdf8584 csv 11b051edcc3717a3",
+  "template still loading, search, filtered": "html b0197b7dab972bf4 pdf b0197b7dab972bf4 markdown c06cff7ca39765ff csv 11b051edcc3717a3",
+  "template, different, all": "html 48acba53d15f3465 pdf 4f215f60b8a73f36 markdown 4d78ab9efdec2779 csv 1ee01dd9771ef0a9",
+  "template, different, filtered": "html 03f291526ed12944 pdf 03f291526ed12944 markdown 07f3c02d55435dbb csv 50509777a43fe19c",
+  "template, no filter, all": "html 2d0b3d16769e6435 pdf 4f215f60b8a73f36 markdown 4d78ab9efdec2779 csv 1ee01dd9771ef0a9",
+  "template, no filter, filtered": "html 25739927428fa403 pdf 25739927428fa403 markdown ea8fa1fd6c06751f csv 54efcba8c89d812b",
+  "template, search, all": "html b41858da04442e8c pdf 4f215f60b8a73f36 markdown 4d78ab9efdec2779 csv 1ee01dd9771ef0a9",
+  "template, search, filtered": "html bbbfc063deb646be pdf bbbfc063deb646be markdown ceb4935e8f519d6b csv 8f42d09adb065ce7",
+}
+`;
