@@ -27,6 +27,7 @@ describe('catalogRows', () => {
       key: './Device/Vendor/MSFT/Policy/Config/dev_choice', parentKey: null, definitionId: 'dev_choice',
       settingIdHash: await settingIdHash('dev_choice'), scope: 'device', displayName: 'DEV_CHOICE',
       categoryPath: ['Defender'], displayValue: 'On', rawValue: '1',
+      values: ['dev_choice_1'], options: [{ id: 'dev_choice_0', name: 'Off', value: '0' }, { id: 'dev_choice_1', name: 'On', value: '1' }],
     });
   });
 

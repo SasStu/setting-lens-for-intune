@@ -40,7 +40,7 @@ function hideValue(r: SettingRow, hidden: RegExp): SettingRow {
   let bytes = r.rawValue.length;
   try { bytes = atob(r.rawValue.replace(/\s+/g, '')).length; } catch { /* not base64: count the text */ }
   const text = `script, ${bytes} bytes`;
-  return { ...r, displayValue: text, rawValue: text };
+  return { ...r, displayValue: text, rawValue: text, values: [text] };
 }
 
 export async function buildModel(raw: Raw): Promise<Model> {
@@ -144,7 +144,7 @@ export async function buildModel(raw: Raw): Promise<Model> {
         row,
         source: {
           profileId: item.id, profileName: item.name, profileType: item.type, resolution: res.state, resolutionGap: gap, via,
-          displayValue: row.displayValue, rawValue: row.rawValue, reported: rep, reportedSummary: summary,
+          displayValue: row.displayValue, rawValue: row.rawValue, ...(row.values ? { values: row.values } : {}), reported: rep, reportedSummary: summary,
           ...(statusFrom ? { statusFrom } : {}),
         },
       });
@@ -190,6 +190,7 @@ export async function buildModel(raw: Raw): Promise<Model> {
       effectiveValue: outcome === 'Conflict' ? 'Conflict' : first.displayValue, sources,
       ...(alsoUnder ? { alsoUnder } : {}),
       ...(unreportedConflict ? { unreportedConflict: true as const } : {}),
+      ...(row.values ? { definitionId: row.definitionId } : {}), ...(row.options ? { options: row.options } : {}),
     };
   }).sort((a, b) => byText(a.key, b.key));
 

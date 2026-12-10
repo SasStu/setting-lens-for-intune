@@ -236,6 +236,8 @@ describe('other platforms', () => {
     for (const s of scripts) {
       expect(s.outcome).not.toBe('Conflict');
       expect(s.effectiveValue).toMatch(/^script, \d+ bytes$/);
+      // The body is not kept anywhere, also not as the value a template comparison reads.
+      expect(s.sources.every((x) => x.values?.[0] === x.rawValue)).toBe(true);
     }
     expect(scripts.map((s) => s.categoryPath.at(-1)).sort()).toEqual(['Contoso Linux banner', 'Contoso Linux cleanup']);
     expect(linux.settings.filter((s) => s.displayName === 'Execution frequency').every((s) => s.outcome !== 'Conflict')).toBe(true);

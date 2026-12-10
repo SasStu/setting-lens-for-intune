@@ -1,17 +1,22 @@
 import type { FilterEvaluation, FilterResult, Outcome, Resolution, Status, ViaEntry } from './types';
 
 /** CSP booleans arrive as true/false from OMA-URI and as 1/0 from Catalog choice options. */
-const comparable = (v: string) => (v === 'true' ? '1' : v === 'false' ? '0' : v);
+export const comparable = (v: string) => (v === 'true' ? '1' : v === 'false' ? '0' : v);
 
 /**
- * Compares the values of the sources that reach the device. A source Intune reports as not applicable is left out, and so is
+ * The sources whose values count: those that reach the device. A source Intune reports as not applicable is left out, and so is
  * one Intune does not report while the device reports other profiles (an Android Catalog profile on a personally owned
  * work profile device, live check): Intune does not apply it. While the device reports nothing yet, unreported sources count.
  */
-export function settingOutcome(sources: { rawValue: string; resolution: Resolution; reportedSummary?: Status }[], deviceReports = false): Outcome {
+export function activeSources<T extends { resolution: Resolution; reportedSummary?: Status }>(sources: T[], deviceReports = false): T[] {
   const compared = sources.filter((s) => s.reportedSummary !== 'NotApplicable' && !(deviceReports && s.reportedSummary === 'NotReported'));
-  let active = compared.filter((s) => s.resolution === 'Applies');
-  if (active.length === 0) active = compared;
+  const applying = compared.filter((s) => s.resolution === 'Applies');
+  return applying.length > 0 ? applying : compared;
+}
+
+/** Compares the values of the sources that count. */
+export function settingOutcome(sources: { rawValue: string; resolution: Resolution; reportedSummary?: Status }[], deviceReports = false): Outcome {
+  const active = activeSources(sources, deviceReports);
   if (active.length <= 1) return 'Single';
   return new Set(active.map((s) => comparable(s.rawValue))).size > 1 ? 'Conflict' : 'Duplicate';
 }

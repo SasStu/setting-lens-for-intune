@@ -69,6 +69,8 @@ function addRow(ctx: Ctx, defId: string, values: string[], suffix: string, paren
     categoryPath: categoryPath(def?.categoryId, ctx.categories),
     displayValue: display.join('; '),
     rawValue: raw.join('; '),
+    values,
+    ...(def?.options ? { options: def.options.map((o) => ({ id: o.itemId, name: o.displayName ?? o.itemId, value: String(o.optionValue?.value ?? o.itemId) })) } : {}),
     ...(defId !== ctx.root ? { rootDefinitionId: ctx.root } : {}),
   });
   return key;

@@ -147,7 +147,12 @@ export interface SettingRow {
   alsoUnder?: string[];
   displayValue: string;
   rawValue: string;
+  /** Catalog rows only: the option ids, numbers or texts as configured, one per entry (rawValue joins them). */
+  values?: string[];
+  /** Catalog choices only. */
+  options?: SettingOption[];
 }
+export interface SettingOption { id: string; name: string; value: string }
 
 export interface ViaEntry {
   kind: Scope;
@@ -187,6 +192,8 @@ export interface Source {
   via: string[];
   displayValue: string;
   rawValue: string;
+  /** Catalog sources only, as in SettingRow. */
+  values?: string[];
   reported: SettingReport[];
   reportedSummary: Status;
   /**
@@ -198,6 +205,15 @@ export interface Source {
   apps?: { id: string; name: string }[];
 }
 export type StatusFrom = 'parent' | 'profile';
+/** How a setting compares with the picked template. Never a compliance result: it only says what the profiles configure. */
+export type BaselineLabel = 'same' | 'different' | 'notSet' | 'manual';
+export interface BaselineMatch {
+  label: BaselineLabel;
+  /** The recommended value as text, '' when the template gives none. */
+  recommended: string;
+  /** One per source; null for a source that does not count for the shown value. */
+  sources: (BaselineLabel | null)[];
+}
 export interface Setting {
   key: string;
   parentKey: string | null;
@@ -213,6 +229,13 @@ export interface Setting {
   alsoUnder?: string[];
   /** Profiles Intune does not report for the device set different values: shown as a conflict while not reported settings are shown. */
   unreportedConflict?: true;
+  /** Set when a Catalog profile sets it. */
+  definitionId?: string;
+  options?: SettingOption[];
+  /** Only while a template is picked, for settings the template has (core/baseline.ts). */
+  baseline?: BaselineMatch;
+  /** A setting of the picked template that is in no profile: not part of the model, the counters or the issues. */
+  templateRow?: true;
 }
 export interface Model {
   collectedAt: string;
