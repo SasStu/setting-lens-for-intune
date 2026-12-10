@@ -43,7 +43,7 @@ export async function loadTemplates(graph: Graph, cache: TenantCache, cacheHours
   return list;
 }
 
-/** "l1-1.2" in Graph: the level, then the number of the recommendation. */
+/** "l1-0.2" in Graph: the level, then the number of the recommendation. */
 function auditRule(t: SettingTemplate['settingInstanceTemplate']): AuditRule {
   const m = t.auditRuleInformation?.auditRuleMetadata ?? {};
   return { id: String(m.ruleId ?? '').replace(/^[a-z]+\d*-/i, ''), level: String(m.ruleSeverity ?? ''), name: String(m.ruleName ?? '') };

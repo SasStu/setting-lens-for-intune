@@ -93,7 +93,7 @@ describe('loadTemplateItems for an audit template', () => {
     '@odata.type': `${T}ChoiceSettingInstanceTemplate`, settingDefinitionId: 'audit', choiceSettingValueTemplate: { defaultValue: { settingDefinitionOptionId: 'every_24_hours', children: [] } },
     auditRuleInformation: { auditRuleMetadata: { ruleId, ruleName, ruleSeverity, ruleDescription: 'a long text the panel does not need' } },
   } });
-  const rules = { value: [rule('l1-1.2', "Ensure 'Contoso Mode' is set to 'Enabled'"), rule('bl-3', "Ensure 'Contoso Service' is set to 'Disabled'", 'BL')] };
+  const rules = { value: [rule('l1-0.2', "Ensure 'Contoso Mode' is set to 'Enabled'"), rule('bl-3', "Ensure 'Contoso Service' is set to 'Disabled'", 'BL')] };
   const names = [{ id: 'device_mode', displayName: 'Contoso Mode', rootDefinitionId: 'device_mode', categoryId: 'c1', baseUri: './Device/Contoso', offsetUri: '/Mode' }, { id: 'device_rest', displayName: 'Contoso Rest', rootDefinitionId: 'device_rest', categoryId: 'c9' }];
   const answers = (patch: object = {}) => ({ settingTemplates: rules, configurationSettings: { value: names, '@odata.count': 2, ...patch } });
 
@@ -102,7 +102,7 @@ describe('loadTemplateItems for an audit template', () => {
     const g = graph(answers());
     const items = await loadTemplateItems(g, new TenantCache(store, 'tenant'), HOURS, A, CATS);
     expect(items).toMatchObject([
-      { id: 'device_mode', category: ['Contoso'], recommended: 'Enabled', uri: 'device/contoso/mode', rule: { id: '1.2', level: 'L1' } },
+      { id: 'device_mode', category: ['Contoso'], recommended: 'Enabled', uri: 'device/contoso/mode', rule: { id: '0.2', level: 'L1' } },
       { id: '', name: 'Contoso Service', recommended: 'Disabled', rule: { id: '3', level: 'BL' } },
     ]);
     const kept = JSON.stringify(await Promise.all((await store.keys()).map((k) => store.get(k))));
