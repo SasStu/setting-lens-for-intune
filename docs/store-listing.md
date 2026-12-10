@@ -46,7 +46,7 @@ Platforms
 
 Export
 - Download the device report as HTML or Markdown, save it as PDF, or copy it as Markdown or the settings as CSV.
-- An export holds everything loaded, or only what the filters show. It can load the sections you have not opened first.
+- An export holds everything loaded, only what the filters show, or only the template comparison. It can load the sections you have not opened first.
 - The HTML report has the panel's search and filter chips.
 
 Privacy and security
@@ -73,7 +73,7 @@ In the Chrome Web Store, the host entries below go into the single host permissi
 - `storage`: Keeps the options (application id, tenant id, cache hours, background tabs, included sections) in sync storage, reads settings an organization pushes through managed storage, keeps the theme and the signed-in account name in local storage so "Sign out" can stop silent sign-in, and hands a report to the "Save as PDF" page through session storage, which deletes it once read.
 - `scripting`: Registers the Defender content script only after the user switches on Defender device pages in the options, and removes it when they switch it off. No script is injected otherwise.
 - `https://intune.microsoft.com/*`: The panel reads the address of the admin center tab to find the id of the device that is open. A content script on this host reads only whether the page is in light or dark mode (one class on the body) so the panel's Auto theme can follow it. It does not read page content and does not change the page.
-- `https://graph.microsoft.com/*`: All data comes from Microsoft Graph with read-only delegated permissions (GET requests and read-only report and filter status queries): the device, its user and groups, policies, apps, scripts, enrollment and app protection configuration. The access token is sent only to graph.microsoft.com.
+- `https://graph.microsoft.com/*`: All data comes from Microsoft Graph with read-only delegated permissions (GET requests and read-only report and filter status queries): the device, its user and groups, policies, Microsoft's baseline templates, apps, scripts, enrollment and app protection configuration. The access token is sent only to graph.microsoft.com.
 - `https://security.microsoft.com/*` (optional, asked for at runtime): Only after the user switches on Defender device pages. A content script reads one value on a Defender device page, the Entra device ID next to "Device AAD id", so the panel can find the same device in Intune. It reads nothing else and does not change the page.
 - `https://entra.microsoft.com/*` (optional, asked for at runtime): Only after the user switches on Entra device pages. The panel reads the address of the tab to find the Entra device that is open. No script runs on this host.
 - `https://portal.azure.com/*` (optional, asked for at runtime): Only after the user switches on Azure portal device pages. The panel reads the address of the tab to find the Entra device that is open. No script runs on this host.

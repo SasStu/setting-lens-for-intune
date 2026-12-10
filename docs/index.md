@@ -4,6 +4,8 @@ Search any Intune setting on a device and see which profiles set it, plus every 
 
 From version 0.10, the panel can also open a device from its page in Microsoft Defender, the Microsoft Entra admin center or the Azure portal. Each portal is opt-in in the options, and the device header links to the device in Intune, Entra and Defender.
 
+From version 0.11, "Compare with template" shows which settings of a Microsoft security baseline from your tenant your profiles set the same, set differently or do not set on a Windows device. It is not a compliance result. An export holds everything loaded for the device, only what the filters show, or only the template comparison.
+
 ![Settings tab: a setting search with the profiles that set it](store-screenshots/01-settings.png)
 
 ![Assignments tab: every assignment the device gets](store-screenshots/03-assignments.png)
