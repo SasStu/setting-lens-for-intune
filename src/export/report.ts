@@ -1,10 +1,11 @@
-import { filterItems, type ItemFilter } from '../assign/filter';
+import { filterItems, hasError, type ItemFilter } from '../assign/filter';
 import { SOURCES } from '../assign/registry';
 import { shownSections } from '../assign/choice';
 import { sectionSettings, sectionTitle } from '../assign/sections';
 import { isUpdateProfile } from '../assign/updates';
 import type { AssignmentItem, DetailRow, SectionPhase, Tone } from '../assign/types';
-import { filterProfiles, filterSettings, withUnreportedConflicts } from '../core/filter';
+import { toCsv } from '../core/csv';
+import { emptyFilter, filterProfiles, filterSettings, profileCount, unreported, withUnreportedConflicts, type FilterState } from '../core/filter';
 import { platformById } from '../core/platform';
 import { worstStatus } from '../core/status';
 import { buildTree, totalCounts, type TreeCategory, type TreeSetting } from '../core/tree';
@@ -12,23 +13,38 @@ import type { Profile, Setting, Status } from '../core/types';
 import { formatErrorCode, issueLists, RESOLUTION_LABEL, statusLabel, TYPE_LABEL } from '../panel/labels';
 import type { ViewState } from '../panel/state';
 
+/** 'all': everything loaded, whatever the panel filters. 'filtered': only what the panel shows. */
+export type ExportScope = 'all' | 'filtered';
+/** What the HTML report's chips test on a row (wire.ts). 'unreported': no profile reports it; 'notReported': its status. */
+export type RowFlag = 'conflict' | 'multiple' | 'error' | 'notReported' | 'notApplicable' | 'unreported';
 export interface ReportSource { profile: string; type: string; value: string; status: string; via: string[] }
-export interface ReportSetting { key: string; name: string; scope: string; value: string; outcome: string; status: string; sources: ReportSource[] }
+export interface ReportSetting {
+  key: string; name: string; scope: string; value: string; outcome: string; status: string; sources: ReportSource[];
+  flags: RowFlag[];
+  /** The texts the panel's search looks in besides the value: the setting's own name, its profiles and their values. */
+  search: string[];
+  /** Scope 'all', a conflict between unreported profiles: how the setting reads while that conflict does not count. */
+  own: { value: string; outcome: string } | null;
+}
 export interface ReportGroup { category: string; settings: ReportSetting[] }
 export interface ReportDetail { name: string; value: string; state: string; tone: Tone | null; errorCode: string | null }
 export interface ReportItem {
   key: string; name: string; type: string; intent: string; resolution: string; state: string; tone: Tone;
-  errorCode: string | null; reason: string; via: string[]; detail: ReportDetail[];
+  errorCode: string | null; reason: string; via: string[]; detail: ReportDetail[]; flags: RowFlag[];
 }
 export type PartStatus = 'loaded' | 'notLoaded' | 'loading' | 'needsPermission' | 'error';
 export interface ReportPart { title: string; status: PartStatus; message: string; note: string; items: ReportItem[]; incomplete: string[] }
-export interface ReportIssues { title: string; entries: { name: string; detail: string; key: string }[] }
+/** `unreportedConflict`: listed only while a conflict between unreported profiles counts (scope 'all'). */
+export interface ReportIssue { name: string; detail: string; key: string; flags: RowFlag[]; unreportedConflict?: true }
+export interface ReportIssues { title: string; entries: ReportIssue[] }
 export interface Report {
   title: string;
   device: { name: string; os: string; user: string; lastSync: string | null; serial: string };
   loadedAt: string | null;
   exportedAt: string;
-  counters: { label: string; n: number }[];
+  /** `own`: the number while conflicts between unreported profiles do not count (scope 'all', when it differs). */
+  counters: { label: string; n: number; own?: number }[];
+  /** The panel's filters; empty for scope 'all'. */
   filters: string[];
   settings: ReportGroup[];
   sections: ReportPart[];
@@ -41,12 +57,24 @@ export interface Report {
 const STATUS_TONE = (s: Status): Tone => (s === 'Error' ? 'err' : s === 'Succeeded' ? 'ok' : s === 'NotReported' || s === 'NotApplicable' ? 'na' : 'warn');
 const PHASE: Record<SectionPhase, PartStatus> = { idle: 'notLoaded', loading: 'loading', ready: 'loaded', needsPermission: 'needsPermission', error: 'error' };
 
+const flagList = (flags: Record<RowFlag, boolean>) => (Object.keys(flags) as RowFlag[]).filter((f) => flags[f]);
+const settingFlags = (s: Setting) => flagList({
+  conflict: s.outcome === 'Conflict', multiple: profileCount(s) >= 2, error: s.reported === 'Error',
+  notReported: s.reported === 'NotReported', notApplicable: s.reported === 'NotApplicable', unreported: unreported(s),
+});
+/** An assignment is never a conflict or set by several profiles, so those two chips hide it. */
+const itemFlags = (error: boolean, state: string, reported: boolean) => flagList({
+  conflict: false, multiple: false, error, notReported: state === statusLabel('NotReported'), notApplicable: state === statusLabel('NotApplicable'), unreported: !reported,
+});
+
 /** Settings in tree order: each category with its own settings; nested settings follow their parent as "Parent > Child". */
-function groups(roots: TreeCategory[]): ReportGroup[] {
+function groups(roots: TreeCategory[], own: Map<string, Setting>): ReportGroup[] {
   const out: ReportGroup[] = [];
   const row = (s: Setting, path: string): ReportSetting => ({
     key: s.key, name: path, scope: s.scope, value: s.effectiveValue, outcome: s.outcome, status: statusLabel(s.reported),
     sources: s.sources.map((x) => ({ profile: x.profileName, type: TYPE_LABEL[x.profileType] ?? x.profileType, value: x.displayValue, status: statusLabel(x.reportedSummary), via: x.via })),
+    flags: settingFlags(s), search: [s.displayName, ...s.sources.flatMap((x) => [x.profileName, x.displayValue])],
+    own: own.has(s.key) ? { value: own.get(s.key)!.effectiveValue, outcome: own.get(s.key)!.outcome } : null,
   });
   const flat = (n: TreeSetting, prefix: string): ReportSetting[] => {
     // A setting listed in a second place shows once, at its own place.
@@ -72,6 +100,7 @@ const profileItem = (p: Profile): ReportItem => {
   return {
     key: profileKey(p), name: p.name, type: TYPE_LABEL[p.type] ?? p.type, intent: '', resolution: RESOLUTION_LABEL[p.resolution] ?? p.resolution,
     state: statusLabel(status), tone: STATUS_TONE(status), errorCode: null, reason: p.reason, via: p.via, detail: [],
+    flags: itemFlags(status === 'Error', statusLabel(status), p.reported.length > 0),
   };
 };
 const detailRow = (d: DetailRow): ReportDetail => ({
@@ -80,22 +109,35 @@ const detailRow = (d: DetailRow): ReportDetail => ({
 const assignmentItem = (i: AssignmentItem, more: DetailRow[]): ReportItem => ({
   key: itemKey(i), name: i.name, type: i.typeLabel, intent: i.intent ?? '', resolution: RESOLUTION_LABEL[i.resolution] ?? i.resolution, state: i.state.label, tone: i.state.tone,
   errorCode: i.errorCode === null ? null : formatErrorCode(i.errorCode), reason: i.reason, via: i.via,
-  detail: [...i.detail, ...more].map(detailRow),
+  detail: [...i.detail, ...more].map(detailRow), flags: itemFlags(hasError(i), i.state.label, i.reported),
 });
 
-export function buildReport(state: ViewState, now: Date): Report {
-  const m = state.model;
-  if (!m) throw new Error('No device is loaded.');
-  // The same settings the panel draws (view.ts, phaseView).
-  const settings = [...withUnreportedConflicts(m.settings, state.filter), ...sectionSettings(state.sections)];
-  const shown = filterSettings(settings, state.filter);
+/** Everything loaded, so also what no profile reports. */
+const everything = (): FilterState => ({ ...emptyFilter(), showNotReported: true });
+/** The settings an export works on and those it shows: the same the panel draws (view.ts, phaseView) with the scope's filter. */
+function scopeSettings(state: ViewState, scope: ExportScope): { f: FilterState; settings: Setting[]; shown: Setting[] } {
+  if (!state.model) throw new Error('No device is loaded.');
+  const f = scope === 'all' ? everything() : state.filter;
+  const settings = [...withUnreportedConflicts(state.model.settings, f), ...sectionSettings(state.sections)];
+  return { f, settings, shown: filterSettings(settings, f) };
+}
+
+export function exportCsv(state: ViewState, scope: ExportScope): string {
+  const { settings, shown } = scopeSettings(state, scope);
+  return toCsv(shown, settings);
+}
+
+export function buildReport(state: ViewState, now: Date, scope: ExportScope): Report {
+  const { f, settings, shown } = scopeSettings(state, scope);
+  const m = state.model!;
+  // Only the full report can switch between the two readings; the filtered one holds the panel's.
+  const own = new Map(scope === 'all' ? m.settings.filter((s) => s.unreportedConflict).map((s) => [s.key, s]) : []);
   const counts = totalCounts(buildTree(settings));
   const issues = issueLists({ ...m, settings }, state);
-  const itemFilter: ItemFilter = { ...state.profileFilter, showNotReported: state.filter.showNotReported };
+  const itemFilter: ItemFilter = scope === 'all' ? { query: '', errors: false, showNotReported: true } : { ...state.profileFilter, showNotReported: f.showNotReported };
   const platform = m.platform ?? 'windows';
 
-  const f = state.filter;
-  const filters = [
+  const filters = scope === 'all' ? [] : [
     f.query.trim() ? `Search settings: "${f.query.trim()}"` : '',
     f.conflicts ? 'Only conflicts' : '', f.multipleProfiles ? 'Only settings set by multiple profiles' : '', f.errors ? 'Only errors' : '', f.notReported ? 'Only not reported' : '',
     f.hideNotApplicable ? 'Hide not applicable' : '', f.showNotReported ? 'Show not reported' : '',
@@ -127,19 +169,19 @@ export function buildReport(state: ViewState, now: Date): Report {
     };
   });
 
-  const path = (x: Setting) => ({ name: x.displayName, detail: x.categoryPath.join(' > '), key: x.key });
+  const path = (x: Setting): ReportIssue => ({ name: x.displayName, detail: x.categoryPath.join(' > '), key: x.key, flags: settingFlags(x) });
   const issueGroups: ReportIssues[] = [
-    { title: 'Conflicts', entries: issues.conflicts.map(path) },
+    { title: 'Conflicts', entries: issues.conflicts.map((x) => ({ ...path(x), ...(own.has(x.key) ? { unreportedConflict: true as const } : {}) })) },
     { title: 'Errors', entries: issues.errors.map(path) },
     {
       title: 'Assignment errors',
       entries: issues.itemErrors.map(({ section, item }) => ({
-        name: item.name, key: itemKey(item), detail: `${sectionTitle(section)} > ${item.state.label}${item.errorCode !== null ? `, error code ${formatErrorCode(item.errorCode)}` : ''}`,
+        name: item.name, key: itemKey(item), flags: itemFlags(true, item.state.label, item.reported), detail: `${sectionTitle(section)} > ${item.state.label}${item.errorCode !== null ? `, error code ${formatErrorCode(item.errorCode)}` : ''}`,
       })),
     },
     { title: 'Not reported', entries: issues.notReported.map(path) },
-    { title: 'Resolution gaps', entries: issues.gaps.map((p) => ({ name: p.name, detail: p.reason, key: profileKey(p) })) },
-    { title: 'Unmatched results', entries: issues.unmatched.map(({ p, r }) => ({ name: p.name, detail: `${r.name}, ${statusLabel(r.status)}`, key: profileKey(p) })) },
+    { title: 'Resolution gaps', entries: issues.gaps.map((p) => ({ name: p.name, detail: p.reason, key: profileKey(p), flags: [] })) },
+    { title: 'Unmatched results', entries: issues.unmatched.map(({ p, r }) => ({ name: p.name, detail: `${r.name}, ${statusLabel(r.status)}`, key: profileKey(p), flags: [] })) },
   ].filter((g) => g.entries.length > 0);
 
   return {
@@ -151,11 +193,11 @@ export function buildReport(state: ViewState, now: Date): Report {
     loadedAt: state.loadedAt,
     exportedAt: now.toISOString(),
     counters: [
-      { label: 'Settings', n: counts.settings }, { label: 'Conflicts', n: counts.conflicts }, { label: 'Errors', n: counts.errors + issues.itemErrors.length },
+      { label: 'Settings', n: counts.settings }, { label: 'Conflicts', n: counts.conflicts, ...(own.size > 0 ? { own: counts.conflicts - own.size } : {}) }, { label: 'Errors', n: counts.errors + issues.itemErrors.length },
       { label: 'Not reported', n: counts.notReported }, { label: 'Gaps', n: issues.gaps.length },
     ],
     filters,
-    settings: groups(buildTree(shown)),
+    settings: groups(buildTree(shown), own),
     sections,
     issues: issueGroups,
     // As in the panel header; each section part carries its own.

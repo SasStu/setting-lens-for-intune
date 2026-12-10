@@ -110,7 +110,7 @@ async function main(): Promise<void> {
   };
   state.filter = { ...emptyFilter(), query: params.get('q') ?? '', showNotReported: params.get('notreported') === '1' };
   if (params.get('export') === 'html') {
-    showReport(document, toHtml(buildReport(state, new Date())), () => {});
+    showReport(document, toHtml(buildReport(state, new Date(), 'filtered')), () => {});
     return;
   }
   draw();

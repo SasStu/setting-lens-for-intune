@@ -45,7 +45,7 @@ export async function examples() {
       if (it.more && src.more) state.more.set(x.id + ':' + it.id, await src.more(ctx, it));
     }
   }
-  const report = buildReport(state, new Date(new Date(state.loadedAt).getTime() + 60000));
+  const report = buildReport(state, new Date(new Date(state.loadedAt).getTime() + 60000), 'filtered');
   return { html: toHtml(report), markdown: toMarkdown(report) };
 }
 `;

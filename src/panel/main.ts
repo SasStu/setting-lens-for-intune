@@ -9,11 +9,10 @@ import { createBrowserAuth } from '../auth/browser';
 import { openIdbStore, TenantCache } from '../collect/cache';
 import { collect, UnsupportedOsError } from '../collect/collect';
 import { graphScope } from '../core/constants';
-import { toCsv } from '../core/csv';
 import { downloadText, exportFileName } from '../export/files';
 import { toHtml } from '../export/html';
 import { toMarkdown } from '../export/markdown';
-import { buildReport } from '../export/report';
+import { buildReport, exportCsv } from '../export/report';
 import { emptyFilter, filterSettings, unreported } from '../core/filter';
 import { buildModel } from '../core/model';
 import { buildTree, categoryId, categoryIds, singleChildChain } from '../core/tree';
@@ -250,11 +249,11 @@ async function main(): Promise<void> {
       };
       try {
         if (kind === 'copyCsv') {
-          await navigator.clipboard.writeText(toCsv(filterSettings(allSettings(), state.filter), allSettings()));
+          await navigator.clipboard.writeText(exportCsv(state, 'filtered'));
           notify('Copied to the clipboard');
           return;
         }
-        const report = buildReport(state, now);
+        const report = buildReport(state, now, 'filtered');
         const name = (ext: string) => exportFileName(report.device.name, now, ext);
         if (kind === 'copyMarkdown') {
           await navigator.clipboard.writeText(toMarkdown(report));
