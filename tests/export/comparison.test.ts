@@ -161,6 +161,24 @@ describe('comparison as HTML', () => {
 });
 
 describe('comparison with an audit template', () => {
+  it('shows no scope for a recommendation without a matching setting, and no empty brackets or cells in its place', async () => {
+    const s = picked(await ready(), true);
+    for (const only of [true, false]) {
+      const r = buildReport(s, NOW, 'all', only);
+      expect(r.settings.flatMap((g) => g.settings).filter((x) => x.scope === '').map((x) => x.name)).toEqual(['Recommendation 5.1']);
+      const md = toMarkdown(r);
+      expect(md).toContain('| **Recommendation 5.1** |');
+      expect(md).toMatch(/\| \*\*Contoso Cloud Check\*\* \(device\) \|/);
+      const csv = exportCsv(s, 'all', only).split('\r\n');
+      expect(csv.filter((l) => l.startsWith(','))).toEqual([expect.stringMatching(/^,No matching Intune setting,Recommendation 5\.1,/)]);
+      for (const kind of ['html', 'pdf'] as const) {
+        const doc = new DOMParser().parseFromString(toHtml(r, openingFilter(s, 'all', kind, only)), 'text/html');
+        const row = (name: string) => [...doc.querySelectorAll('summary.set')].find((x) => x.querySelector('.name')!.textContent === name)!;
+        expect(row('Recommendation 5.1').querySelector('.scope')).toBeNull();
+        expect(row('Contoso Cloud Check').querySelector('.scope')!.textContent).toBe('device');
+      }
+    }
+  });
   it('carries number, level and label, never a title or its value', async () => {
     const s = picked(await ready(), true);
     for (const scope of ['all', 'filtered'] as const) {

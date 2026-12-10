@@ -174,7 +174,7 @@ function settingRow(s: ReportSetting, id: string, rows: boolean): string {
     : `<span class="${matchClass(s.match)}">${esc(s.match.text)}</span>`;
   const flags = rows ? s.flags.filter((f) => f !== 'templateRow') : s.flags;
   return `<details class="node" id="${id}" data-flags="${flags.join(' ')}" data-search="${searchText([...s.search, s.value], '\n')}"${own}>`
-    + `<summary class="row set${conflict ? ' conflict' : ''}${match ? ' tpl' : ''}">${twisty}<span class="name">${esc(s.name)}</span><span class="scope">${esc(s.scope)}</span>`
+    + `<summary class="row set${conflict ? ' conflict' : ''}${match ? ' tpl' : ''}">${twisty}<span class="name">${esc(s.name)}</span>${s.scope ? `<span class="scope">${esc(s.scope)}</span>` : ''}`
     + `<span class="value">${value}</span>${s.status ? badge(s.status) : ''}${match}</summary>${outcomes || sources ? `<div class="sources">${outcomes}${sources}</div>` : ''}</details>`;
 }
 

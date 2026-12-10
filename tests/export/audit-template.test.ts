@@ -44,7 +44,7 @@ describe('an audit template', () => {
   it('CSV: a column for number and level', async () => {
     const lines = exportCsv(await picked(), 'all').split('\r\n');
     expect(lines[0]).toBe('Scope,Category,Setting,Value,Outcome,Status,Profiles,Comparison,Recommended,Recommendation,Template');
-    expect(lines.find((l) => l.includes('5.1'))).toBe('device,No matching Intune setting,Recommendation 5.1,,,,,Compare manually,,5.1 (L2),"Contoso audit template, Version 1"');
+    expect(lines.find((l) => l.includes('5.1'))).toBe(',No matching Intune setting,Recommendation 5.1,,,,,Compare manually,,5.1 (L2),"Contoso audit template, Version 1"');
   });
   it('a filtered export searches what the panel shows and still names no title', async () => {
     const s = await picked({ baseline: 'manual', query: 'spooler' });

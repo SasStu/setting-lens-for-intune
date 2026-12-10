@@ -153,6 +153,15 @@ describe('titleItems', () => {
     key: `./${definitionId}`, parentKey: null, scope: 'device', displayName: definitionId, categoryPath: ['Contoso'], outcome: 'Single', reported: 'Succeeded', effectiveValue: value, definitionId, options: options('Disabled', 'Enabled'),
     sources: [{ profileId: 'p', profileName: 'P', profileType: 'SettingsCatalog', resolution: 'Applies', resolutionGap: false, via: [], displayValue: value, rawValue: value, values: [value], reported: [], reportedSummary: 'Succeeded' }], ...patch,
   });
+  it('a recommendation without a single matching setting has no scope; one with a setting keeps it', () => {
+    const items = titleItems([
+      rule('0.1', "Ensure 'Contoso Mode' is set to 'Enabled'"), rule('0.2', "Ensure 'Contoso Mine' is set to 'Enabled'"),
+      rule('0.3', "Ensure 'Size (KB)' is set to '5'"), rule('0.4', "Ensure 'Contoso Both' is set to 'Enabled'"), rule('0.5', "Ensure 'Contoso Service' is set to 'Disabled'"),
+    ], index, CATS);
+    expect(compareWithTemplate([], items, true).rows.map((r) => [r.baseline?.rules?.[0].id, r.scope])).toEqual([['0.1', 'device'], ['0.2', 'user'], ['0.3', ''], ['0.4', ''], ['0.5', '']]);
+    // A profile sets one of several: that is a setting of the device, with its own scope.
+    expect(compareWithTemplate([setting('user_both', 'o1', { scope: 'user' })], items, true).settings[0].scope).toBe('user');
+  });
   it('compares: matched, not set, several and none', () => {
     const items = titleItems([
       rule('0.1', "Ensure 'Contoso Mode' is set to 'Enabled'"), rule('0.2', "Ensure 'Contoso Other' is set to 'Enabled'", 'L2'),

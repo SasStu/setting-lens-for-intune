@@ -32,7 +32,7 @@ export function toMarkdown(r: Report): string {
     // Each source profile gets its own row under its setting. A Markdown viewer sizes columns by content, and one cell
     // with every profile and its assignment squeezed the setting column to a word per line (live check).
     out.push(`### ${md(g.category)}`, '', table(['Setting', 'Value', 'Outcome', 'Status', 'Assignment', ...(r.template ? ['Template'] : [])], g.settings.flatMap((s) => [
-      [`**${md(s.name)}** (${md(s.scope)})`, md(s.value), md(s.outcome), md(s.status), '', ...(r.template ? [md(s.match?.text)] : [])],
+      [`**${md(s.name)}**${s.scope ? ` (${md(s.scope)})` : ''}`, md(s.value), md(s.outcome), md(s.status), '', ...(r.template ? [md(s.match?.text)] : [])],
       ...s.sources.map((x) => [`${SOURCE_MARK} ${md(x.profile)} (${md(x.type)})`, md(x.value), '', md(x.status), x.via.map(md).join('; '), ...(r.template ? [md(x.match)] : [])]),
     ])), '');
   }

@@ -256,7 +256,7 @@ export function compareWithTemplate(settings: Setting[], items: BaselineItem[], 
     counts[label]++;
     if (i.id) keys.set(i.id, key);
     return {
-      key, parentKey: null, scope: itemScope(i), displayName: i.name, categoryPath: i.category, outcome: 'Single', reported: 'Unavailable', effectiveValue: '', sources: [],
+      key, parentKey: null, scope: i.id ? itemScope(i) : '', displayName: i.name, categoryPath: i.category, outcome: 'Single', reported: 'Unavailable', effectiveValue: '', sources: [],
       templateRow: true, ...(i.id ? { definitionId: i.id } : {}), baseline: { label, ...about(list), sources: [] },
     };
   });

@@ -220,7 +220,8 @@ export interface BaselineMatch {
 export interface Setting {
   key: string;
   parentKey: string | null;
-  scope: Scope;
+  /** Empty for a template recommendation without a single matching setting: nobody knows it. */
+  scope: Scope | '';
   displayName: string;
   categoryPath: string[];
   outcome: Outcome;
