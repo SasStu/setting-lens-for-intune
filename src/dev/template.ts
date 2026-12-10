@@ -42,8 +42,8 @@ export const fixtureTemplateItems = (categories: Record<string, Category>): Base
 export const auditTemplate: BaselineTemplate = { id: 't-audit', name: 'Contoso audit template', version: 'Version 1', settings: 6, audit: true };
 const entry = (d: SettingDefinition) => ({ id: d.id, displayName: d.displayName ?? null, rootDefinitionId: d.id, categoryId: d.categoryId ?? null });
 export const auditTemplateItems = (categories: Record<string, Category>): BaselineItem[] => titleItems([
-  { id: '1.1', level: 'L1', name: "Ensure 'Allow Archive Scanning' is set to 'Allowed'" },
-  { id: '1.2', level: 'BL', name: "Ensure 'Endpoint Privilege Management' is set to 'Enabled'" },
+  { id: '0.1', level: 'L1', name: "Ensure 'Allow Archive Scanning' is set to 'Allowed'" },
+  { id: '0.2', level: 'BL', name: "Ensure 'Endpoint Privilege Management' is set to 'Enabled'" },
   { id: '2.1', level: 'L1', name: "Ensure 'Bandwidth Throttling Start Time' is set to '7 or fewer'" },
   { id: '2.2', level: 'L1', name: "Ensure 'Contoso Cloud Check' is set to 'On'" },
   { id: '3.1', level: 'L2', name: "Ensure 'Startup page URL' is configured" },

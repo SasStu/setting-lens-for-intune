@@ -2,12 +2,12 @@
 
 exports[`keeps the exports as they are 1`] = `
 {
-  "audit template, different, all": "html 5f5a7d964cb81b0c pdf b5027a658e864f77 markdown 3a8efe510abcc4ee csv 8c8009fddb65f11a",
-  "audit template, different, filtered": "html e01a6d915f4fe28d pdf e01a6d915f4fe28d markdown 198ea21ccc0db4f8 csv 442f9257e02c41f7",
-  "audit template, no filter, all": "html 2f439e0757250ed1 pdf b5027a658e864f77 markdown 3a8efe510abcc4ee csv 8c8009fddb65f11a",
-  "audit template, no filter, filtered": "html 6a035a138bfe1027 pdf 6a035a138bfe1027 markdown d8009448e2446b75 csv 7ffff7e9f2860826",
-  "audit template, search, all": "html bfe3c452f25e3cf8 pdf b5027a658e864f77 markdown 3a8efe510abcc4ee csv 8c8009fddb65f11a",
-  "audit template, search, filtered": "html fdd08acc148d15ac pdf fdd08acc148d15ac markdown 265b13e68c0527d9 csv 678f5981d50ab98a",
+  "audit template, different, all": "html 9ef206617f021ff5 pdf d76c602fe8ee4014 markdown 72bebcc9c9f4c361 csv 4cafe82910503f73",
+  "audit template, different, filtered": "html e156a21aec20145e pdf e156a21aec20145e markdown 92058ff6cfd1a074 csv fdb83e93e9df647c",
+  "audit template, no filter, all": "html 26e670285d6094aa pdf d76c602fe8ee4014 markdown 72bebcc9c9f4c361 csv 4cafe82910503f73",
+  "audit template, no filter, filtered": "html c2e15a8ef28d0dfb pdf c2e15a8ef28d0dfb markdown 044647612d021e8c csv a3187c2312930707",
+  "audit template, search, all": "html 6c7b182d68de9888 pdf d76c602fe8ee4014 markdown 72bebcc9c9f4c361 csv 4cafe82910503f73",
+  "audit template, search, filtered": "html e52818b3ff6cc519 pdf e52818b3ff6cc519 markdown e8f2e21f05f6347e csv 26dd803c0922d433",
   "no template, different, all": "html 3f97e4d8e473e27a pdf 72fe255e6248b5aa markdown d5e75a4649c75de2 csv 11b051edcc3717a3",
   "no template, different, filtered": "html 0d8446166c0b3576 pdf 0d8446166c0b3576 markdown 0bed6d76e3c72e66 csv ae412c0f2200c6ea",
   "no template, no filter, all": "html 3f97e4d8e473e27a pdf 72fe255e6248b5aa markdown d5e75a4649c75de2 csv 11b051edcc3717a3",

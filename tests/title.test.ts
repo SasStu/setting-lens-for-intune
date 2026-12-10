@@ -122,12 +122,12 @@ describe('titleItems', () => {
     entry('device_mode', 'Contoso Mode'), entry('device_mode_size', 'Size (KB)', 'device_mode'), entry('device_other', 'Contoso Other'), entry('device_other_size', 'Size (KB)', 'device_other'),
     entry('device_both', 'Contoso Both'), entry('user_both', 'Contoso Both (User)'), entry('device_user', 'Contoso: With Colon'), entry('user_only', 'Contoso Mine (User)'),
   ];
-  const one = (name: string) => titleItems([rule('1.2', name)], index, CATS)[0];
+  const one = (name: string) => titleItems([rule('0.2', name)], index, CATS)[0];
 
   it('matches a name without case, spaces and punctuation, and keeps rule id and level', () => {
     expect(one("Ensure 'contoso-mode' is set to 'Enabled'")).toEqual({
       id: 'device_mode', parentId: null, name: 'Contoso Mode', category: ['Contoso'], uri: 'device/contoso/device_mode', recommended: 'Enabled',
-      expected: { kind: 'title', value: { texts: ['Enabled'], include: false, limit: null } }, rule: { id: '1.2', level: 'L1' },
+      expected: { kind: 'title', value: { texts: ['Enabled'], include: false, limit: null } }, rule: { id: '0.2', level: 'L1' },
     });
     expect(one("Ensure 'Contoso: With Colon' is set to 'Enabled'").id).toBe('device_user');
   });
@@ -155,13 +155,13 @@ describe('titleItems', () => {
   });
   it('compares: matched, not set, several and none', () => {
     const items = titleItems([
-      rule('1.1', "Ensure 'Contoso Mode' is set to 'Enabled'"), rule('1.2', "Ensure 'Contoso Other' is set to 'Enabled'", 'L2'),
-      rule('1.3', "Ensure 'Contoso Both' is set to 'Enabled'"), rule('1.4', "Ensure 'Contoso Service' is set to 'Disabled'", 'BL'),
+      rule('0.1', "Ensure 'Contoso Mode' is set to 'Enabled'"), rule('0.2', "Ensure 'Contoso Other' is set to 'Enabled'", 'L2'),
+      rule('0.3', "Ensure 'Contoso Both' is set to 'Enabled'"), rule('1.4', "Ensure 'Contoso Service' is set to 'Disabled'", 'BL'),
     ], index, CATS);
     const c = compareWithTemplate([setting('device_mode', 'o1')], items, true);
-    expect(c.settings[0].baseline).toEqual({ label: 'same', recommended: 'Enabled', sources: ['same'], rules: [{ id: '1.1', level: 'L1' }] });
+    expect(c.settings[0].baseline).toEqual({ label: 'same', recommended: 'Enabled', sources: ['same'], rules: [{ id: '0.1', level: 'L1' }] });
     expect(c.rows.map((r) => [r.displayName, r.baseline?.label, r.baseline?.rules, r.definitionId])).toEqual([
-      ['Contoso Other', 'notSet', [{ id: '1.2', level: 'L2' }], 'device_other'], ['Contoso Both', 'manual', [{ id: '1.3', level: 'L1' }], undefined], ['Contoso Service', 'manual', [{ id: '1.4', level: 'BL' }], undefined],
+      ['Contoso Other', 'notSet', [{ id: '0.2', level: 'L2' }], 'device_other'], ['Contoso Both', 'manual', [{ id: '0.3', level: 'L1' }], undefined], ['Contoso Service', 'manual', [{ id: '1.4', level: 'BL' }], undefined],
     ]);
     expect(c.counts).toEqual({ same: 1, different: 0, notSet: 1, manual: 2 });
     // The setting the name may mean is marked instead of a row of its own.
@@ -169,12 +169,12 @@ describe('titleItems', () => {
     expect([both.settings[0].baseline?.label, both.rows.map((r) => r.displayName)]).toEqual(['manual', ['Contoso Mode', 'Contoso Other', 'Contoso Service']]);
   });
   it('several recommendations for one setting are one row; one that differs decides', () => {
-    const items = titleItems([rule('1.1', "Ensure 'Contoso Mode' is set to 'Enabled'"), rule('1.2', "Ensure 'Contoso Mode' is set to 'Disabled'", 'L2')], index, CATS);
-    expect(compareWithTemplate([setting('device_mode', 'o1')], items, true).settings[0].baseline).toEqual({ label: 'different', recommended: 'Enabled; Disabled', sources: ['different'], rules: [{ id: '1.1', level: 'L1' }, { id: '1.2', level: 'L2' }] });
+    const items = titleItems([rule('0.1', "Ensure 'Contoso Mode' is set to 'Enabled'"), rule('0.2', "Ensure 'Contoso Mode' is set to 'Disabled'", 'L2')], index, CATS);
+    expect(compareWithTemplate([setting('device_mode', 'o1')], items, true).settings[0].baseline).toEqual({ label: 'different', recommended: 'Enabled; Disabled', sources: ['different'], rules: [{ id: '0.1', level: 'L1' }, { id: '0.2', level: 'L2' }] });
     expect(compareWithTemplate([], items, true)).toMatchObject({ rows: [{ displayName: 'Contoso Mode', baseline: { label: 'notSet', recommended: 'Enabled; Disabled' } }], counts: { notSet: 1 } });
   });
   it('"Enabled: detail" reads the sub-setting of the same profile', () => {
-    const items = titleItems([rule('1.1', "Ensure 'Contoso Mode' is set to 'Enabled: 10 or more'")], index, CATS);
+    const items = titleItems([rule('0.1', "Ensure 'Contoso Mode' is set to 'Enabled: 10 or more'")], index, CATS);
     const parent = setting('device_mode', 'o1');
     const child = (value: string) => setting('device_mode_size', value, { parentKey: parent.key, options: undefined });
     const label = (value: string) => compareWithTemplate([parent, child(value)], items, true).settings[0].baseline?.label;
