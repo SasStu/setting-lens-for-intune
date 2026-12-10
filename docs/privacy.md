@@ -14,6 +14,7 @@ Setting Lens for Intune is a side panel for Microsoft Edge and Google Chrome tha
 ## What the extension reads
 
 - **Intune and Entra data through Microsoft Graph**, with your own delegated, read-only permissions: the device you have open in the admin center, its primary user, the groups used in assignments, configuration and compliance policies, update policies, apps and their install states, scripts and remediations (their settings and run results, never script bodies or script output), enrollment configurations, and app protection and app configuration policies. All calls are GET requests or read-only report and filter status queries; the extension never creates, changes or deletes anything in your tenant.
+- **Baseline templates of your tenant**: their list for a Windows device, and the content of a template only after you pick it under "Compare with template". For Microsoft's CIS template the names of all Windows settings in Intune are read too. These are Microsoft's templates and setting names, not your data. The comparison happens in your browser.
 - **The address of the admin center tab**, to find the id of the device you have open.
 - **Device pages in Defender and Entra, only if you switch them on** under "Device pages" in the options (each asks your browser for access to that site):
   - Microsoft Defender (`security.microsoft.com`): a script reads one value, the Entra device ID next to "Device AAD id" on a device's Overview tab, and the Defender machine id from the page address. It reads nothing else and does not change the page.
@@ -25,7 +26,7 @@ Setting Lens for Intune is a side panel for Microsoft Edge and Google Chrome tha
 
 - **Sign-in tokens** are held by the Microsoft Authentication Library (MSAL) in the panel's session storage and are gone when the panel closes. Tokens are never written to disk by the extension and never cached elsewhere.
 - **The name of the signed-in account** is kept in the extension's local storage, so that "Sign out" can stop silent sign-in until you sign in again. Sign out removes the tokens from every open panel and from the options page.
-- **A cache in IndexedDB** holds profile settings and setting definitions (refreshed when a profile changes) and the setting category list, kept separately per tenant. "Refresh" in the panel clears it. No tokens are cached.
+- **A cache in IndexedDB** holds profile settings and setting definitions (refreshed when a profile changes), the setting category list, the list of baseline templates and the settings of the templates you picked, kept separately per tenant. "Refresh" in the panel clears it. No tokens are cached.
 - **Settings** you enter in the options page (application id, tenant id or domain, cache hours, background tabs, the included sections) are kept in the browser's extension sync storage. If you use browser sync, the browser syncs them with your browser account like other extension settings. Settings pushed by your organization's policy are read from managed storage.
 - **The panel theme and the admin center mode** are kept in the extension's local storage.
 - **Defender machine ids with their Entra device IDs** (only with Defender device pages on) are kept in the extension's session storage, in memory, until the browser closes.
@@ -40,13 +41,19 @@ Setting Lens for Intune is a side panel for Microsoft Edge and Google Chrome tha
 
 The Export menu writes a report of everything loaded for the device (device, user, group and policy names, settings, assignments and their states), also what the panel's filters hide, unless you tick "Only what the filters show". A downloaded HTML report opens with the search and filters the panel had, but it still holds everything; the search text is in the file too. With "Load ... first" ticked, the assignment sections you have not opened are read from Microsoft Graph before the export, the same reads as opening them. It is written only to your browser's downloads folder or to the clipboard, and only when you choose an export. Secret setting values are always shown as `***`, and script bodies are never part of an export.
 
+With a template picked, the report also holds its name and version, a label per setting and the recommended values. For Microsoft's CIS template it holds the number and level of a recommendation, not its title or text.
+
 ## Secrets
 
-Secret setting values are always shown as `***`. In `.mobileconfig` files, keys named like a password, secret or token and the content of every certificate payload show as `***`; binary data shows as its size.
+Secret setting values are always shown as `***`. In `.mobileconfig` files, keys named like a password, secret or token and the content of every certificate payload show as `***`; binary data shows as its size. Secret values are never compared with a template.
 
 ## Removing data
 
 Closing the panel drops the sign-in tokens. "Sign out" in the options drops them everywhere and stops silent sign-in. "Refresh" clears the cache. Removing the extension removes all of its storage, including the cache and settings.
+
+## CIS
+
+Microsoft's CIS template is read from your tenant; the extension contains no CIS content. Setting Lens for Intune is an independent project. It is not authorized, sponsored or approved by CIS (the Center for Internet Security).
 
 ## Children
 

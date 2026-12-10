@@ -4,6 +4,13 @@ All notable changes to Setting Lens for Intune are listed here. Versions follow 
 
 ## Unreleased
 
+### Compare with template
+
+- "Compare with template" in the Settings tab of a Windows device compares what the Intune profiles configure with a baseline template of the tenant: Microsoft's security baselines and Microsoft's CIS template for Windows 11. Each setting of the template is "Same as template", "Different from template" (with the recommended value), "Not set by Intune" or "Compare manually". It is not a compliance result, and there is no score.
+- A filter group (All, Different, Not set, Compare manually) combines with the chips and the search. "Not set" also lists the settings no profile sets.
+- All exports name the template and version and carry the labels and recommended values; the HTML report has the same filter group. For Microsoft's CIS template they carry number, level and label of a recommendation.
+- The template is read only after you pick it and cached like the rest. No new permission.
+
 ### Export
 
 - An export holds everything that is loaded, whatever the panel filters, also settings and assignments no profile reports (marked "Not reported"). "Only what the filters show" in the Export menu limits all five exports to the current view, as before.

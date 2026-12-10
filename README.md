@@ -38,6 +38,23 @@ Files are named `SettingLens_<device>_<date>` and go to the browser's downloads 
 
 Screenshot description: a narrow panel with the device name, primary user, OS version and last sync at the top, counters for settings, conflicts, errors, not reported and resolution gaps, then a search box, filter chips and the settings tree. A conflicting setting is shown in red with both source profiles and their values underneath.
 
+### Compare with template
+
+On a Windows device, "Compare with template" above the filter chips compares what your Intune profiles configure with one of the active baseline templates in your tenant: Microsoft's security baselines (Windows, Defender for Endpoint, Microsoft 365 Apps, Edge and others) and Microsoft's CIS template for Windows 11. The default is "None"; the choice is not stored and ends when the panel closes.
+
+Each setting of the template gets a label:
+
+- "Same as template".
+- "Different from template", with the recommended value below the configured one. When several profiles set it, each profile has its own label. Different does not mean better or worse.
+- "Not set by Intune": no profile sets it. The filter "Not set" lists these settings in their category; they are not in the counters above.
+- "Compare manually": the template gives no value, or the panel cannot tell for sure.
+
+One filter group (All, Different, Not set, Compare manually) works together with the chips and the search. The exports name the template and version and carry the labels and recommended values.
+
+This is not a compliance result, and there is no score. The panel compares what the profiles configure. It does not read what is set on the device, so a setting that is not set by Intune can still have the recommended value there.
+
+Microsoft's CIS template has no setting ids and no values, only recommendations with a title. The panel reads these titles from your tenant, finds the setting by its name and compares the value in the title. A name that fits several settings or none (Windows services, for example) and a value that is not clear are "Compare manually". The panel shows number and level (L1, L2, BL) of a recommendation; exports carry these and the label, not the title or its value. The extension contains no CIS content. Setting Lens for Intune is an independent project. It is not authorized, sponsored or approved by CIS (the Center for Internet Security).
+
 ### Device pages in Defender and Entra
 
 The panel can also follow a device page in Microsoft Defender (`security.microsoft.com`), the Microsoft Entra admin center (`entra.microsoft.com`) or the Azure portal (`portal.azure.com`). Each portal is off until you switch it on under "Device pages" in the options; the browser then asks once for access to that site. Your organization cannot switch it on for you: the browser grants site access only after a click.
@@ -154,7 +171,7 @@ Extension icons: edit `assets/icons/icon-large.svg` (128 and 48 px) or `icon-sma
 - `dist/extension`: the unpacked extension with the fixed key, not minified, with the `config/local.json` defaults. Load it through `edge://extensions` or `chrome://extensions` (Developer mode, "Load unpacked").
 
 `npm run build:release` writes `dist/release`: the same extension minified, with the fixed key and never with dev defaults. It is what the GitHub Release ships as the `-unpacked.zip`.
-- `dist/preview`: the panel rendered from synthetic fixture data, for layout checks without a tenant (`preview.html?w=320&theme=dark&open=all&tab=settings`; `phase=notSupported` and the other screen names show a message screen; `platform=ios`, `macos`, `android` or `linux` shows that platform's fixture device; `tab=assignments` opens the Assignments tab, `open=all` or `open=apps,scripts` loads and opens assignment sections, `state=needsPermission&section=apps` shows a section asking for its permission, `export=html` shows the HTML export of that state instead of the panel (`export=pdf` as "Save as PDF" prints it, `scope=filtered` only the filtered view), `chips=conflicts,errors` presses filter chips, `menu=1` opens the Export menu, `sections=apps,scripts` includes only those optional sections as if the options turned the others off).
+- `dist/preview`: the panel rendered from synthetic fixture data, for layout checks without a tenant (`preview.html?w=320&theme=dark&open=all&tab=settings`; `phase=notSupported` and the other screen names show a message screen; `platform=ios`, `macos`, `android` or `linux` shows that platform's fixture device; `tab=assignments` opens the Assignments tab, `open=all` or `open=apps,scripts` loads and opens assignment sections, `state=needsPermission&section=apps` shows a section asking for its permission, `export=html` shows the HTML export of that state instead of the panel (`export=pdf` as "Save as PDF" prints it, `scope=filtered` only the filtered view), `chips=conflicts,errors` presses filter chips, `template=1` picks an invented template (`template=audit` an invented audit template, `baseline=different`, `notSet` or `manual` its filter), `menu=1` opens the Export menu, `sections=apps,scripts` includes only those optional sections as if the options turned the others off).
 
 For development, put your own app registration in `config/local.json` (git-ignored). The dev build uses it as the options defaults:
 
@@ -199,6 +216,7 @@ The full privacy policy is in [docs/privacy.md](docs/privacy.md) and online at h
 - Per-setting status: when Intune's per-setting report has no row for a setting (for example a profile that is not applicable to the device, or a `.mobileconfig` key), the setting shows the profile's status with a dashed PROFILE badge. Linux and Apple declarative settings, and Android Settings Catalog profiles (they apply to corporate-owned devices; only a personally owned work profile device was checked), have not been checked on a real device yet.
 - Admin center links are verified for Android Enterprise Settings Catalog profiles and the personally owned work profile device restrictions and Wi-Fi templates. Other Android templates, macOS preference files, iOS VPN and macOS software update profiles have no link yet; their names show as text.
 - No comparison between devices, no snapshots.
+- "Compare with template" is for Windows devices and the templates in your tenant. The STIG audit template is not in the list, and you cannot add a baseline of your own. A setting of an Administrative Templates, legacy or custom profile is compared when the panel shows it together with the Settings Catalog setting, and is "Compare manually" when only its name or OMA-URI matches. If such a profile uses another name, the template's setting shows as "Not set by Intune".
 - Enrollment shows what wins now, not what applied when the device enrolled. Enrollment configuration types other than those listed under Enrollment above are not shown.
 - Linux has no apps or app protection; its scripts are Settings Catalog script profiles.
 - App install states come from the primary user's view of the device: a device without a primary user shows its apps as not reported, and install errors carry no error code.

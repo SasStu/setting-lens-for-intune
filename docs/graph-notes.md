@@ -109,6 +109,16 @@ Per-setting reports:
 
 Status integers (`PolicyStatus`, `SettingStatus`, the same in every report): `1` Not applicable, `2` Succeeded, `5` Error. Empty means not reported.
 
+## Baseline templates
+
+Behind "Compare with template". All calls are GET and need only `DeviceManagementConfiguration.Read.All`.
+
+- `deviceManagement/configurationPolicyTemplates?$filter=templateFamily eq 'baseline' and lifecycleState eq 'active'` lists the active baselines. `technologies` tells the kinds apart: Microsoft's security baselines have `mdm`, the audit templates `extensibility`. All are for Windows; baselines for HoloLens and Windows 365 are in the same list.
+- `configurationPolicyTemplates/{id}/settingTemplates?$expand=settingDefinitions` has the recommended values: `choiceSettingValueTemplate.defaultValue.settingDefinitionOptionId` with `children`, `simpleSettingValueTemplate.defaultValue.constantValue`, and the collection forms. Group templates have `groupSettingCollectionValueTemplate[].children`. The same child ids can occur in more than one entry of a group. `settingTemplateCount` of the template says how many settings to expect.
+- In an audit template every setting is a choice whose option only says how often the check runs. The recommendation is in `settingInstanceTemplate.auditRuleInformation.auditRuleMetadata`: `ruleId` (with the level in front), `ruleName` (the title) and `ruleSeverity` (the level). There is no setting id and no value.
+- `configurationSettings` with `$select` and `$top=25000` returns all Windows settings (about 15,400) in one answer. With `$top=1000` it returns 1,000 and no next link, so the panel also asks for `$count` and refuses a shorter list. Without `$select` the answer is far too large.
+- `rootDefinitionId` of a sub-setting is the id of the setting it belongs to; a top-level setting has its own id there.
+
 ## Assignment filters
 
 - `getAssignmentFiltersStatusDetails` answers 200 for profiles, apps and remediations, but may return empty `evalutionSummaries` (spelled that way) for a device, for example one that has not synced for a long time. The filter result is then unknown, and an assignment that depends on it resolves as Uncertain.

@@ -31,6 +31,9 @@ Settings
 - Conflicts between profiles are shown in red with both sources and their values.
 - An Issues tab collects conflicts, errors, settings that are not reported and profiles that Intune reports although their assignments do not target the device.
 
+Compare with template (Windows)
+- Pick a Microsoft security baseline from your tenant and see which settings your profiles set the same, set differently or do not set, with the recommended value. It compares what Intune configures and is not a compliance result.
+
 Assignments
 - Configuration profiles, compliance policies with their state, update policies, apps with their install state, scripts and remediations with their last result, enrollment configurations (with the winner by priority) and app protection and app configuration policies.
 - "Open in Intune" links for each item where available.
