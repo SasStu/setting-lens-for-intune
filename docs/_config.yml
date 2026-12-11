@@ -2,4 +2,4 @@ title: Setting Lens for Intune
 url: https://settinglens.sastu-insights.com
 description: Search any Intune setting on a device and see which profiles set it, plus every assignment the device gets.
 theme: jekyll-theme-primer
-exclude: [store-listing.md, examples/SettingLens_CONTOSO-PC-001_example.md]
+exclude: [store-listing.md, examples/SettingLens_CONTOSO-PC-001_example.md, examples/SettingLens_CONTOSO-PC-001_template-comparison_example.md]

@@ -1,8 +1,9 @@
 // npm run examples: example exports (HTML, Markdown, PDF) in docs/examples, made by the export code from the synthetic
 // contoso.test fixture device (the same data as the preview page and the store screenshots); never from a real tenant.
-// The PDF is printed by headless Edge or Chrome (set BROWSER to the executable to pick one) with a throwaway profile.
+// Two sets: the whole device, and "Only the template comparison" with an invented template (src/dev/template.ts).
+// The PDFs are printed by headless Edge or Chrome (set BROWSER to the executable to pick one) with a throwaway profile.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -10,7 +11,7 @@ import { build } from 'esbuild';
 
 const root = join(import.meta.dirname, '..');
 const out = process.env.EXAMPLES_OUT ?? join(root, 'docs', 'examples');
-const NAME = 'SettingLens_CONTOSO-PC-001_example';
+const NAMES = { device: 'SettingLens_CONTOSO-PC-001_example', comparison: 'SettingLens_CONTOSO-PC-001_template-comparison_example' };
 
 // The same text on every machine: the export formats dates with toLocaleString, so use US English in UTC.
 process.env.TZ = 'UTC';
@@ -24,16 +25,17 @@ import { SOURCES } from './assign/registry';
 import { loadSection, SECTIONS } from './assign/sections';
 import { fixtureContext, fixtureGraph } from './dev/assignments';
 import { fixtureRaw } from './dev/fixture';
+import { exampleRaw, exampleTemplate, exampleTemplateItems } from './dev/template';
 import { buildModel } from './core/model';
 import { initialState } from './panel/state';
 import { toHtml } from './export/html';
 import { toMarkdown } from './export/markdown';
 import { buildReport, openingFilter } from './export/report';
 
-export async function examples() {
+async function ready(raw) {
   const state = initialState();
   state.phase = 'ready';
-  state.model = await buildModel(await fixtureRaw({ legacy: true }));
+  state.model = await buildModel(raw);
   state.loadedAt = state.model.collectedAt;
   const ctx = fixtureContext(fixtureGraph().graph, 'windows');
   for (const x of SECTIONS) {
@@ -45,8 +47,18 @@ export async function examples() {
       if (it.more && src.more) state.more.set(x.id + ':' + it.id, await src.more(ctx, it));
     }
   }
-  const report = buildReport(state, new Date(new Date(state.loadedAt).getTime() + 60000), 'all');
-  return { html: toHtml(report, openingFilter(state, 'all', 'html')), pdf: toHtml(report, openingFilter(state, 'all', 'pdf')), markdown: toMarkdown(report) };
+  return state;
+}
+function exported(state, only) {
+  const report = buildReport(state, new Date(new Date(state.loadedAt).getTime() + 60000), 'all', only);
+  return { html: toHtml(report, openingFilter(state, 'all', 'html', only)), pdf: toHtml(report, openingFilter(state, 'all', 'pdf', only)), markdown: toMarkdown(report) };
+}
+export async function examples() {
+  const raw = await fixtureRaw({ legacy: true });
+  const more = await exampleRaw(raw);
+  const compared = await ready(more);
+  compared.template = { list: [exampleTemplate], picked: exampleTemplate.id, items: exampleTemplateItems(more.categories), message: '' };
+  return { device: exported(await ready(raw), false), comparison: exported(compared, true) };
 }
 `;
 
@@ -59,12 +71,14 @@ try {
   const mod = join(tmp, 'examples.mjs');
   writeFileSync(mod, bundle.outputFiles[0].text);
   const { examples } = await import(pathToFileURL(mod).href);
-  const { html, pdf, markdown } = await examples();
+  const made = await examples();
 
   mkdirSync(out, { recursive: true });
-  writeFileSync(join(out, `${NAME}.html`), html);
-  writeFileSync(join(out, `${NAME}.md`), markdown);
-  console.log(`wrote ${NAME}.html and ${NAME}.md`);
+  for (const [kind, name] of Object.entries(NAMES)) {
+    writeFileSync(join(out, `${name}.html`), made[kind].html);
+    writeFileSync(join(out, `${name}.md`), made[kind].markdown);
+    console.log(`wrote ${name}.html and ${name}.md`);
+  }
 
   const browser = [
     process.env.BROWSER,
@@ -77,11 +91,17 @@ try {
   ].find((p) => p && existsSync(p));
   if (!browser) throw new Error('No Edge or Chrome found for the PDF: set BROWSER to the browser executable');
   // As "Save as PDF" in the panel prints it: every node open.
-  const printable = join(tmp, 'print.html');
-  writeFileSync(printable, pdf.replace(/<details(?![^>]*\bopen\b)/g, '<details open'));
-  execFileSync(browser, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', `--user-data-dir=${join(tmp, 'profile')}`,
-    '--no-pdf-header-footer', '--virtual-time-budget=5000', `--print-to-pdf=${join(out, `${NAME}.pdf`)}`, pathToFileURL(printable).href], { stdio: 'ignore' });
-  console.log(`wrote ${NAME}.pdf`);
+  for (const [kind, name] of Object.entries(NAMES)) {
+    const printable = join(tmp, `${kind}.html`);
+    const printed = join(tmp, `${kind}.pdf`);
+    writeFileSync(printable, made[kind].pdf.replace(/<details(?![^>]*\bopen\b)/g, '<details open'));
+    execFileSync(browser, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', `--user-data-dir=${join(tmp, 'profile')}`,
+      '--no-pdf-header-footer', '--virtual-time-budget=5000', `--print-to-pdf=${printed}`, pathToFileURL(printable).href], { stdio: 'ignore' });
+    // Edge can hand the work to another process and exit before anything is written.
+    if (!existsSync(printed)) throw new Error(`the browser wrote no ${name}.pdf: try another one with BROWSER`);
+    copyFileSync(printed, join(out, `${name}.pdf`));
+    console.log(`wrote ${name}.pdf`);
+  }
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }
