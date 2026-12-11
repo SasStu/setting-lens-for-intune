@@ -31,6 +31,12 @@ What an export of the synthetic Contoso test device looks like. It holds everyth
 - [PDF](examples/SettingLens_CONTOSO-PC-001_example.pdf){:target="_blank" rel="noopener"}
 - [Markdown](https://github.com/SasStu/setting-lens-for-intune/blob/main/docs/examples/SettingLens_CONTOSO-PC-001_example.md){:target="_blank" rel="noopener"}, shown on GitHub, which renders the tables
 
+From version 0.11, "Only the template comparison" exports just the settings of the template you compare with. Here the same test device, with two more made-up profiles, is compared with a made-up template. Its recommended values are not advice:
+
+- [HTML](examples/SettingLens_CONTOSO-PC-001_template-comparison_example.html){:target="_blank" rel="noopener"}: every setting of the template with its label, and filter chips for "Different", "Not set" and "Compare manually"
+- [PDF](examples/SettingLens_CONTOSO-PC-001_template-comparison_example.pdf){:target="_blank" rel="noopener"}
+- [Markdown](https://github.com/SasStu/setting-lens-for-intune/blob/main/docs/examples/SettingLens_CONTOSO-PC-001_template-comparison_example.md){:target="_blank" rel="noopener"}, shown on GitHub
+
 ## More
 
 - [README on GitHub](https://github.com/SasStu/setting-lens-for-intune#readme): what the panel shows, setup, permissions and limits

@@ -35,7 +35,7 @@ The exports:
 - "Save as PDF" opens the report on an extension page with the browser's print dialog, where "Save as PDF" is a destination. It prints everything, opened; pages break before Settings, Assignments and Issues, and states print as text as well as color.
 - "Copy as Markdown" puts the same report on the clipboard, and "Copy settings as CSV" the settings.
 
-Files are named `SettingLens_<device>_<date>` and go to the browser's downloads folder. [docs/examples](docs/examples) has an HTML, Markdown and PDF export of the synthetic Contoso test device.
+Files are named `SettingLens_<device>_<date>` and go to the browser's downloads folder. [docs/examples](docs/examples) has an HTML, Markdown and PDF export of the synthetic Contoso test device, and the same three of "Only the template comparison" with a made-up template.
 
 Screenshot description: a narrow panel with the device name, primary user, OS version and last sync at the top, counters for settings, conflicts, errors, not reported and resolution gaps, then a search box, filter chips and the settings tree. A conflicting setting is shown in red with both source profiles and their values underneath.
 
@@ -184,7 +184,7 @@ For development, put your own app registration in `config/local.json` (git-ignor
 
 `npm run screenshots` (after `npm run build`) writes the store screenshots in `docs/store-screenshots/` from the preview page with headless Edge or Chrome.
 
-`npm run examples` regenerates the example exports in `docs/examples/` from the fixtures (the PDF with headless Edge or Chrome).
+`npm run examples` regenerates the example exports in `docs/examples/`, the whole device and the template comparison, from the fixtures (the PDFs with headless Edge or Chrome; set `BROWSER` to pick one).
 
 Tests use only synthetic data (`contoso.test`). Never commit tenant data, recorded responses or screenshots of a real tenant.
 
