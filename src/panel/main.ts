@@ -110,10 +110,10 @@ async function main(): Promise<void> {
     const ok = () => mine === refRun && state.reference === r;
     refLoads.set(id, loadSection(r.sections, src, { ...contextFromRaw(r.raw, graph, cache), graph: guard(graphFor(src.scopes), ok) }, draw, ok));
   };
-  /** The reference was chosen: its sections that are open on the open device load for it too. */
+  /** The reference was chosen: the sections open or loaded on the open device load for it too. */
   const startReferenceSections = () => {
     if (state.compareWith !== 'reference') return;
-    for (const id of state.openSections) startReferenceSection(id);
+    for (const s of shownSections(state.off)) if (state.openSections.has(s.id) || state.sections[s.id].phase !== 'idle') startReferenceSection(s.id);
   };
   const findItem = (section: SectionId, id: string) => state.sections[section].data?.items.find((x) => x.id === id);
   /** Reads an opened item's `more` detail once (app dependencies and supersedence). */
@@ -276,6 +276,7 @@ async function main(): Promise<void> {
       const open = state.openSections.has(id);
       if (open && only !== 'open') state.openSections.delete(id); else state.openSections.add(id);
       if (!open && state.sections[id].phase === 'idle') startSection(id);
+      else if (!open && state.compareWith === 'reference') startReferenceSection(id);
       draw();
     },
     retrySection: (id) => startSection(id),

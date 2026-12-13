@@ -17,7 +17,11 @@ import { missingSections } from '../export/run';
 import type { Actions, ExportKind, Tab, ViewState } from './state';
 import { THEME_LABEL } from './theme';
 import { activeFilter, hasTemplates, pickedTemplate, settingsTree, templateName, templateReady } from './template';
-import { BASELINE_CHIP, BASELINE_LABEL, type BaselineChip, CHIP_LABEL, type ChipKey, COMPARE_NOTE, countsLine, matchText, formatErrorCode, issueLists, RESOLUTION_LABEL, statusLabel, TYPE_LABEL, when } from './labels';
+import { canPin, comparingReference, otherUser, referenceChoice, sectionComparison } from './reference';
+import type { DeviceComparison } from '../core/device';
+import type { DeviceChip } from './labels';
+import type { ItemMatch } from '../assign/compare';
+import { BASELINE_CHIP, BASELINE_LABEL, type BaselineChip, CHIP_LABEL, type ChipKey, COMPARE_NOTE, countsLine, DEVICE_CHIP, DEVICE_LABEL, DEVICE_NOTE, deviceCountsLine, deviceMatchText, itemMatchText, matchText, formatErrorCode, issueLists, RESOLUTION_LABEL, statusLabel, TYPE_LABEL, when } from './labels';
 
 export { statusLabel, formatErrorCode } from './labels';
 
@@ -137,17 +141,20 @@ function ready(state: ViewState, m: Model, a: Actions): Node[] {
   const counter = (label: string, n: number, aria: string, tone: '' | 'err' | 'warn', onclick: () => void, title?: string) =>
     h('button', { class: `counter${tone && n > 0 ? ` ${tone}` : ''}`, 'aria-label': aria, onclick, ...(title ? { title } : {}) },
       h('span', { class: 'n' }, String(n)), h('span', { class: 'label' }, label));
+  const isReference = referenceChoice(state) === 'isReference';
   const header = h('header', { class: 'head' },
     h('div', { class: 'title' },
       h('div', { class: 'device-tile', 'aria-hidden': 'true' }, icon('device', 20)),
-      h('div', { class: 'title-text' }, h('h1', {}, m.device.name), h('p', { class: 'os' }, osLine(m))),
+      h('div', { class: 'title-text' }, h('h1', {}, m.device.name), h('p', { class: 'os' }, osLine(m), isReference ? h('span', { class: 'tag' }, 'Reference device') : null)),
       ...tools(state, a, true)),
     h('p', { class: 'meta' },
       h('span', { class: 'meta-item' }, icon('person', 14), m.user?.upn ?? 'No primary user'),
       h('span', { class: 'meta-item' }, `Last sync ${when(m.device.lastSync)}`),
       h('button', { id: 'open-device', class: 'link meta-item', onclick: () => a.openDevice(m.device.id) }, 'Open in Intune', icon('external', 12)),
       m.device.entraId ? h('button', { id: 'open-entra', class: 'link meta-item', onclick: () => a.openEntra(m.device.entraId as string) }, 'Open in Entra', icon('external', 12)) : null,
-      state.defenderMachineId ? h('button', { id: 'open-defender', class: 'link meta-item', onclick: () => a.openDefender(state.defenderMachineId as string) }, 'Open in Defender', icon('external', 12)) : null),
+      state.defenderMachineId ? h('button', { id: 'open-defender', class: 'link meta-item', onclick: () => a.openDefender(state.defenderMachineId as string) }, 'Open in Defender', icon('external', 12)) : null,
+      // Once the device has fully loaded: per-setting status and the sections that load with it.
+      isReference ? null : h('button', { id: 'pin', class: 'link meta-item', disabled: !canPin(state), title: 'Compare other devices with this one while the panel is open', onclick: () => a.pinReference() }, 'Use as reference')),
     h('div', { class: 'counters' },
       counter('Settings', counts.settings, `${counts.settings} settings, show all`, '', only({})),
       counter('Conflicts', counts.conflicts, `${counts.conflicts} conflicts, show only these`, 'err', only({ conflicts: true })),
@@ -178,7 +185,7 @@ function ready(state: ViewState, m: Model, a: Actions): Node[] {
       h('button', { id: `tab-${t}`, role: 'tab', 'aria-selected': String(state.tab === t), onclick: () => a.setTab(t) }, TAB_LABEL[t], tabExtra[t])));
   const body = state.tab === 'settings' ? settingsTab(state, m, a) : state.tab === 'assignments' ? assignmentsTab(state, m, a) : issuesTab(state, m, a);
   // Only the tab content scrolls; the device header and the tabs stay in view.
-  return [h('div', { class: 'top' }, header, tabs), body];
+  return [h('div', { class: 'top' }, referenceBar(state, a), header, tabs), body];
 }
 
 /** What is still loading (per-setting status, sections), with a spinner so a partial view is easy to tell apart. */
@@ -189,28 +196,65 @@ function loadingLine(state: ViewState): HTMLElement | null {
   return h('p', { class: 'progress', role: 'status' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), parts.join('. '));
 }
 
-/** "Compare with template": the picker, and once the template is there the count line and its filter group. */
-function templatePicker(state: ViewState, compared: Comparison | null, a: Actions): (HTMLElement | null)[] {
-  if (!hasTemplates(state.model)) return [];
+/** The pinned reference device: a slim bar above the device header, on every tab. */
+function referenceBar(state: ViewState, a: Actions): HTMLElement | null {
+  const r = state.reference;
+  if (!r) return null;
+  const name = r.model.device.name;
+  return h('div', { id: 'reference', class: 'reference', role: 'status' },
+    h('span', { class: 'reference-name' }, r.loading ? `Reloading the reference device ${name}` : `Reference: ${name}, loaded ${when(r.loadedAt)}`),
+    h('button', { id: 'reference-reload', class: 'link', disabled: r.loading, onclick: () => a.reloadReference() }, 'Reload'),
+    h('button', { id: 'reference-unpin', class: 'link', onclick: () => a.unpinReference() }, 'Unpin'),
+    r.message ? h('p', { class: 'warn' }, r.message) : null);
+}
+
+/** The value of the "Compare with" entry for the reference device. */
+const REFERENCE_VALUE = 'reference';
+
+/**
+ * "Compare with": None, the templates (Windows) and the pinned reference device. Once something is compared, its count
+ * line and its filter group. Reads "Compare with template" while nothing is pinned, as before.
+ */
+function templatePicker(state: ViewState, compared: Comparison | null, device: DeviceComparison | null, a: Actions): (HTMLElement | null)[] {
+  const choice = referenceChoice(state);
+  const r = state.reference;
+  const platformNote = r && choice === 'otherPlatform'
+    ? h('p', { id: 'reference-platform', class: 'note' }, `The reference device is a ${platformById(r.model.platform ?? 'windows').label} device; only devices of the same platform can be compared.`)
+    : null;
+  const templates = hasTemplates(state.model);
+  const offer = choice === 'ready';
+  if (!templates && !offer) return [platformNote];
   const { list, picked, items, message } = state.template;
-  const option = (value: string, label: string) => h('option', { value, selected: value === (picked ?? '') }, label);
-  const loading = message ? '' : !list ? 'Loading the templates' : picked && !items ? 'Loading the template' : '';
+  const value = comparingReference(state) ? REFERENCE_VALUE : picked ?? '';
+  const option = (v: string, label: string) => h('option', { value: v, selected: v === value }, label);
+  const templateOptions = templates ? (list ?? []).map((t) => option(t.id, templateName(t))) : [];
+  const onTemplate = templates && !comparingReference(state);
+  const loading = !onTemplate || message ? '' : !list ? 'Loading the templates' : picked && !items ? 'Loading the template' : '';
   const chip = (key: BaselineChip) => h('button', {
     id: `baseline-${key}`, class: 'chip', 'data-baseline': key, 'aria-pressed': String(state.filter.baseline === key), onclick: () => a.setFilter({ baseline: key }),
   }, key === 'all' || !compared ? BASELINE_CHIP[key] : `${BASELINE_CHIP[key]} · ${compared.counts[key]}`);
+  const deviceChip = (key: DeviceChip) => h('button', {
+    id: `device-${key}`, class: 'chip', 'data-device': key, 'aria-pressed': String(state.filter.device === key), onclick: () => a.setFilter({ device: key }),
+  }, key === 'all' || !device ? DEVICE_CHIP[key] : `${DEVICE_CHIP[key]} · ${device.counts[key]}`);
+  const pick = (v: string) => (v === REFERENCE_VALUE ? a.pickReference() : a.pickTemplate(v || null));
   return [
     h('div', { class: 'template' },
-      h('label', { for: 'template' }, 'Compare with template'),
-      h('select', { id: 'template', disabled: !list, onchange: (e: Event) => a.pickTemplate((e.target as HTMLSelectElement).value || null) },
-        option('', 'None'), ...(list ?? []).map((t) => option(t.id, templateName(t))))),
-    message || loading ? h('p', { id: 'template-state', class: message ? 'warn' : 'note', role: 'status' }, message || loading) : null,
+      h('label', { for: 'template' }, r ? 'Compare with' : 'Compare with template'),
+      h('select', { id: 'template', disabled: !list && !offer, onchange: (e: Event) => pick((e.target as HTMLSelectElement).value) },
+        option('', 'None'),
+        ...(r && templateOptions.length > 0 ? [h('optgroup', { label: 'Templates' }, ...templateOptions)] : templateOptions),
+        offer && r ? option(REFERENCE_VALUE, `Reference device: ${r.model.device.name}`) : null)),
+    platformNote,
+    onTemplate && (message || loading) ? h('p', { id: 'template-state', class: message ? 'warn' : 'note', role: 'status' }, message || loading) : null,
+    device ? h('p', { class: 'note compared' }, `${deviceCountsLine(device.counts)} ${DEVICE_NOTE}${otherUser(state) ? ' The two devices have different primary users, so user settings can differ for that alone.' : ''}`) : null,
+    device ? h('div', { class: 'chips', role: 'group', 'aria-label': 'Device comparison' }, ...(Object.keys(DEVICE_CHIP) as DeviceChip[]).map(deviceChip)) : null,
     compared ? h('p', { class: 'note compared' }, `${countsLine(compared.counts)} ${COMPARE_NOTE}`) : null,
     compared ? h('div', { class: 'chips', role: 'group', 'aria-label': 'Template comparison' }, ...(Object.keys(BASELINE_CHIP) as BaselineChip[]).map(chip)) : null,
   ];
 }
 
 function settingsTab(state: ViewState, m: Model, a: Actions): HTMLElement {
-  const { roots, compared } = settingsTree(state, m.settings);
+  const { roots, compared, device } = settingsTree(state, m.settings);
   const firstTemplate = roots.find((r) => TEMPLATE_ROOTS.includes(r.name) && !ASSIGNMENT_ROOTS.includes(r.name));
   const firstAssignment = roots.find((r) => ASSIGNMENT_ROOTS.includes(r.name));
   const open = isFiltering(activeFilter(state));
@@ -231,7 +275,8 @@ function settingsTab(state: ViewState, m: Model, a: Actions): HTMLElement {
       id: 'search', type: 'search', placeholder: 'Search settings, values, profiles', 'aria-label': 'Search settings, values, profiles',
       value: state.filter.query, oninput: (e: Event) => a.setFilter({ query: (e.target as HTMLInputElement).value }),
     })),
-    ...templatePicker(state, compared, a),
+    ...templatePicker(state, compared, device, a),
+    referenceChoice(state) === 'isReference' ? h('p', { id: 'is-reference', class: 'note' }, 'This is the reference device.') : null,
     h('div', { class: 'chips' }, ...(Object.keys(CHIP_LABEL) as ChipKey[]).map(chip)),
     h('div', { class: 'toolbar' },
       h('button', { id: 'expand-all', class: 'tool', onclick: () => a.expandAll() }, 'Expand all'),
@@ -306,17 +351,18 @@ function settingNode(n: TreeSetting, state: ViewState, a: Actions, pad = false):
   const id = `${n.alias ? 'alias' : 'set'}:${s.key}`;
   const elsewhere = n.alias ? s.categoryPath : s.alsoUnder;
   const isOpen = state.expanded.has(id);
-  return h('li', { role: 'treeitem', 'aria-expanded': String(isOpen), 'data-key': s.key },
-    h('button', { id: domId('b', id), class: `row set${s.outcome === 'Conflict' ? ' conflict' : ''}`, 'aria-describedby': s.baseline ? domId('m', id) : undefined, onclick: () => a.toggle(id) },
+  return h('li', { role: 'treeitem', 'aria-expanded': String(isOpen), 'data-key': s.key, class: s.referenceRow ? 'reference-row' : undefined },
+    h('button', { id: domId('b', id), class: `row set${s.outcome === 'Conflict' ? ' conflict' : ''}`, 'aria-describedby': s.baseline || s.device ? domId('m', id) : undefined, onclick: () => a.toggle(id) },
       // A setting with children (a nested dictionary, the items of an array) shows that it opens, like a category.
       n.children.length > 0 ? h('span', { class: 'twisty', 'aria-hidden': 'true' }, icon(isOpen ? 'chevronDown' : 'chevronRight'))
         : pad ? h('span', { class: 'twisty', 'aria-hidden': 'true' }) : null,
       h('span', { class: 'name' }, s.displayName),
       h('span', { class: 'value', title: s.effectiveValue }, s.effectiveValue),
       s.scope === 'user' ? h('span', { class: 'scope' }, 'User') : null,
-      s.templateRow ? null : badge(s.reported, s.reportedFrom)),
+      s.templateRow ? null : s.referenceRow ? h('span', { class: 'tag' }, 'From the reference device') : badge(s.reported, s.reportedFrom)),
     // Below the row, so a long recommended value has the full width.
-    s.baseline ? h('p', { id: domId('m', id), class: `match ${s.baseline.label}` }, matchText(s.baseline)) : null,
+    s.baseline ? h('p', { id: domId('m', id), class: `match ${s.baseline.label}` }, matchText(s.baseline))
+      : s.device ? h('p', { id: domId('m', id), class: `match device-${s.device.label}` }, deviceMatchText(s.device)) : null,
     isOpen && elsewhere ? h('p', { class: 'note' }, `Also listed under ${elsewhere.join(' > ')}.`) : null,
     isOpen && s.sources.length > 0 ? h('div', { class: 'sources' }, ...s.sources.map((src, i) => sourceBlock(src, state.model?.profiles.find((p) => p.id === src.profileId), state, a, s.sources.length > 1 ? s.baseline?.sources[i] : null))) : null,
     isOpen && n.children.length > 0 ? h('ul', { role: 'group' }, ...n.children.map((c) => settingNode(c, state, a, opensAny(n.children)))) : null);
@@ -381,9 +427,22 @@ function assignmentsTab(state: ViewState, m: Model, a: Actions): HTMLElement {
     ...shownSections(state.off).map((s) => sectionBlock(s, state, m, a, { ...pf, showNotReported: show })));
 }
 
+/** The label of a profile or entry compared with the reference device, and for Different and Not compared the reason. */
+const deviceBadge = (match: ItemMatch | undefined) => (match ? h('span', { class: `bdg device-${match.label}` }, DEVICE_LABEL[match.label]) : null);
+const deviceLine = (match: ItemMatch | undefined) =>
+  (match && (match.label === 'different' || match.label === 'notCompared') ? h('p', { class: `match device-${match.label}` }, itemMatchText(match)) : null);
+/** A profile or entry only the reference device has: listed after this device's, not clickable. */
+const referenceItem = (name: string, type: string, match: ItemMatch | undefined) => h('li', { class: 'reference-row' },
+  h('div', { class: 'row prof' }, h('span', { class: 'name' }, name), h('span', { class: 'type bdg na' }, type), h('span', { class: 'tag' }, 'From the reference device'), deviceBadge(match)),
+  deviceLine(match));
+
 function sectionBlock(s: SectionInfo, state: ViewState, m: Model, a: Actions, f: ItemFilter): HTMLElement {
   const open = state.openSections.has(s.id);
   const st = state.sections[s.id];
+  const cmp = sectionComparison(state, s.id);
+  const refProfiles = cmp?.profiles ? filterProfiles(cmp.profiles.onlyA, f).map((p) => referenceItem(p.name, TYPE_LABEL[p.type], cmp.profiles?.matches.get(`ref:${p.id}`))) : [];
+  const refItems = cmp?.items && st.phase === 'ready' ? filterItems(cmp.items.onlyA, f).map((it) => referenceItem(it.name, it.typeLabel, cmp.items?.matches.get(`ref:${it.id}`))) : [];
+  const profileMatch = (p: Profile) => cmp?.profiles?.matches.get(p.id);
   const profiles = s.id === 'configuration' ? m.profiles.filter((p) => !isUpdateProfile(p)) : s.id === 'updates' ? m.profiles.filter(isUpdateProfile) : null;
   const shown = profiles ? filterProfiles(profiles, f) : [];
   const items = profiles ? [] : filterItems(st.data?.items ?? [], f);
@@ -397,11 +456,13 @@ function sectionBlock(s: SectionInfo, state: ViewState, m: Model, a: Actions, f:
     : st.phase === 'ready' ? String(items.length + scriptProfiles.length) : null;
   const head = h('button', { id: `sec-${s.id}`, class: 'row sec', 'aria-expanded': String(open), onclick: () => a.openSection(s.id) },
     h('span', { class: 'name' }, s.title),
+    cmp?.referenceLoading && st.phase === 'ready' ? h('span', { class: 'meta' }, 'Loading for the reference device') : null,
     count !== null ? h('span', { class: 'bdg na' }, count) : h('span', { class: 'meta' }, st.phase === 'loading' ? st.progress || 'Loading' : PHASE_HINT[st.phase]));
   let body: Node | null = null;
-  const scriptList = scriptProfiles.length > 0 ? h('ul', { class: 'list' }, ...scriptProfiles.map((p) => profileItem(p, state, m, a))) : null;
+  const scriptList = scriptProfiles.length + refProfiles.length > 0 && s.id === 'scripts'
+    ? h('ul', { class: 'list' }, ...scriptProfiles.map((p) => profileItem(p, state, m, a, profileMatch(p))), ...refProfiles) : null;
   if (open && profiles) {
-    body = h('div', { class: 'sec-body' }, shown.length > 0 ? h('ul', { class: 'list' }, ...shown.map((p) => profileItem(p, state, m, a))) : h('p', { class: 'empty' }, 'No profiles match.'));
+    body = h('div', { class: 'sec-body' }, shown.length + refProfiles.length > 0 ? h('ul', { class: 'list' }, ...shown.map((p) => profileItem(p, state, m, a, profileMatch(p))), ...refProfiles) : h('p', { class: 'empty' }, 'No profiles match.'));
   } else if (open && uncovered) {
     body = h('div', { class: 'sec-body' }, scriptList ?? h('p', { class: 'note' }, `No ${s.title.toLowerCase()} for ${platformById(platform).label} devices.`));
   } else if (open) {
@@ -417,13 +478,14 @@ function sectionBlock(s: SectionInfo, state: ViewState, m: Model, a: Actions, f:
         data.note ? h('p', { class: 'note' }, data.note) : null,
         data.incomplete.length > 0 ? h('details', { class: 'incomplete' }, h('summary', {}, `Incomplete data (${data.incomplete.length})`), h('ul', {}, ...data.incomplete.map((t) => h('li', {}, t)))) : null,
         scriptList,
-        items.length > 0 ? h('ul', { class: 'list' }, ...items.map((it) => itemRow(it, state, a))) : scriptList ? null : h('p', { class: 'empty' }, 'Nothing assigned matches.'));
+        items.length + refItems.length > 0 ? h('ul', { class: 'list' }, ...items.map((it) => itemRow(it, state, a, cmp?.items?.matches.get(it.id))), ...refItems)
+          : scriptList ? null : h('p', { class: 'empty' }, 'Nothing assigned matches.'));
     }
   }
   return h('section', { class: 'asec', 'data-section': s.id }, head, body);
 }
 
-function itemRow(it: AssignmentItem, state: ViewState, a: Actions): HTMLElement {
+function itemRow(it: AssignmentItem, state: ViewState, a: Actions, match?: ItemMatch): HTMLElement {
   const id = `item:${it.section}:${it.id}`;
   const isOpen = state.expanded.has(id);
   return h('li', { 'aria-expanded': String(isOpen) },
@@ -432,7 +494,9 @@ function itemRow(it: AssignmentItem, state: ViewState, a: Actions): HTMLElement 
       h('span', { class: 'type bdg na' }, it.typeLabel),
       it.intent ? h('span', { class: 'bdg na' }, it.intent) : null,
       h('span', { class: it.gap ? 'warn' : 'res' }, RESOLUTION_LABEL[it.resolution] ?? it.resolution),
-      pill(it.state)),
+      pill(it.state),
+      deviceBadge(match)),
+    deviceLine(match),
     isOpen
       ? h('div', { class: 'detail' },
         h('p', {}, it.reason),
@@ -458,7 +522,7 @@ function moreRows(it: AssignmentItem, state: ViewState): HTMLElement | null {
   return h('ul', { class: 'mini' }, ...rows.map((d) => h('li', {}, `${d.name}: ${d.value}`)));
 }
 
-function profileItem(p: Profile, state: ViewState, m: Model, a: Actions): HTMLElement {
+function profileItem(p: Profile, state: ViewState, m: Model, a: Actions, match?: ItemMatch): HTMLElement {
   const id = `prof:${p.id}`;
   const isOpen = state.expanded.has(id);
   const worst = worstStatus(p.reported.map((r) => r.status));
@@ -468,7 +532,9 @@ function profileItem(p: Profile, state: ViewState, m: Model, a: Actions): HTMLEl
       h('span', { class: 'name' }, p.name),
       h('span', { class: 'type bdg na' }, TYPE_LABEL[p.type]),
       h('span', { class: p.resolutionGap ? 'warn' : 'res' }, RESOLUTION_LABEL[p.resolution] ?? p.resolution),
-      badge(worst)),
+      badge(worst),
+      deviceBadge(match)),
+    deviceLine(match),
     isOpen
       ? h('div', { class: 'detail' },
         h('p', {}, p.reason),

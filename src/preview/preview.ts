@@ -12,7 +12,9 @@ import { fixtureRaw } from '../dev/fixture';
 import { applyFilter, collapseAll, expandAll, initialState, toggleNode, type Actions } from '../panel/state';
 import { categoryIds, singleChildChain } from '../core/tree';
 import { settingsTree } from '../panel/template';
-import { unpin } from '../panel/reference';
+import { pin, unpin } from '../panel/reference';
+import { referencePair } from '../dev/reference';
+import { DEVICE_CHIP, type DeviceChip } from '../panel/labels';
 import { auditTemplate, auditTemplateItems, fixtureTemplate, fixtureTemplateItems } from '../dev/template';
 import { BASELINE_CHIP, type BaselineChip, CHIP_LABEL, type ChipKey } from '../panel/labels';
 import { render } from '../panel/view';
@@ -33,7 +35,9 @@ import { applyTheme, nextTheme, parseTheme } from '../panel/theme';
 // menu=1 opens the Export menu of the panel (menu=waiting while an export waits for sections),
 // template=1 picks the invented template, template=audit the invented audit template, template=list only lists it, template=loading and template=error show those states;
 // baseline=different|notSet|manual presses that filter,
-// chips=<keys> (for example chips=conflicts,hideNotApplicable) presses those filter chips, in the panel and the report
+// chips=<keys> (for example chips=conflicts,hideNotApplicable) presses those filter chips, in the panel and the report,
+// reference=1 pins a made-up CONTOSO-PC-001 and opens CONTOSO-PC-002 compared with it (reference=self opens the reference itself,
+// reference=other pins a macOS device, reference=reloading and reference=error show those states), device=<chip> presses that chip
 const PLATFORMS: readonly PlatformId[] = ['ios', 'macos', 'android', 'linux'];
 async function main(): Promise<void> {
   const params = new URLSearchParams(location.search);
@@ -99,7 +103,8 @@ async function main(): Promise<void> {
   }
   const actions: Actions = {
     signIn() {}, refresh() {}, openOptions() {}, loadPending() {}, exportAs() {}, openProfile() {}, openDevice() {}, openDefender() {}, openEntra() {}, reveal() {},
-    pinReference() {}, reloadReference() {},
+    reloadReference() {},
+    pinReference: () => { void fixtureRaw().then((raw) => { if (state.model && pin(state, state.model.device.id, raw)) draw(); }); },
     unpinReference: () => { unpin(state); draw(); },
     pickReference: () => { state.compareWith = 'reference'; state.filter.baseline = 'all'; draw(); },
     retrySection() {}, grantSection() {}, openItem() {}, revealItem() {},
@@ -139,6 +144,25 @@ async function main(): Promise<void> {
   state.exportMenu.onlyTemplate = only;
   state.exportMenu.waiting = params.get('menu') === 'waiting';
   if (params.get('notice')) state.notice = 'Loaded, copy again';
+  const reference = params.get('reference');
+  if (reference && state.model) {
+    const pair = referencePair(state.model);
+    // The reference's sections: the same entries, with the first one missing on the open device and the second in another state.
+    const sections = structuredClone(state.sections);
+    for (const st of Object.values(state.sections)) {
+      if (st.data && st.data.items.length > 1) st.data.items = st.data.items.slice(1).map((x, i) => (i === 0 ? { ...x, state: { label: 'Pending', tone: 'warn' as const } } : x));
+    }
+    const model = reference === 'other' ? { ...pair.reference, platform: 'macos' as const } : pair.reference;
+    if (reference !== 'self') state.model = pair.open;
+    else state.model = model;
+    state.reference = {
+      deviceId: model.device.id, model, sections: reference === 'self' ? state.sections : sections, raw: await fixtureRaw(), loadedAt: '2026-11-28T08:30:00Z',
+      loading: reference === 'reloading', message: reference === 'error' ? 'The reference device could not be reloaded: Graph returned 500.' : '',
+    };
+    state.compareWith = 'reference';
+    const device = params.get('device');
+    if (device && device in DEVICE_CHIP) state.filter.device = device as DeviceChip;
+  }
   const kind = params.get('export');
   if (kind === 'html' || kind === 'pdf') {
     const scope = params.get('scope') === 'filtered' ? 'filtered' : 'all';

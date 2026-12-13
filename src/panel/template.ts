@@ -3,7 +3,7 @@ import { compareWithTemplate, type BaselineItem, type Comparison } from '../core
 import { filterSettings, type FilterState } from '../core/filter';
 import { buildTree, type TreeCategory } from '../core/tree';
 import type { Model, Setting } from '../core/types';
-import { deviceComparison } from './reference';
+import { comparingReference, deviceComparison } from './reference';
 import type { DeviceComparison } from '../core/device';
 import type { ViewState } from './state';
 
@@ -19,7 +19,7 @@ export const templateReady = (state: ViewState): boolean => pickedTemplate(state
 
 /** The given settings compared with the picked template; null while none is picked or its content is not there. */
 export function comparison(state: ViewState, settings: Setting[]): Comparison | null {
-  if (state.compareWith === 'reference') return null;
+  if (comparingReference(state)) return null;
   const m = state.model;
   if (!m || !hasTemplates(m) || !state.template.items) return null;
   // Same rule as buildModel: unreported sources count only while the device reports nothing yet.
@@ -28,8 +28,9 @@ export function comparison(state: ViewState, settings: Setting[]): Comparison | 
 
 /** The filter the panel applies: a template filter waits until there is something to compare with. */
 export function activeFilter(state: ViewState): FilterState {
-  const f = state.template.items && hasTemplates(state.model) && state.compareWith === 'template' ? state.filter : { ...state.filter, baseline: 'all' as const };
-  return state.compareWith === 'reference' ? f : { ...f, device: 'all' };
+  const reference = comparingReference(state);
+  const f = state.template.items && hasTemplates(state.model) && !reference ? state.filter : { ...state.filter, baseline: 'all' as const };
+  return reference ? f : { ...f, device: 'all' };
 }
 
 /** The tree of the Settings tab. Settings no profile sets are only here, not in the model, the counters or the issues. */

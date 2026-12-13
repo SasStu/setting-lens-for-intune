@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildModel } from '../src/core/model';
 import { fixtureRaw } from '../src/dev/fixture';
-import { DEVICE_CHIP, DEVICE_LABEL, deviceCountsLine, deviceMatchText, issueLists } from '../src/panel/labels';
+import { DEVICE_CHIP, DEVICE_LABEL, deviceCountsLine, deviceMatchText, issueLists, itemMatchText } from '../src/panel/labels';
 import { initialState } from '../src/panel/state';
 
 describe('issueLists with turned-off sections', () => {
@@ -26,5 +26,14 @@ describe('device labels', () => {
     expect(deviceMatchText({ label: 'same', why: [], otherProfile: true, reference: { value: 'On', status: 'Succeeded', profiles: ['Contoso Pilot'], via: [] } }))
       .toBe('Same, set by another profile (Contoso Pilot)');
     expect(deviceMatchText({ label: 'notCompared', why: ['Incomplete on this device: not loaded yet'], reference: null })).toBe('Not compared: Incomplete on this device: not loaded yet');
+  });
+});
+
+describe('itemMatchText', () => {
+  it('says what differs and what the reference has, for profiles and entries', () => {
+    expect(itemMatchText({ label: 'different', why: ['state', 'resolution'], reference: { state: 'Required, Installed', resolution: 'FilteredOut', via: ['Contoso Devices'] } }))
+      .toBe('Different state and targeting. Reference: Required, Installed, Filtered out, via Contoso Devices');
+    expect(itemMatchText({ label: 'notCompared', why: ['Incomplete on the reference device: not loaded yet'], reference: null })).toBe('Not compared: Incomplete on the reference device: not loaded yet');
+    expect(itemMatchText({ label: 'same', why: [], reference: null })).toBe('Same');
   });
 });

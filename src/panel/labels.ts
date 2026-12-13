@@ -1,6 +1,7 @@
 import { SOURCES } from '../assign/registry';
 import { shownSections } from '../assign/choice';
 import { sectionSettings } from '../assign/sections';
+import type { ItemMatch } from '../assign/compare';
 import type { BaselineCounts } from '../core/baseline';
 import type { BaselineFilter, DeviceFilter, FilterState } from '../core/filter';
 import type { BaselineLabel, BaselineMatch, DeviceCounts, DeviceLabel, DeviceMatch, Model, ProfileType, ReferenceSide, Status, TemplateRule } from '../core/types';
@@ -38,6 +39,14 @@ export const DEVICE_CHIP: Record<DeviceChip, string> = { all: 'All', different: 
 export const DEVICE_NOTE = 'Compares what Intune configures and reports for the two devices. This is not a compliance result.';
 export const deviceCountsLine = (c: DeviceCounts) => `${(Object.keys(DEVICE_LABEL) as DeviceLabel[]).map((k) => `${DEVICE_LABEL[k]} ${c[k]}`).join(', ')}.`;
 const WHY: Record<string, string> = { value: 'value', status: 'status', conflict: 'conflict', state: 'state', resolution: 'targeting' };
+/** A profile or an Assignments entry compared with the reference device (assign/compare.ts). */
+export function itemMatchText(m: ItemMatch): string {
+  if (m.label === 'notCompared') return `Not compared: ${m.why.join('; ')}`;
+  if (m.label !== 'different') return DEVICE_LABEL[m.label];
+  const r = m.reference;
+  const side = r ? ` Reference: ${[r.state, RESOLUTION_LABEL[r.resolution] ?? r.resolution].join(', ')}${r.via.length ? `, via ${r.via.join(', ')}` : ''}` : '';
+  return `Different ${m.why.map((w) => WHY[w] ?? w).join(' and ')}.${side}`;
+}
 const sideText = (r: ReferenceSide) => `${[r.value || '(empty)', statusLabel(r.status)].join(', ')}${r.profiles.length ? `, from ${r.profiles.join(', ')}` : ''}${r.via.length ? ` via ${r.via.join(', ')}` : ''}`;
 export function deviceMatchText(m: DeviceMatch): string {
   if (m.label === 'notCompared') return `Not compared: ${m.why.join('; ')}`;

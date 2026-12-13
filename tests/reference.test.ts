@@ -4,8 +4,10 @@ import { buildModel } from '../src/core/model';
 import { fixtureRaw } from '../src/dev/fixture';
 import { initialSections } from '../src/assign/sections';
 import { initialState, type ViewState } from '../src/panel/state';
-import { canPin, deviceComparison, deviceShown, pin, referenceChoice, releaseReference, unpin } from '../src/panel/reference';
+import { canPin, comparingReference, deviceComparison, deviceShown, pin, referenceChoice, releaseReference, sectionComparison, unpin } from '../src/panel/reference';
 import { comparison } from '../src/panel/template';
+import { compared } from './reference-case';
+import { isUpdateProfile } from '../src/assign/updates';
 import { withUnreportedConflicts } from '../src/core/filter';
 import type { Setting } from '../src/core/types';
 
@@ -109,5 +111,32 @@ describe('deviceComparison with not reported settings shown', () => {
     state.filter = { ...state.filter, showNotReported: true };
     const shown = withUnreportedConflicts(marked(state.model!.settings), state.filter);
     expect(deviceComparison(state, shown)?.settings.find((s) => s.key === key)?.device?.label).toBe('same');
+  });
+});
+
+describe('sectionComparison', () => {
+  it('compares profiles for Configuration and the entries of a loaded section, only while the reference is chosen', async () => {
+    const { state } = await compared({}, true);
+    const conf = sectionComparison(state, 'configuration')!;
+    expect([conf.items, conf.profiles!.counts.same]).toEqual([null, state.model!.profiles.filter((p) => !isUpdateProfile(p)).length]);
+    const apps = sectionComparison(state, 'apps')!;
+    expect(apps.profiles).toBeNull();
+    expect([apps.items!.counts.different, apps.items!.onlyA.length, apps.referenceLoading]).toEqual([1, 1, false]);
+    state.reference!.sections.apps = { phase: 'loading', data: null, message: '', progress: 'Loading' };
+    expect(sectionComparison(state, 'apps')!.referenceLoading).toBe(true);
+    state.compareWith = 'template';
+    expect(sectionComparison(state, 'apps')).toBeNull();
+  });
+});
+
+describe('comparingReference', () => {
+  it('a picked template still compares on the reference device itself and on another platform', async () => {
+    const state = await states();
+    state.compareWith = 'reference';
+    state.template = { ...state.template, picked: 'x', items: [] };
+    expect([comparingReference(state), comparison(state, state.model!.settings)]).toEqual([true, null]);
+    state.model = state.reference!.model;
+    expect(comparingReference(state)).toBe(false);
+    expect(comparison(state, state.model.settings)).not.toBeNull();
   });
 });

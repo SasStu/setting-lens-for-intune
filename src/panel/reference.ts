@@ -1,7 +1,9 @@
 import { compareDevices, type DeviceComparison } from '../core/device';
 import { withUnreportedConflicts } from '../core/filter';
-import type { Raw, Setting } from '../core/types';
-import { idleSection } from '../assign/types';
+import type { Profile, Raw, Setting } from '../core/types';
+import { compareItems, compareProfiles, sectionSide, type EntryComparison } from '../assign/compare';
+import { idleSection, type AssignmentItem, type SectionId } from '../assign/types';
+import { isUpdateProfile } from '../assign/updates';
 import { sectionSettings } from '../assign/sections';
 import type { ViewState } from './state';
 
@@ -14,10 +16,12 @@ export function referenceChoice(state: ViewState): ReferenceChoice {
   if ((r.model.platform ?? 'windows') !== (m.platform ?? 'windows')) return 'otherPlatform';
   return 'ready';
 }
+/** The reference is chosen and the open device can be compared with it: then no template is compared. */
+export const comparingReference = (state: ViewState): boolean => state.compareWith === 'reference' && referenceChoice(state) === 'ready';
 /** The open device's settings compared with the reference; null unless the reference is chosen and can be compared. */
 export function deviceComparison(state: ViewState, settings: Setting[]): DeviceComparison | null {
   const r = state.reference;
-  if (state.compareWith !== 'reference' || !r || referenceChoice(state) !== 'ready') return null;
+  if (!r || !comparingReference(state)) return null;
   return compareDevices(
     { settings: [...withUnreportedConflicts(r.model.settings, state.filter), ...sectionSettings(r.sections)], incomplete: r.model.incomplete[0] ?? null },
     { settings, incomplete: state.model!.incomplete[0] ?? null },
@@ -51,4 +55,28 @@ export function releaseReference(state: ViewState): void {
 /** A new device is shown: the reference is chosen by itself when it can be compared. */
 export function deviceShown(state: ViewState): void {
   if (referenceChoice(state) === 'ready') state.compareWith = 'reference';
+}
+/** One Assignments section compared: its profiles (Configuration, Updates, the Linux script profiles under Scripts) and its entries. */
+export interface SectionComparison {
+  profiles: EntryComparison<Profile> | null;
+  items: EntryComparison<AssignmentItem> | null;
+  /** The section is still loading, or not loaded yet, for the reference device. */
+  referenceLoading: boolean;
+}
+const sectionProfiles = (id: SectionId, list: Profile[]): Profile[] | null =>
+  (id === 'configuration' ? list.filter((p) => !isUpdateProfile(p)) : id === 'updates' ? list.filter(isUpdateProfile) : id === 'scripts' ? list.filter((p) => p.type === 'Script') : null);
+/** null unless the reference is chosen and can be compared. */
+export function sectionComparison(state: ViewState, id: SectionId): SectionComparison | null {
+  const r = state.reference;
+  const m = state.model;
+  if (!r || !m || !comparingReference(state)) return null;
+  const pa = sectionProfiles(id, r.model.profiles);
+  const pb = sectionProfiles(id, m.profiles);
+  const profiles = pa && pb ? compareProfiles(pa, pb, r.model.incomplete[0] ?? null, m.incomplete[0] ?? null) : null;
+  const lists = id !== 'configuration' && id !== 'updates';
+  return {
+    profiles,
+    items: lists ? compareItems(sectionSide(r.sections[id]), sectionSide(state.sections[id])) : null,
+    referenceLoading: lists && (r.sections[id].phase === 'idle' || r.sections[id].phase === 'loading'),
+  };
 }

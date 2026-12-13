@@ -108,6 +108,22 @@ ul { list-style: none; margin: 0; padding: 0; }
 /* How a setting compares with the picked template. Different is not an error: it only says the values differ. */
 .match { margin: 0 6px 4px; padding-left: 8px; border-left: 2px solid var(--stroke); font-size: 12px; color: var(--fg3); overflow-wrap: anywhere; }
 .match.different { border-left-color: var(--brand); color: var(--fg2); }
+/* How a setting, profile or entry compares with the pinned reference device. Different is not an error either. */
+.match.device-different { border-left-color: var(--brand); color: var(--fg2); }
+.match.device-notCompared { border-left-style: dashed; }
+.bdg.device-same { color: var(--fg3); background: var(--bg2); }
+.bdg.device-different { color: var(--brand); background: var(--brandbg); }
+.bdg.device-onlyA, .bdg.device-onlyB { color: var(--fg); background: var(--bg2); }
+.bdg.device-notCompared { color: var(--fg3); background: transparent; border: 1px dashed var(--stroke); }
+/* "Reference device" under the device name, "From the reference device" in a row only the reference has. */
+.tag { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border-radius: 4px; font-size: 11px; font-weight: 600; white-space: nowrap; color: var(--brand); background: var(--brandbg); }
+.os .tag { margin-left: 8px; }
+.row > .tag { flex: none; }
+.reference-row > .row { font-style: italic; }
+/* The pinned reference device: a slim bar above the device header. */
+.reference { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 8px 12px 0; padding: 4px 8px; border: 1px solid var(--stroke); border-radius: 6px; background: var(--bg2); font-size: 12px; color: var(--fg); }
+.reference-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.reference .warn { flex-basis: 100%; margin: 0; }
 .twisty { display: inline-flex; width: 16px; height: 16px; color: var(--fg3); flex: none; }
 .counts { display: flex; gap: 4px; align-items: center; color: var(--fg3); font-size: 12px; }
 .counts .n { min-width: 24px; text-align: right; }
