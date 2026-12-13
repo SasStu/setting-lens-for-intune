@@ -2,8 +2,8 @@ import { SOURCES } from '../assign/registry';
 import { shownSections } from '../assign/choice';
 import { sectionSettings } from '../assign/sections';
 import type { BaselineCounts } from '../core/baseline';
-import type { BaselineFilter, FilterState } from '../core/filter';
-import type { BaselineLabel, BaselineMatch, Model, ProfileType, Status, TemplateRule } from '../core/types';
+import type { BaselineFilter, DeviceFilter, FilterState } from '../core/filter';
+import type { BaselineLabel, BaselineMatch, DeviceCounts, DeviceLabel, DeviceMatch, Model, ProfileType, ReferenceSide, Status, TemplateRule } from '../core/types';
 import type { ViewState } from './state';
 
 /** Labels and lists the panel and the export share. Must not import the view. */
@@ -32,6 +32,19 @@ export type BaselineChip = Exclude<BaselineFilter, 'any'>;
 export const BASELINE_CHIP: Record<BaselineChip, string> = { all: 'All', different: 'Different', notSet: 'Not set', manual: 'Compare manually' };
 export const COMPARE_NOTE = "Compares what Intune profiles configure with Microsoft's template. This is not a compliance result.";
 export const countsLine = (c: BaselineCounts) => `${(Object.keys(BASELINE_LABEL) as BaselineLabel[]).map((k) => `${BASELINE_LABEL[k]} ${c[k]}`).join(', ')}.`;
+export const DEVICE_LABEL: Record<DeviceLabel, string> = { same: 'Same', different: 'Different', onlyA: 'Only on reference', onlyB: 'Only on this device', notCompared: 'Not compared' };
+export type DeviceChip = Exclude<DeviceFilter, 'any'>;
+export const DEVICE_CHIP: Record<DeviceChip, string> = { all: 'All', different: 'Different', onlyA: 'Only on reference', onlyB: 'Only on this device', notCompared: 'Not compared' };
+export const DEVICE_NOTE = 'Compares what Intune configures and reports for the two devices. This is not a compliance result.';
+export const deviceCountsLine = (c: DeviceCounts) => `${(Object.keys(DEVICE_LABEL) as DeviceLabel[]).map((k) => `${DEVICE_LABEL[k]} ${c[k]}`).join(', ')}.`;
+const WHY: Record<string, string> = { value: 'value', status: 'status', conflict: 'conflict', state: 'state', resolution: 'targeting' };
+const sideText = (r: ReferenceSide) => `${[r.value || '(empty)', statusLabel(r.status)].join(', ')}${r.profiles.length ? `, from ${r.profiles.join(', ')}` : ''}${r.via.length ? ` via ${r.via.join(', ')}` : ''}`;
+export function deviceMatchText(m: DeviceMatch): string {
+  if (m.label === 'notCompared') return `Not compared: ${m.why.join('; ')}`;
+  if (m.label === 'different') return `Different ${m.why.map((w) => WHY[w] ?? w).join(' and ')}.${m.reference ? ` Reference: ${sideText(m.reference)}` : ''}`;
+  if (m.label === 'same') return ['Same', m.otherProfile && m.reference ? `set by another profile (${m.reference.profiles.join(', ')})` : '', m.statusOpen ? 'status not reported on both devices yet' : ''].filter(Boolean).join(', ');
+  return DEVICE_LABEL[m.label];
+}
 /** Number and level of the recommendations of an audit template. */
 export const ruleText = (rules: TemplateRule[]) => rules.map((r) => `${r.id} (${r.level})`).join(', ');
 /** The label with the recommended value, which a setting that is the same does not need. */
