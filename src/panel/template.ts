@@ -3,6 +3,8 @@ import { compareWithTemplate, type BaselineItem, type Comparison } from '../core
 import { filterSettings, type FilterState } from '../core/filter';
 import { buildTree, type TreeCategory } from '../core/tree';
 import type { Model, Setting } from '../core/types';
+import { deviceComparison } from './reference';
+import type { DeviceComparison } from '../core/device';
 import type { ViewState } from './state';
 
 /** Templates are for Windows devices only. */
@@ -17,6 +19,7 @@ export const templateReady = (state: ViewState): boolean => pickedTemplate(state
 
 /** The given settings compared with the picked template; null while none is picked or its content is not there. */
 export function comparison(state: ViewState, settings: Setting[]): Comparison | null {
+  if (state.compareWith === 'reference') return null;
   const m = state.model;
   if (!m || !hasTemplates(m) || !state.template.items) return null;
   // Same rule as buildModel: unreported sources count only while the device reports nothing yet.
@@ -24,13 +27,17 @@ export function comparison(state: ViewState, settings: Setting[]): Comparison | 
 }
 
 /** The filter the panel applies: a template filter waits until there is something to compare with. */
-export const activeFilter = (state: ViewState): FilterState =>
-  (state.template.items && hasTemplates(state.model) ? state.filter : { ...state.filter, baseline: 'all' });
+export function activeFilter(state: ViewState): FilterState {
+  const f = state.template.items && hasTemplates(state.model) && state.compareWith === 'template' ? state.filter : { ...state.filter, baseline: 'all' as const };
+  return state.compareWith === 'reference' ? f : { ...f, device: 'all' };
+}
 
 /** The tree of the Settings tab. Settings no profile sets are only here, not in the model, the counters or the issues. */
-export function settingsTree(state: ViewState, settings: Setting[]): { roots: TreeCategory[]; compared: Comparison | null } {
+export function settingsTree(state: ViewState, settings: Setting[]): { roots: TreeCategory[]; compared: Comparison | null; device: DeviceComparison | null } {
+  const device = deviceComparison(state, settings);
   const compared = comparison(state, settings);
-  return { compared, roots: buildTree(filterSettings(compared ? [...compared.settings, ...compared.rows] : settings, activeFilter(state))) };
+  const list = device ? [...device.settings, ...device.rows] : compared ? [...compared.settings, ...compared.rows] : settings;
+  return { compared, device, roots: buildTree(filterSettings(list, activeFilter(state))) };
 }
 
 export interface PickerDeps {

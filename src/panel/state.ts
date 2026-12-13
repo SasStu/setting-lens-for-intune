@@ -1,7 +1,7 @@
 import { emptyFilter, isFiltering, type FilterState } from '../core/filter';
 import { initialSections } from '../assign/sections';
 import type { DetailRow, SectionId, SectionState } from '../assign/types';
-import type { Model, ProfileType } from '../core/types';
+import type { Model, ProfileType, Raw } from '../core/types';
 import type { BaselineTemplate } from '../collect/baselines';
 import type { BaselineItem } from '../core/baseline';
 import type { Theme } from './theme';
@@ -43,6 +43,23 @@ export interface ViewState {
   /** A short message that stays until the next export or load. */
   notice: string;
   template: TemplateState;
+  /** The pinned reference device, or null. */
+  reference: ReferenceState | null;
+  /** What "Compare with" shows: 'template' (a template or None) or 'reference' (the pinned device). */
+  compareWith: 'template' | 'reference';
+}
+/** The pinned reference device: kept in memory until it is unpinned or the panel closes, never stored. */
+export interface ReferenceState {
+  deviceId: string;
+  model: Model;
+  /** Its own sections; lazy ones are loaded for it when they are opened on the open device. */
+  sections: Record<SectionId, SectionState>;
+  /** What its later sections are read from (assign/context.ts, contextFromRaw). */
+  raw: Raw;
+  loadedAt: string | null;
+  /** Reloading it; its message when that failed. */
+  loading: boolean;
+  message: string;
 }
 /** "Compare with template": starts with None each time the panel opens, nothing of it is stored. */
 export interface TemplateState {
@@ -71,6 +88,7 @@ export const initialState = (): ViewState => ({
   sections: initialSections(), off: [], openSections: new Set<SectionId>(['configuration']), more: new Map(),
   exportMenu: { open: false, filtered: false, onlyTemplate: false, loadFirst: false, waiting: false }, notice: '',
   template: { list: null, picked: null, items: null, message: '' },
+  reference: null, compareWith: 'template',
 });
 
 const isCategory = (id: string) => id.startsWith('cat:');
