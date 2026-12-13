@@ -19,7 +19,7 @@ export const TYPE_LABEL: Record<ProfileType, string> = {
 export const RESOLUTION_LABEL: Record<string, string> = {
   Applies: 'Applies', Uncertain: 'Uncertain', Excluded: 'Excluded', FilteredOut: 'Filtered out', NotTargeted: 'Not targeted', NotResolved: 'Not resolved',
 };
-export type ChipKey = keyof Omit<FilterState, 'query' | 'baseline'>;
+export type ChipKey = keyof Omit<FilterState, 'query' | 'baseline' | 'device'>;
 /** The filter chips, in the order the Settings tab and the HTML report show them. */
 export const CHIP_LABEL: Record<ChipKey, string> = {
   conflicts: 'Conflicts', multipleProfiles: 'Multiple profiles', errors: 'Errors', notReported: 'Only not reported', hideNotApplicable: 'Hide not applicable', showNotReported: 'Show not reported',

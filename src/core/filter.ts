@@ -6,6 +6,8 @@ import type { Profile, Setting } from './types';
  * 'any' adds those (full exports).
  */
 export type BaselineFilter = 'all' | 'different' | 'notSet' | 'manual' | 'any';
+/** Like BaselineFilter, for the reference device. 'any' adds the reference rows (full exports). */
+export type DeviceFilter = 'all' | 'different' | 'onlyA' | 'onlyB' | 'notCompared' | 'any';
 export interface FilterState {
   query: string;
   conflicts: boolean;
@@ -17,18 +19,20 @@ export interface FilterState {
   /** Off by default: settings that no profile reports for the device are hidden. */
   showNotReported: boolean;
   baseline: BaselineFilter;
+  device: DeviceFilter;
 }
 /** True for a filter that shows one label only. */
 const byLabel = (b: BaselineFilter) => b !== 'all' && b !== 'any';
+const byDevice = (d: DeviceFilter) => d !== 'all' && d !== 'any';
 
-export const emptyFilter = (): FilterState => ({ query: '', conflicts: false, errors: false, notReported: false, hideNotApplicable: false, multipleProfiles: false, showNotReported: false, baseline: 'all' });
+export const emptyFilter = (): FilterState => ({ query: '', conflicts: false, errors: false, notReported: false, hideNotApplicable: false, multipleProfiles: false, showNotReported: false, baseline: 'all', device: 'all' });
 
 /**
  * True when the user looks for something (search or a "show only" chip); the tree then opens every branch.
  * Chips that only hide or show rows (Hide not applicable, Show not reported) leave the tree as it is.
  */
 export function isFiltering(f: FilterState): boolean {
-  return f.query.trim() !== '' || f.conflicts || f.errors || f.notReported || f.multipleProfiles || byLabel(f.baseline);
+  return f.query.trim() !== '' || f.conflicts || f.errors || f.notReported || f.multipleProfiles || byLabel(f.baseline) || byDevice(f.device);
 }
 
 /** No profile reports this setting for the device (Intune shows nothing for it). */
@@ -52,8 +56,10 @@ export function profileCount(s: Setting): number {
 
 export function settingMatches(s: Setting, f: FilterState): boolean {
   if (s.templateRow && f.baseline === 'all') return false;
+  if (s.referenceRow && f.device === 'all') return false;
+  if (byDevice(f.device) && s.device?.label !== f.device) return false;
   if (byLabel(f.baseline) && s.baseline?.label !== f.baseline) return false;
-  if (!f.showNotReported && !f.notReported && !f.conflicts && !byLabel(f.baseline) && unreported(s)) return false;
+  if (!f.showNotReported && !f.notReported && !f.conflicts && !byLabel(f.baseline) && !byDevice(f.device) && unreported(s)) return false;
   if (f.conflicts && s.outcome !== 'Conflict') return false;
   if (f.errors && s.reported !== 'Error') return false;
   if (f.multipleProfiles && profileCount(s) < 2) return false;

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { emptyFilter, type FilterState, filterProfiles, filterSettings, isFiltering, profileCount, settingMatches, withUnreportedConflicts } from '../src/core/filter';
+import { type DeviceFilter, emptyFilter, type FilterState, filterProfiles, filterSettings, isFiltering, profileCount, settingMatches, withUnreportedConflicts } from '../src/core/filter';
 import { buildModel } from '../src/core/model';
-import type { Setting } from '../src/core/types';
+import type { DeviceLabel, Setting } from '../src/core/types';
 import { fixtureRaw } from '../src/dev/fixture';
+import { set } from './device-setting';
 
 const settings = async () => (await buildModel(await fixtureRaw())).settings;
 const names = (list: { displayName: string }[]) => list.map((s) => s.displayName).sort();
@@ -129,5 +130,21 @@ describe('template filter', () => {
   });
   it('opens the tree like the other filters', () => {
     expect([isFiltering(at('all')), isFiltering(at('any')), isFiltering(at('notSet'))]).toEqual([false, false, true]);
+  });
+});
+
+describe('device filter', () => {
+  const s = (key: string, label: DeviceLabel, referenceRow = false): Setting => ({ ...set(key, 'On'), device: { label, why: [], reference: null }, ...(referenceRow ? { referenceRow: true as const } : {}) });
+  const list = [s('a', 'same'), s('b', 'different'), s('c', 'onlyB'), s('d', 'onlyA', true), s('e', 'notCompared')];
+  const keys = (device: DeviceFilter) => filterSettings(list, { ...emptyFilter(), device }).map((x) => x.key);
+  it('All hides the reference rows; a label shows only its settings', () => {
+    expect(keys('all')).toEqual(['a', 'b', 'c', 'e']);
+    expect(keys('different')).toEqual(['b']);
+    expect(keys('onlyA')).toEqual(['d']);
+    expect(keys('notCompared')).toEqual(['e']);
+    expect(keys('any')).toEqual(['a', 'b', 'c', 'd', 'e']);
+  });
+  it('a label counts as filtering', () => {
+    expect([isFiltering({ ...emptyFilter(), device: 'all' }), isFiltering({ ...emptyFilter(), device: 'onlyB' })]).toEqual([false, true]);
   });
 });
