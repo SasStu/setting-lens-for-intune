@@ -90,9 +90,9 @@ describe('Compare with', () => {
     const { state } = await compared();
     const setFilter = vi.fn();
     render(root, state, { ...noActions(), setFilter });
-    expect(q('p.note.compared')?.textContent).toBe('Same 5, Different 1, Only on reference 1, Only on this device 1, Not compared 0. Compares what Intune configures and reports for the two devices. This is not a compliance result.');
+    expect(q('p.note.compared')?.textContent).toBe('Same 4, Different 1, Only on reference 1, Only on this device 1, Not compared 1. Compares what Intune configures and reports for the two devices. This is not a compliance result.');
     const chips = [...root.querySelectorAll<HTMLButtonElement>('[role="group"][aria-label="Device comparison"] [data-device]')];
-    expect(chips.map((c) => c.textContent)).toEqual(['All', 'Different · 1', 'Only on reference · 1', 'Only on this device · 1', 'Not compared · 0']);
+    expect(chips.map((c) => c.textContent)).toEqual(['All', 'Different · 1', 'Only on reference · 1', 'Only on this device · 1', 'Not compared · 1']);
     expect(chips.map((c) => c.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false', 'false', 'false']);
     chips[1].click();
     expect(setFilter).toHaveBeenCalledWith({ device: 'different' });
@@ -135,5 +135,15 @@ describe('Assignments', () => {
     state.reference!.sections.apps = { phase: 'loading', data: null, message: '', progress: 'Loading' };
     render(root, state, noActions());
     expect(q('#sec-apps')?.textContent).toContain('Loading for the reference device');
+  });
+});
+
+describe('Export menu', () => {
+  it('offers only the device comparison while the reference is compared', async () => {
+    const { state } = await compared();
+    state.exportMenu.open = true;
+    render(root, state, noActions());
+    expect(q('#export-only-template')?.parentElement?.textContent).toBe('Only the device comparison');
+    expect((q('#export-only-template') as HTMLInputElement).disabled).toBe(false);
   });
 });

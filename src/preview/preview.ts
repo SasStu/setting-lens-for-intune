@@ -32,6 +32,7 @@ import { applyTheme, nextTheme, parseTheme } from '../panel/theme';
 // export=html shows the HTML export report of that state (after the sections from open= load) instead of the panel;
 // export=pdf the report as Save as PDF opens it; scope=filtered limits both to the filtered view,
 // only=template shows just the template comparison (with template=1 or template=audit) and ticks it in the Export menu,
+// only=device the same for the device comparison (with reference=1),
 // menu=1 opens the Export menu of the panel (menu=waiting while an export waits for sections),
 // template=1 picks the invented template, template=audit the invented audit template, template=list only lists it, template=loading and template=error show those states;
 // baseline=different|notSet|manual presses that filter,
@@ -140,7 +141,7 @@ async function main(): Promise<void> {
   if (baseline && baseline in BASELINE_CHIP) state.filter.baseline = baseline as BaselineChip;
   for (const key of (params.get('chips') ?? '').split(',')) if (key in CHIP_LABEL) state.filter[key as ChipKey] = true;
   state.exportMenu.open = params.has('menu');
-  const only = params.get('only') === 'template';
+  const only = params.get('only') === 'template' || params.get('only') === 'device';
   state.exportMenu.onlyTemplate = only;
   state.exportMenu.waiting = params.get('menu') === 'waiting';
   if (params.get('notice')) state.notice = 'Loaded, copy again';

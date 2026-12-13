@@ -4,6 +4,7 @@ import type { SectionInfo } from '../assign/sections';
 import type { SectionId } from '../assign/types';
 import type { ExportKind, ViewState } from '../panel/state';
 import { templateReady } from '../panel/template';
+import { comparingReference } from '../panel/reference';
 import type { ExportScope } from './report';
 
 /** The sections "Load ... first" names: shown, loaded only when opened, with something for the platform, and not opened yet. */
@@ -71,7 +72,8 @@ export function createExporter(d: ExporterDeps) {
       if (!state.model || state.exportMenu.waiting) return;
       const mine = ++run;
       const scope: ExportScope = state.exportMenu.filtered ? 'filtered' : 'all';
-      const only = state.exportMenu.onlyTemplate && templateReady(state);
+      // "Only the template comparison", or while the reference device is compared "Only the device comparison".
+      const only = state.exportMenu.onlyTemplate && (comparingReference(state) || templateReady(state));
       state.notice = '';
       const waited = state.exportMenu.loadFirst ? await loadFirst(mine) : false;
       if (mine !== run) return;

@@ -1,7 +1,7 @@
 import { ICONS, type IconName } from '../panel/icons';
 import type { FilterState } from '../core/filter';
-import { BASELINE_CHIP, type BaselineChip, CHIP_LABEL, type ChipKey, COMPARE_NOTE, countsLine } from '../panel/labels';
-import { everything, type PartStatus, type Report, type ReportIssue, type ReportItem, type ReportMatch, type ReportSetting, type RowFlag } from './report';
+import { BASELINE_CHIP, type BaselineChip, CHIP_LABEL, type ChipKey, COMPARE_NOTE, countsLine, DEVICE_CHIP, type DeviceChip, DEVICE_NOTE, deviceCountsLine, OTHER_USER_NOTE } from '../panel/labels';
+import { DEVICE_FLAG, everything, type PartStatus, type Report, type ReportIssue, type ReportItem, type ReportMatch, type ReportSetting, type RowFlag } from './report';
 import { wire } from './wire';
 
 /** The one way a value gets into the document: as text, never as markup. */
@@ -143,6 +143,13 @@ ul { list-style: none; margin: 0; padding: 0; }
 .issues li:hover { background: var(--bg2); }
 .path { color: var(--fg3); font-size: 12px; }
 .incomplete li { color: var(--warn); padding: 2px 6px; }
+/* The reference device: its rows and entries, and the label of an entry. */
+.tag, .dl { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border-radius: 4px; font-size: 11px; font-weight: 600; white-space: nowrap; overflow-wrap: normal; flex: none; }
+.tag { color: var(--brand); background: var(--brandbg); }
+.dl { color: var(--fg3); background: var(--bg2); }
+.dl.different { color: var(--brand); background: var(--brandbg); }
+.dl.notCompared { background: none; border: 1px dashed var(--stroke); }
+.from-reference > summary .name { font-style: italic; }
 /* In a narrow window the chips wrap to several lines; a toolbar that tall must not stay over the rows. */
 @media (max-width: 600px) { .toolbar { position: static; } }
 @media print {
@@ -160,7 +167,7 @@ ul { list-style: none; margin: 0; padding: 0; }
 
 const matchClass = (m: ReportMatch | undefined) => `match ${m?.key ?? ''}`;
 /** `rows`: whether the report lists the settings no profile sets all the time (a print), or only when its filter asks. */
-function settingRow(s: ReportSetting, id: string, rows: boolean): string {
+function settingRow(s: ReportSetting, id: string, rows: boolean, referenceRows = false): string {
   const conflict = s.outcome === 'Conflict' && !s.own;
   const sources = s.sources.map((x) => `<div class="source"><div class="source-head">${svg('layers')}<span class="name">${esc(x.profile)}</span>`
     + `<span class="type">${esc(x.type)}</span>${badge(x.status)}</div><dl class="fields">${field('Value', `<span class="v">${esc(x.value)}</span>`)}${field('Template', esc(x.match))}`
@@ -172,18 +179,23 @@ function settingRow(s: ReportSetting, id: string, rows: boolean): string {
     : s.outcome && s.outcome !== 'Single' ? outcome(esc(s.outcome)) : '';
   const match = !s.match ? '' : s.own ? `<span class="${matchClass(s.match)} uc-on">${esc(s.match.text)}</span><span class="${matchClass(s.own.match)} uc-off">${esc(s.own.match?.text)}</span>`
     : `<span class="${matchClass(s.match)}">${esc(s.match.text)}</span>`;
-  const flags = rows ? s.flags.filter((f) => f !== 'templateRow') : s.flags;
-  return `<details class="node" id="${id}" data-flags="${flags.join(' ')}" data-search="${searchText([...s.search, s.value], '\n')}"${own}>`
+  const fromReference = s.flags.includes('referenceRow');
+  const flags = s.flags.filter((f) => !(rows && f === 'templateRow') && !(referenceRows && f === 'referenceRow'));
+  return `<details class="node${fromReference ? ' from-reference' : ''}" id="${id}" data-flags="${flags.join(' ')}" data-search="${searchText([...s.search, s.value], '\n')}"${own}>`
     + `<summary class="row set${conflict ? ' conflict' : ''}${match ? ' tpl' : ''}">${twisty}<span class="name">${esc(s.name)}</span>${s.scope ? `<span class="scope">${esc(s.scope)}</span>` : ''}`
-    + `<span class="value">${value}</span>${s.status ? badge(s.status) : ''}${match}</summary>${outcomes || sources ? `<div class="sources">${outcomes}${sources}</div>` : ''}</details>`;
+    + `<span class="value">${value}</span>${fromReference ? '<span class="tag">From the reference device</span>' : s.status ? badge(s.status) : ''}${match}</summary>${outcomes || sources ? `<div class="sources">${outcomes}${sources}</div>` : ''}</details>`;
 }
 
 function itemRow(i: ReportItem, id: string): string {
   const detail = i.detail.length === 0 ? '' : `<ul class="mini">${i.detail.map((d) => `<li><span>${esc(d.name)}${d.value ? `: ${esc(d.value)}` : ''}</span>`
     + `${d.state ? badge(d.state, d.tone) : ''}${d.errorCode ? `<span class="path">Error code ${esc(d.errorCode)}</span>` : ''}</li>`).join('')}</ul>`;
-  return `<details class="node" id="${id}" data-flags="${i.flags.join(' ')}" data-search="${searchText([i.name, i.type, i.intent, i.resolution, i.state, ...i.detail.map((d) => d.name)])}">`
-    + `<summary class="row item">${twisty}<span class="name">${esc(i.name)}</span><span class="type">${esc(i.type)}</span>`
-    + `${i.intent ? `<span class="type">${esc(i.intent)}</span>` : ''}${badge(i.state, i.tone)}</summary>`
+  const d = i.device;
+  // The text only for what needs a reason; Same and Only on say it all with the label.
+  const why = d && (i.flags.includes('deviceDifferent') || i.flags.includes('notCompared')) ? `<span class="match">${esc(d.text)}</span>` : '';
+  const label = d ? `${i.fromReference ? '<span class="tag">From the reference device</span>' : ''}<span class="dl ${i.flags.includes('deviceDifferent') ? 'different' : i.flags.includes('notCompared') ? 'notCompared' : ''}">${esc(d.label)}</span>` : '';
+  return `<details class="node${i.fromReference ? ' from-reference' : ''}" id="${id}" data-flags="${i.flags.join(' ')}" data-search="${searchText([i.name, i.type, i.intent, i.resolution, i.state, ...i.detail.map((d) => d.name)])}">`
+    + `<summary class="row item${why ? ' tpl' : ''}">${twisty}<span class="name">${esc(i.name)}</span><span class="type">${esc(i.type)}</span>`
+    + `${i.intent ? `<span class="type">${esc(i.intent)}</span>` : ''}${badge(i.state, i.tone)}${label}${why}</summary>`
     + `<div class="detail"><dl class="fields">${field('Assignment', esc(i.resolution))}${field('Via', esc(i.via.join('; ') || i.reason))}`
     + `${field('Error code', esc(i.errorCode))}</dl>${detail}</div></details>`;
 }
@@ -201,7 +213,7 @@ export function toHtml(r: Report, opening: FilterState = everything()): string {
     return ids.get(key)!;
   };
   const number = (label: string, n: number, reading = '') => `<span class="n${reading}${n > 0 && /error|conflict/i.test(label) ? ' err' : ''}">${n}</span>`;
-  const settings = r.settings.map((g) => group(g.category, g.settings.length, g.settings.map((s) => settingRow(s, idOf(s.key), opening.baseline === 'any')).join(''))).join('');
+  const settings = r.settings.map((g) => group(g.category, g.settings.length, g.settings.map((s) => settingRow(s, idOf(s.key), opening.baseline === 'any', opening.device === 'any')).join(''))).join('');
   const sections = r.sections.map((p) => group(p.title, p.status === 'loaded' ? p.items.length : PART_TEXT[p.status].replace(/\.$/, ''),
     p.status !== 'loaded' ? `<p class="note">${esc(PART_TEXT[p.status])}${p.message ? ` ${esc(p.message)}` : ''}</p>`
       : `${p.note ? `<p class="note">${esc(p.note)}</p>` : ''}${p.items.map((i) => itemRow(i, idOf(i.key))).join('')}${p.items.length > 0 || !p.note ? emptyNote('Nothing assigned matches.', p.items.length > 0) : ''}`
@@ -232,10 +244,16 @@ export function toHtml(r: Report, opening: FilterState = everything()): string {
   const shownLabel = opening.baseline === 'any' ? 'all' : opening.baseline;
   const labels = !r.template ? '' : `<div class="chips" role="group" aria-label="Template comparison">${(Object.keys(BASELINE_CHIP) as BaselineChip[])
     .map((key) => `<button type="button" class="chip" data-baseline="${key}" aria-pressed="${key === shownLabel}">${esc(BASELINE_CHIP[key])}</button>`).join('')}</div>`;
-  const compared = !r.template ? '' : `<p class="meta compared">Compared with ${esc(r.template.name)}. ${r.template.own ? readings(esc(countsLine(r.template.counts)), esc(countsLine(r.template.own))) : esc(countsLine(r.template.counts))} ${esc(COMPARE_NOTE)}</p>`;
+  // The reference device's labels work like the template's: one at a time, its flag asked of each row.
+  const shownDevice = opening.device === 'any' || opening.device === 'all' ? 'all' : DEVICE_FLAG[opening.device];
+  const deviceLabels = !r.reference ? '' : `<div class="chips" role="group" aria-label="Device comparison">${(Object.keys(DEVICE_CHIP) as DeviceChip[])
+    .map((key) => { const flag = key === 'all' ? 'all' : DEVICE_FLAG[key]; return `<button type="button" class="chip" data-baseline="${flag}" data-label-name="Reference device" aria-pressed="${flag === shownDevice}">${esc(DEVICE_CHIP[key])}</button>`; }).join('')}</div>`;
+  const referenceLine = !r.reference ? '' : `<p class="meta compared">Compared with the reference device ${esc(r.reference.name)}, loaded ${esc(when(r.reference.loadedAt))}. `
+    + `${esc(deviceCountsLine(r.reference.counts))} ${esc(DEVICE_NOTE)}${r.reference.otherUser ? ` ${esc(OTHER_USER_NOTE)}` : ''}</p>`;
+  const compared = !r.template ? referenceLine : `<p class="meta compared">Compared with ${esc(r.template.name)}. ${r.template.own ? readings(esc(countsLine(r.template.counts)), esc(countsLine(r.template.own))) : esc(countsLine(r.template.counts))} ${esc(COMPARE_NOTE)}</p>`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">`
     + `<title>${esc(r.title)}</title><style>${CSS}</style></head><body>`
-    + `<header class="head"><div class="title"><span class="device-tile">${svg('device', 20)}</span><div><h1>${r.comparison ? 'Template comparison: ' : ''}${esc(r.device.name)}</h1>`
+    + `<header class="head"><div class="title"><span class="device-tile">${svg('device', 20)}</span><div><h1>${r.comparison ? (r.reference ? 'Device comparison: ' : 'Template comparison: ') : ''}${esc(r.device.name)}</h1>`
     + `<p class="os">${esc(r.device.os)}</p></div></div>`
     + `<p class="meta"><span class="meta-item">${svg('person', 14)}${esc(r.device.user)}</span><span>Serial ${esc(r.device.serial)}</span>`
     + `<span>Last sync ${esc(when(r.device.lastSync))}</span></p>`
@@ -251,8 +269,8 @@ export function toHtml(r: Report, opening: FilterState = everything()): string {
     + '<button class="tool" type="button" id="theme" aria-label="Theme: Auto" title="Switch the theme (Auto, Dark, Light); Auto follows the browser.">'
     + `<span class="ti ti-auto">${svg('theme')}</span><span class="ti ti-dark">${svg('moon')}</span><span class="ti ti-light">${svg('sun')}</span><span class="theme-label">Auto</span></button>`
     + `<span class="spacer"></span><label class="search">${svg('search')}<input id="filter" type="search" placeholder="Search the report" aria-label="Search the report" autocomplete="off" value="${esc(opening.query)}"></label>`
-    + `${labels}${offered.length > 0 ? `<div class="chips" role="group" aria-label="Filters">${chips}</div>` : ''}</div>`
-    + `<h2 class="part">${r.comparison ? 'Settings of the template' : 'Settings'}</h2><div data-part="settings">${settings}${emptyNote('No settings match.', settings !== '')}</div>`
+    + `${labels}${deviceLabels}${offered.length > 0 ? `<div class="chips" role="group" aria-label="Filters">${chips}</div>` : ''}</div>`
+    + `<h2 class="part">${r.comparison && r.template ? 'Settings of the template' : 'Settings'}</h2><div data-part="settings">${settings}${emptyNote('No settings match.', settings !== '')}</div>`
     + (r.comparison ? '' : `<h2 class="part">Assignments</h2><div data-part="assignments">${sections}${emptyNote('No assignments match.', true)}</div>`
     + `<h2 class="part" id="issues">Issues</h2><div data-part="issues">${issues}</div>`)
     + (r.incomplete.length > 0 ? `<h2 class="part tail">Incomplete data</h2><ul class="incomplete">${r.incomplete.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : '')

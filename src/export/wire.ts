@@ -45,7 +45,7 @@ export function wire(doc: Document): void {
       // Rows are details; an issue entry (li) names a problem and stays, unless its conflict does not count now.
       if (row.tagName === 'DETAILS') {
         if (hideUnreported && flags.indexOf('unreported') >= 0) hit = false;
-        if (!picked && flags.indexOf('templateRow') >= 0) hit = false;
+        if (!picked && (flags.indexOf('templateRow') >= 0 || flags.indexOf('referenceRow') >= 0)) hit = false;
         if (hideNotApplicable && flags.indexOf('notApplicable') >= 0) hit = false;
       } else if (!counting && row.hasAttribute('data-when-counted')) hit = false;
       row.hidden = !hit;
@@ -70,7 +70,7 @@ export function wire(doc: Document): void {
     const line = doc.getElementById('showing');
     if (line) {
       const names = chips.filter((c) => isOn(c) && keyOf(c) !== 'showNotReported').map((c) => c.textContent || '');
-      labels.filter((b) => isOn(b) && labelOf(b) !== 'all').forEach((b) => names.push(`Template: ${b.textContent}`));
+      labels.filter((b) => isOn(b) && labelOf(b) !== 'all').forEach((b) => names.push(`${b.getAttribute('data-label-name') || 'Template'}: ${b.textContent}`));
       if (typed) names.unshift(`Search "${typed}"`);
       if (hideUnreported && all('details[data-search]').some((r) => flagsOf(r, 'data-flags').indexOf('unreported') >= 0)) names.push('Not reported hidden');
       line.textContent = names.length > 0 ? `Filtered in this report: ${names.join(', ')}` : '';

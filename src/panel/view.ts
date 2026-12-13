@@ -21,7 +21,7 @@ import { canPin, comparingReference, otherUser, referenceChoice, sectionComparis
 import type { DeviceComparison } from '../core/device';
 import type { DeviceChip } from './labels';
 import type { ItemMatch } from '../assign/compare';
-import { BASELINE_CHIP, BASELINE_LABEL, type BaselineChip, CHIP_LABEL, type ChipKey, COMPARE_NOTE, countsLine, DEVICE_CHIP, DEVICE_LABEL, DEVICE_NOTE, deviceCountsLine, deviceMatchText, itemMatchText, matchText, formatErrorCode, issueLists, RESOLUTION_LABEL, statusLabel, TYPE_LABEL, when } from './labels';
+import { BASELINE_CHIP, BASELINE_LABEL, type BaselineChip, CHIP_LABEL, type ChipKey, COMPARE_NOTE, countsLine, DEVICE_CHIP, DEVICE_LABEL, DEVICE_NOTE, OTHER_USER_NOTE, deviceCountsLine, deviceMatchText, itemMatchText, matchText, formatErrorCode, issueLists, RESOLUTION_LABEL, statusLabel, TYPE_LABEL, when } from './labels';
 
 export { statusLabel, formatErrorCode } from './labels';
 
@@ -246,7 +246,7 @@ function templatePicker(state: ViewState, compared: Comparison | null, device: D
         offer && r ? option(REFERENCE_VALUE, `Reference device: ${r.model.device.name}`) : null)),
     platformNote,
     onTemplate && (message || loading) ? h('p', { id: 'template-state', class: message ? 'warn' : 'note', role: 'status' }, message || loading) : null,
-    device ? h('p', { class: 'note compared' }, `${deviceCountsLine(device.counts)} ${DEVICE_NOTE}${otherUser(state) ? ' The two devices have different primary users, so user settings can differ for that alone.' : ''}`) : null,
+    device ? h('p', { class: 'note compared' }, `${deviceCountsLine(device.counts)} ${DEVICE_NOTE}${otherUser(state) ? ` ${OTHER_USER_NOTE}` : ''}`) : null,
     device ? h('div', { class: 'chips', role: 'group', 'aria-label': 'Device comparison' }, ...(Object.keys(DEVICE_CHIP) as DeviceChip[]).map(deviceChip)) : null,
     compared ? h('p', { class: 'note compared' }, `${countsLine(compared.counts)} ${COMPARE_NOTE}`) : null,
     compared ? h('div', { class: 'chips', role: 'group', 'aria-label': 'Template comparison' }, ...(Object.keys(BASELINE_CHIP) as BaselineChip[]).map(chip)) : null,
@@ -310,7 +310,8 @@ function exportMenu(state: ViewState, a: Actions): HTMLElement {
       h('div', { class: 'export-options', role: 'group', 'aria-label': 'Export options' },
         box('export-filtered', 'filtered', 'Only what the filters show'),
         // Reads as off while the template is not there: the export is the device report then.
-        pickedTemplate(state) ? box('export-only-template', 'onlyTemplate', 'Only the template comparison', templateReady(state)) : null,
+        comparingReference(state) ? box('export-only-template', 'onlyTemplate', 'Only the device comparison')
+          : pickedTemplate(state) ? box('export-only-template', 'onlyTemplate', 'Only the template comparison', templateReady(state)) : null,
         missing.length > 0 ? box('export-load-first', 'loadFirst', `Load ${missing.join(', ')} first`) : null),
       h('div', { class: 'export-list', role: 'menu' }, ...EXPORTS.map(([kind, id, label]) => h('button', {
         id, class: 'tool', role: 'menuitem', disabled: state.exportMenu.waiting, onclick: () => { close(); a.exportAs(kind); },

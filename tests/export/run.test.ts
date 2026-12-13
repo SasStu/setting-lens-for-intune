@@ -5,6 +5,7 @@ import { createExporter, type ExporterDeps, missingSections } from '../../src/ex
 import { fixtureTemplate, fixtureTemplateItems } from '../../src/dev/template';
 import type { ViewState } from '../../src/panel/state';
 import { ready } from './cases';
+import { compared } from '../reference-case';
 
 const later = () => {
   let done = () => {};
@@ -82,6 +83,15 @@ describe('exporter', () => {
     expect(await only({ ...loaded, picked: null, items: null })).toBe(false);
     s.model!.platform = 'macos';
     expect(await only(loaded)).toBe(false);
+  });
+  it('exports only the device comparison when that is ticked and the reference is compared', async () => {
+    const { state } = await compared();
+    s = state;
+    s.exportMenu.onlyTemplate = true;
+    await make().start('html');
+    s.compareWith = 'template';
+    await make().start('html');
+    expect(write.mock.calls.map((c) => c[2])).toEqual([true, false]);
   });
   it('waits for the device, then opens the missing sections and waits for every section still loading', async () => {
     s.exportMenu.loadFirst = true;

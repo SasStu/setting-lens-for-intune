@@ -242,7 +242,7 @@ async function main(): Promise<void> {
         return;
       }
       const report = buildReport(state, now, scope, only);
-      const name = (ext: string) => exportFileName(report.device.name, now, ext, only);
+      const name = (ext: string) => exportFileName(report.device.name, now, ext, only && report.reference ? 'device' : only);
       if (kind === 'copyMarkdown') {
         await navigator.clipboard.writeText(toMarkdown(report));
         notify('Copied to the clipboard');

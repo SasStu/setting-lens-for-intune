@@ -29,6 +29,15 @@ describe('compareSetting', () => {
   });
 });
 
+describe('secret values', () => {
+  it('never compares a secret: the masked value says nothing about the secret behind it', () => {
+    const masked = compareSetting(set('k', '***'), set('k', '***'));
+    expect(masked).toMatchObject({ label: 'notCompared', why: ['The value is secret, so it is not compared.'] });
+    expect(masked.reference?.value).toBe('***');
+    expect(compareSetting(set('k', 'Contoso', {}, [src('p1', '***', { values: ['***'] })]), set('k', 'Contoso')).label).toBe('notCompared');
+  });
+});
+
 describe('compareDevices', () => {
   const a = [set('same', 'On'), set('diff', 'On'), set('onlyA', 'On')];
   const b = [set('same', 'On'), set('diff', 'Off'), set('onlyB', 'On')];
@@ -56,9 +65,11 @@ describe('compareDevices', () => {
   });
 });
 
-it('a device compared with itself is Same everywhere', async () => {
+it('a device compared with itself is Same everywhere, but for its secrets', async () => {
   const m = await buildModel(await fixtureRaw());
   const c = compareDevices({ settings: m.settings, incomplete: null }, { settings: m.settings, incomplete: null });
-  expect(c.counts).toEqual({ same: m.settings.length, different: 0, onlyA: 0, onlyB: 0, notCompared: 0 });
+  const secrets = m.settings.filter((s) => s.effectiveValue === '***').length;
+  expect(secrets).toBeGreaterThan(0);
+  expect(c.counts).toEqual({ same: m.settings.length - secrets, different: 0, onlyA: 0, onlyB: 0, notCompared: secrets });
   expect(c.rows).toEqual([]);
 });

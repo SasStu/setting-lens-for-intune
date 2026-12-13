@@ -12,7 +12,12 @@ export const referenceSide = (s: Setting): ReferenceSide => ({
 });
 
 /** `a`: the setting on the reference device, `b`: on the open device. */
+/** A masked secret, as the template comparison tells it (core/baseline.ts): its value is never compared. */
+const secret = (s: Setting) => s.effectiveValue === '***' || s.sources.some((x) => x.rawValue === '***' || x.values?.includes('***'));
+export const SECRET_REASON = 'The value is secret, so it is not compared.';
+
 export function compareSetting(a: Setting, b: Setting): DeviceMatch {
+  if (secret(a) || secret(b)) return { label: 'notCompared', why: [SECRET_REASON], reference: referenceSide(a) };
   const why: string[] = [];
   if (a.effectiveValue !== b.effectiveValue) why.push('value');
   if ((a.outcome === 'Conflict') !== (b.outcome === 'Conflict')) why.push('conflict');

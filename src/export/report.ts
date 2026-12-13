@@ -10,9 +10,12 @@ import { platformById } from '../core/platform';
 import { worstStatus } from '../core/status';
 import { buildTree, totalCounts, type TreeCategory, type TreeSetting } from '../core/tree';
 import type { BaselineCounts, Comparison } from '../core/baseline';
-import type { BaselineLabel, Profile, Setting, Status } from '../core/types';
+import type { DeviceComparison } from '../core/device';
+import type { BaselineLabel, DeviceCounts, DeviceLabel, Profile, Setting, Status } from '../core/types';
+import type { ItemMatch } from '../assign/compare';
 import { activeFilter, comparison, pickedTemplate, templateName } from '../panel/template';
-import { BASELINE_CHIP, BASELINE_LABEL, matchText, ruleText, formatErrorCode, issueLists, RESOLUTION_LABEL, statusLabel, TYPE_LABEL } from '../panel/labels';
+import { deviceComparison, otherUser, sectionComparison } from '../panel/reference';
+import { BASELINE_CHIP, BASELINE_LABEL, DEVICE_CHIP, DEVICE_LABEL, deviceMatchText, itemMatchText, matchText, ruleText, formatErrorCode, issueLists, RESOLUTION_LABEL, statusLabel, TYPE_LABEL } from '../panel/labels';
 import type { ViewState } from '../panel/state';
 
 /** 'all': everything loaded, whatever the panel filters. 'filtered': only what the panel shows. */
@@ -20,9 +23,17 @@ export type ExportScope = 'all' | 'filtered';
 /** What the HTML report's chips test on a row (wire.ts). 'unreported': no profile reports it; 'notReported': its status. */
 export type RowFlag = 'conflict' | 'multiple' | 'error' | 'notReported' | 'notApplicable' | 'unreported'
   /** Of a picked template: how the setting compares, and 'templateRow' for one no profile sets. */
-  | Exclude<BaselineLabel, 'same'> | 'templateRow';
+  | Exclude<BaselineLabel, 'same'> | 'templateRow'
+  /** Of the reference device: how the setting or entry compares, and 'referenceRow' for one only the reference has. */
+  | 'deviceDifferent' | 'onlyA' | 'onlyB' | 'notCompared' | 'referenceRow';
+/** The flag a device label sets, and the chip that shows it in the HTML report ('same' has none). */
+export const DEVICE_FLAG: Record<Exclude<DeviceLabel, 'same'>, RowFlag> = { different: 'deviceDifferent', onlyA: 'onlyA', onlyB: 'onlyB', notCompared: 'notCompared' };
 /** How a setting compares with the picked template, in the panel's words. */
-export interface ReportMatch { key: BaselineLabel; label: string; recommended: string; text: string; /** Number and level, for an audit template. */ rule?: string }
+export interface ReportMatch {
+  key: BaselineLabel | DeviceLabel; label: string; recommended: string; text: string; /** Number and level, for an audit template. */ rule?: string;
+  /** A device comparison: `recommended` is then the reference device's value. */
+  device?: true;
+}
 export interface ReportSource { profile: string; type: string; value: string; status: string; via: string[]; /** Its own label, when several profiles set the setting. */ match?: string }
 export interface ReportSetting {
   key: string; name: string; scope: string; value: string; outcome: string; status: string; sources: ReportSource[];
@@ -38,6 +49,10 @@ export interface ReportDetail { name: string; value: string; state: string; tone
 export interface ReportItem {
   key: string; name: string; type: string; intent: string; resolution: string; state: string; tone: Tone;
   errorCode: string | null; reason: string; via: string[]; detail: ReportDetail[]; flags: RowFlag[];
+  /** While the reference device is compared: its label and, for Different and Not compared, why. */
+  device?: { label: string; text: string };
+  /** Only the reference device has it; listed like the panel does, after this device's. */
+  fromReference?: true;
 }
 export type PartStatus = 'loaded' | 'notLoaded' | 'loading' | 'needsPermission' | 'error';
 export interface ReportPart { title: string; status: PartStatus; message: string; note: string; items: ReportItem[]; incomplete: string[] }
@@ -61,6 +76,8 @@ export interface Report {
   turnedOff: string[];
   /** The picked template; null when none is. `own`: the counts while conflicts between unreported profiles do not count. */
   template: { name: string; counts: BaselineCounts; own: BaselineCounts | null } | null;
+  /** The pinned reference device, only while the open device is compared with it. */
+  reference?: { name: string; loadedAt: string | null; user: string; otherUser: boolean; counts: DeviceCounts };
   /** Only the template comparison: no counters, assignments or issues. */
   comparison?: true;
 }
@@ -71,6 +88,10 @@ const PHASE: Record<SectionPhase, PartStatus> = { idle: 'notLoaded', loading: 'l
 const flagList = (flags: Record<RowFlag, boolean>) => (Object.keys(flags) as RowFlag[]).filter((f) => flags[f]);
 /** The value an audit template recommends is part of the title of its recommendation, and titles stay out of exports. */
 function reportMatch(s: Setting | undefined): { match?: ReportMatch } {
+  if (s && !s.baseline && s.device) {
+    const d = s.device;
+    return { match: { key: d.label, label: DEVICE_LABEL[d.label], recommended: d.reference?.value ?? '', text: deviceMatchText(d), device: true } };
+  }
   if (!s?.baseline) return {};
   const b = s.baseline.rules ? { ...s.baseline, recommended: '' } : s.baseline;
   return { match: { key: b.label, label: BASELINE_LABEL[b.label], recommended: b.label === 'same' ? '' : b.recommended, text: matchText(b), ...(b.rules ? { rule: ruleText(b.rules) } : {}) } };
@@ -82,12 +103,20 @@ const settingFlags = (s: Setting) => flagList({
   conflict: s.outcome === 'Conflict', multiple: profileCount(s) >= 2, error: s.reported === 'Error',
   notReported: s.reported === 'NotReported', notApplicable: s.reported === 'NotApplicable', unreported: unreported(s),
   different: s.baseline?.label === 'different', notSet: s.baseline?.label === 'notSet', manual: s.baseline?.label === 'manual', templateRow: s.templateRow === true,
+  ...deviceFlags(s.device?.label, s.referenceRow === true),
 });
 /** An assignment is never a conflict or set by several profiles, so those two chips hide it. */
-const itemFlags = (error: boolean, state: string, reported: boolean) => flagList({
+const itemFlags = (error: boolean, state: string, reported: boolean, device?: ItemMatch) => flagList({
   conflict: false, multiple: false, error, notReported: state === statusLabel('NotReported'), notApplicable: state === statusLabel('NotApplicable'), unreported: !reported,
   different: false, notSet: false, manual: false, templateRow: false,
+  ...deviceFlags(device?.label, false),
 });
+/** Appended after the other flags, so a report without a reference device keeps its flags as they were. */
+function deviceFlags(label: DeviceLabel | undefined, referenceRow: boolean): Record<'deviceDifferent' | 'onlyA' | 'onlyB' | 'notCompared' | 'referenceRow', boolean> {
+  return { deviceDifferent: label === 'different', onlyA: label === 'onlyA', onlyB: label === 'onlyB', notCompared: label === 'notCompared', referenceRow };
+}
+const deviceItem = (m: ItemMatch | undefined, fromReference: boolean) =>
+  ({ ...(m ? { device: { label: DEVICE_LABEL[m.label], text: itemMatchText(m) } } : {}), ...(fromReference ? { fromReference: true as const } : {}) });
 
 /**
  * Settings in tree order: each category with its own settings; nested settings follow their parent as "Parent > Child".
@@ -127,39 +156,47 @@ function groups(roots: TreeCategory[], own: Map<string, Setting>, all: Setting[]
 /** Keys tie an issue to the row it names; html.ts turns them into links. */
 const profileKey = (p: Profile) => `profile:${p.id}`;
 const itemKey = (i: AssignmentItem) => `${i.section}:${i.id}`;
-const profileItem = (p: Profile): ReportItem => {
+const profileItem = (p: Profile, m?: ItemMatch, referenceRow = false): ReportItem => {
   const status = worstStatus(p.reported.map((r) => r.status));
   return {
     key: profileKey(p), name: p.name, type: TYPE_LABEL[p.type] ?? p.type, intent: '', resolution: RESOLUTION_LABEL[p.resolution] ?? p.resolution,
     state: statusLabel(status), tone: STATUS_TONE(status), errorCode: null, reason: p.reason, via: p.via, detail: [],
-    flags: itemFlags(status === 'Error', statusLabel(status), p.reported.length > 0),
+    flags: itemFlags(status === 'Error', statusLabel(status), p.reported.length > 0, m), ...deviceItem(m, referenceRow),
   };
 };
 const detailRow = (d: DetailRow): ReportDetail => ({
   name: d.name, value: d.value, state: d.state?.label ?? '', tone: d.state?.tone ?? null, errorCode: d.errorCode ? formatErrorCode(d.errorCode) : null,
 });
-const assignmentItem = (i: AssignmentItem, more: DetailRow[]): ReportItem => ({
+const assignmentItem = (i: AssignmentItem, more: DetailRow[], m?: ItemMatch, referenceRow = false): ReportItem => ({
   key: itemKey(i), name: i.name, type: i.typeLabel, intent: i.intent ?? '', resolution: RESOLUTION_LABEL[i.resolution] ?? i.resolution, state: i.state.label, tone: i.state.tone,
   errorCode: i.errorCode === null ? null : formatErrorCode(i.errorCode), reason: i.reason, via: i.via,
-  detail: [...i.detail, ...more].map(detailRow), flags: itemFlags(hasError(i), i.state.label, i.reported),
+  detail: [...i.detail, ...more].map(detailRow), flags: itemFlags(hasError(i), i.state.label, i.reported, m), ...deviceItem(m, referenceRow),
 });
 
 /** Everything loaded, so also what no profile reports and, with a template, what no profile sets. */
-export const everything = (): FilterState => ({ ...emptyFilter(), showNotReported: true, baseline: 'any' });
+export const everything = (): FilterState => ({ ...emptyFilter(), showNotReported: true, baseline: 'any', device: 'any' });
 /** The settings an export works on and those it shows: the same the panel draws (view.ts, phaseView) with the scope's filter. */
-function scopeSettings(state: ViewState, scope: ExportScope, only = false): { f: FilterState; settings: Setting[]; shown: Setting[]; compared: Comparison | null } {
+function scopeSettings(state: ViewState, scope: ExportScope, only = false): { f: FilterState; settings: Setting[]; shown: Setting[]; compared: Comparison | null; device: DeviceComparison | null } {
   if (!state.model) throw new Error('No device is loaded.');
   const f = scope === 'all' ? everything() : activeFilter(state);
   const loaded = [...withUnreportedConflicts(state.model.settings, f), ...sectionSettings(state.sections)];
+  // The reference device is compared like the panel does (panel/template.ts, settingsTree): then no template is.
+  const device = deviceComparison(state, loaded);
+  if (device) {
+    const listed = [...device.settings, ...device.rows];
+    if (!only) return { f, settings: device.settings, shown: filterSettings(listed, f), compared: null, device };
+    const narrow: FilterState = { ...f, device: f.device === 'all' ? 'any' : f.device, showNotReported: true };
+    return { f, settings: device.settings, shown: filterSettings(listed, narrow), compared: null, device };
+  }
   const compared = comparison(state, loaded);
   const settings = compared?.settings ?? loaded;
   // As in the panel, a setting no profile sets is only listed, never counted.
   const listed = [...settings, ...(compared?.rows ?? [])];
-  if (!only) return { f, settings, shown: filterSettings(listed, f).map(exportName), compared };
+  if (!only) return { f, settings, shown: filterSettings(listed, f).map(exportName), compared, device: null };
   if (!compared) throw new Error('The template is not loaded.');
   // "All" is no filter here. What no profile reports stays, with its status: without it the setting would be missing unseen.
   const narrow: FilterState = { ...f, baseline: f.baseline === 'all' ? 'any' : f.baseline, showNotReported: true };
-  return { f, settings, shown: filterSettings(listed.filter((s) => s.baseline), narrow).map(exportName), compared };
+  return { f, settings, shown: filterSettings(listed.filter((s) => s.baseline), narrow).map(exportName), compared, device: null };
 }
 
 /**
@@ -172,7 +209,14 @@ export const openingFilter = (state: ViewState, scope: ExportScope, kind: 'html'
 
 /** `only`: only the settings of the picked template, see buildReport. */
 export function exportCsv(state: ViewState, scope: ExportScope, only = false): string {
-  const { settings, shown, compared } = scopeSettings(state, scope, only);
+  const { settings, shown, compared, device } = scopeSettings(state, scope, only);
+  if (device) {
+    const name = state.reference!.model.device.name;
+    return toCsv(shown, [...settings, ...device.rows], {
+      head: ['Comparison', 'Value on reference', 'Status on reference', 'Reference device'],
+      cells: (s) => (s.device ? [DEVICE_LABEL[s.device.label], s.device.reference?.value ?? '', s.device.reference ? statusLabel(s.device.reference.status) : '', name] : ['', '', '', '']),
+    });
+  }
   if (!compared) return toCsv(shown, settings);
   const { audit, ...template } = pickedTemplate(state)!;
   const name = templateName(template);
@@ -187,6 +231,7 @@ const settingFilters = (f: FilterState): string[] => [
   f.query.trim() ? `Search settings: "${f.query.trim()}"` : '',
   f.conflicts ? 'Only conflicts' : '', f.multipleProfiles ? 'Only settings set by multiple profiles' : '', f.errors ? 'Only errors' : '', f.notReported ? 'Only not reported' : '',
   f.baseline !== 'all' && f.baseline !== 'any' ? `Template: ${BASELINE_CHIP[f.baseline]}` : '',
+  f.device !== 'all' && f.device !== 'any' ? `Reference device: ${DEVICE_CHIP[f.device]}` : '',
   f.hideNotApplicable ? 'Hide not applicable' : '', f.showNotReported ? 'Show not reported' : '',
 ].filter((x) => x !== '');
 
@@ -202,6 +247,12 @@ const reportHead = (state: ViewState, now: Date) => {
   };
 };
 
+/** The reference device as a report names it. */
+const referenceHead = (state: ViewState, device: DeviceComparison): NonNullable<Report['reference']> => {
+  const r = state.reference!;
+  return { name: r.model.device.name, loadedAt: r.loadedAt, user: r.model.user?.upn ?? 'No primary user', otherUser: otherUser(state), counts: device.counts };
+};
+
 const countLabels = (settings: (Setting | undefined)[]): BaselineCounts => {
   const counts: BaselineCounts = { same: 0, different: 0, notSet: 0, manual: 0 };
   for (const s of settings) if (s?.baseline) counts[s.baseline.label]++;
@@ -213,8 +264,15 @@ const countLabels = (settings: (Setting | undefined)[]): BaselineCounts => {
  * are those of the settings listed, so a search in a filtered one counts what it found.
  */
 function buildComparison(state: ViewState, now: Date, scope: ExportScope): Report {
-  const { f, settings, shown, compared } = scopeSettings(state, scope, true);
+  const { f, settings, shown, compared, device } = scopeSettings(state, scope, true);
   const m = state.model!;
+  if (device) {
+    return {
+      title: `Setting Lens device comparison: ${m.device.name}`, ...reportHead(state, now), comparison: true,
+      counters: [], filters: scope === 'all' ? [] : settingFilters(f), settings: groups(buildTree(shown), new Map(), [...settings, ...device.rows]), sections: [], issues: [],
+      incomplete: m.incomplete, turnedOff: [], template: null, reference: referenceHead(state, device),
+    };
+  }
   // As in the full report: both readings of a conflict between unreported profiles.
   const panels = scope === 'all' ? comparison(state, m.settings)!.settings : [];
   const own = new Map(panels.filter((s) => s.unreportedConflict && s.baseline).map((s) => [s.key, s]));
@@ -230,11 +288,12 @@ function buildComparison(state: ViewState, now: Date, scope: ExportScope): Repor
 /** `only`: "Only the template comparison". Without it this is the device report. */
 export function buildReport(state: ViewState, now: Date, scope: ExportScope, only = false): Report {
   if (only) return buildComparison(state, now, scope);
-  const { f, settings, shown, compared } = scopeSettings(state, scope);
+  const { f, settings, shown, compared, device } = scopeSettings(state, scope);
   const m = state.model!;
-  const template = pickedTemplate(state);
+  // A picked template waits while the reference device is compared: it is not "picked but not loaded" then.
+  const template = device ? null : pickedTemplate(state);
   // Only the full report can switch between the two readings; the filtered one holds the panel's.
-  const panels = scope === 'all' ? comparison(state, m.settings) : null;
+  const panels = scope === 'all' && !device ? comparison(state, m.settings) : null;
   const own = new Map(scope === 'all' ? (panels?.settings ?? m.settings).filter((s) => s.unreportedConflict).map((s) => [s.key, s]) : []);
   const counts = totalCounts(buildTree(settings));
   const issues = issueLists({ ...m, settings }, state);
@@ -249,12 +308,16 @@ export function buildReport(state: ViewState, now: Date, scope: ExportScope, onl
 
   // The same parts the Assignments tab draws (view.ts, sectionBlock).
   const sections = shownSections(state.off).map((s): ReportPart => {
+    // While the reference device is compared, each profile and entry carries its label; what only the reference has follows.
+    const cmp = sectionComparison(state, s.id);
+    const profileMatch = (p: Profile) => profileItem(p, cmp?.profiles?.matches.get(p.id));
+    const refProfiles = cmp?.profiles ? filterProfiles(cmp.profiles.onlyA, itemFilter).map((p) => profileItem(p, cmp.profiles?.matches.get(`ref:${p.id}`), true)) : [];
     if (s.id === 'configuration' || s.id === 'updates') {
       const profiles = filterProfiles(m.profiles.filter((p) => (s.id === 'updates') === isUpdateProfile(p)), itemFilter);
-      return { title: s.title, status: 'loaded', message: '', note: '', items: profiles.map(profileItem), incomplete: [] };
+      return { title: s.title, status: 'loaded', message: '', note: '', items: [...profiles.map(profileMatch), ...refProfiles], incomplete: [] };
     }
     // Settings Catalog script profiles (Linux) also show under Scripts; they come with the device.
-    const scriptProfiles = s.id === 'scripts' ? filterProfiles(m.profiles.filter((p) => p.type === 'Script'), itemFilter).map(profileItem) : [];
+    const scriptProfiles = s.id === 'scripts' ? [...filterProfiles(m.profiles.filter((p) => p.type === 'Script'), itemFilter).map(profileMatch), ...refProfiles] : [];
     const src = SOURCES[s.id];
     if (src !== undefined && !src.platforms.includes(platform)) {
       const note = scriptProfiles.length > 0 ? '' : `No ${s.title.toLowerCase()} for ${platformById(platform).label} devices.`;
@@ -267,7 +330,11 @@ export function buildReport(state: ViewState, now: Date, scope: ExportScope, onl
     };
     return {
       title: s.title, status: PHASE[st.phase], message: st.message, note: st.data?.note ?? '',
-      items: [...scriptProfiles, ...filterItems(st.data?.items ?? [], itemFilter).map((i) => assignmentItem(i, more(i)))], incomplete: st.data?.incomplete ?? [],
+      items: [
+        ...scriptProfiles, ...filterItems(st.data?.items ?? [], itemFilter).map((i) => assignmentItem(i, more(i), cmp?.items?.matches.get(i.id))),
+        ...(cmp?.items && st.phase === 'ready' ? filterItems(cmp.items.onlyA, itemFilter).map((i) => assignmentItem(i, [], cmp.items?.matches.get(`ref:${i.id}`), true)) : []),
+      ],
+      incomplete: st.data?.incomplete ?? [],
     };
   });
 
@@ -301,5 +368,6 @@ export function buildReport(state: ViewState, now: Date, scope: ExportScope, onl
     incomplete: template && !compared ? [...m.incomplete, `${templateName(template)} was picked but not loaded, so nothing is compared with it.`] : m.incomplete,
     turnedOff: state.off.map(sectionTitle),
     template: template && compared ? { name: templateName(template), counts: compared.counts, own: own.size > 0 ? panels!.counts : null } : null,
+    ...(device ? { reference: referenceHead(state, device) } : {}),
   };
 }

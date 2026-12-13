@@ -38,7 +38,7 @@ describe('deviceComparison', () => {
     const state = await states();
     expect(deviceComparison(state, state.model!.settings)).toBeNull();
     state.compareWith = 'reference';
-    expect(deviceComparison(state, state.model!.settings)?.counts.notCompared).toBe(0);
+    expect(deviceComparison(state, state.model!.settings)?.counts).toMatchObject({ different: 0, onlyA: 0, onlyB: 0 });
     state.template = { ...state.template, picked: 'x', items: [] };
     expect(comparison(state, state.model!.settings)).toBeNull();
   });
@@ -104,7 +104,7 @@ describe('deviceComparison with not reported settings shown', () => {
   it('treats a conflict between unreported profiles the same way on both devices', async () => {
     const state = await states();
     const mark = (s: Setting): Setting => ({ ...s, outcome: 'Duplicate', effectiveValue: '90', unreportedConflict: true });
-    const key = state.model!.settings[0].key;
+    const key = state.model!.settings.find((s) => s.effectiveValue !== '***')!.key;
     const marked = (list: Setting[]) => list.map((s) => (s.key === key ? mark(s) : s));
     state.reference = { ...state.reference!, model: { ...state.reference!.model, settings: marked(state.reference!.model.settings) } };
     state.compareWith = 'reference';
