@@ -4,7 +4,7 @@ import { buildModel } from '../src/core/model';
 import { fixtureRaw } from '../src/dev/fixture';
 import { initialSections } from '../src/assign/sections';
 import { initialState, type ViewState } from '../src/panel/state';
-import { deviceComparison, referenceChoice } from '../src/panel/reference';
+import { canPin, deviceComparison, deviceShown, pin, referenceChoice, releaseReference, unpin } from '../src/panel/reference';
 import { comparison } from '../src/panel/template';
 
 async function states(platformB: 'windows' | 'macos' = 'windows') {
@@ -37,5 +37,61 @@ describe('deviceComparison', () => {
     expect(deviceComparison(state, state.model!.settings)?.counts.notCompared).toBe(0);
     state.template = { ...state.template, picked: 'x', items: [] };
     expect(comparison(state, state.model!.settings)).toBeNull();
+  });
+});
+
+describe('pin, unpin, deviceShown', () => {
+  it('pins only a device that has fully loaded', async () => {
+    const state = await states();
+    const raw = state.reference!.raw;
+    state.reference = null;
+    expect(pin({ ...state, progress: 'Loading per-setting status, 1 profile left' }, 'device-b', raw)).toBe(false);
+    expect(pin({ ...state, phase: 'loading' }, 'device-b', raw)).toBe(false);
+    expect(pin(state, 'device-b', null)).toBe(false);
+    expect(pin(state, 'device-b', raw)).toBe(true);
+    expect(state.reference).toMatchObject({ deviceId: 'device-b', model: state.model, loading: false, message: '' });
+  });
+  it('unpin goes back to the template choice and drops the device filter', async () => {
+    const state = await states();
+    state.compareWith = 'reference';
+    state.filter = { ...state.filter, device: 'different' };
+    unpin(state);
+    expect([state.reference, state.compareWith, state.filter.device]).toEqual([null, 'template', 'all']);
+  });
+  it('a new device picks the reference only when it can be compared', async () => {
+    const ready = await states();
+    deviceShown(ready);
+    expect(ready.compareWith).toBe('reference');
+    const self = await states();
+    self.model = self.reference!.model;
+    deviceShown(self);
+    expect(self.compareWith).toBe('template');
+    const other = await states('macos');
+    deviceShown(other);
+    expect(other.compareWith).toBe('template');
+  });
+});
+
+describe('sections of the pinned device', () => {
+  it('pins only while no section is loading', async () => {
+    const state = await states();
+    const raw = state.reference!.raw;
+    state.reference = null;
+    state.sections = { ...state.sections, apps: { phase: 'loading', data: null, message: '', progress: 'Loading' } };
+    expect([canPin(state), pin(state, 'device-b', raw)]).toEqual([false, false]);
+  });
+  it('a load that stops because another device opens leaves the section idle for the reference', async () => {
+    const state = await states();
+    state.reference = { ...state.reference!, sections: state.sections };
+    state.sections.apps = { phase: 'loading', data: null, message: '', progress: 'Loading' };
+    state.sections.scripts = { phase: 'ready', data: { items: [], incomplete: [] }, message: '', progress: '' };
+    releaseReference(state);
+    expect([state.reference.sections.apps.phase, state.reference.sections.scripts.phase]).toEqual(['idle', 'ready']);
+  });
+  it('leaves the reference alone when it has its own sections', async () => {
+    const state = await states();
+    state.sections.apps = { phase: 'loading', data: null, message: '', progress: 'Loading' };
+    releaseReference(state);
+    expect(state.sections.apps.phase).toBe('loading');
   });
 });

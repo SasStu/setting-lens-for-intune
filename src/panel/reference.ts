@@ -1,5 +1,6 @@
 import { compareDevices, type DeviceComparison } from '../core/device';
-import type { Setting } from '../core/types';
+import type { Raw, Setting } from '../core/types';
+import { idleSection } from '../assign/types';
 import { sectionSettings } from '../assign/sections';
 import type { ViewState } from './state';
 
@@ -23,3 +24,30 @@ export function deviceComparison(state: ViewState, settings: Setting[]): DeviceC
 }
 /** Whether the two devices have different primary users: user settings can differ for that alone. */
 export const otherUser = (state: ViewState): boolean => referenceChoice(state) === 'ready' && (state.reference!.model.user?.id ?? null) !== (state.model!.user?.id ?? null);
+/** The open device can be pinned once it has fully loaded: no section loading, no per-setting status pending. */
+export const canPin = (state: ViewState): boolean =>
+  state.phase === 'ready' && state.model !== null && state.progress === '' && !Object.values(state.sections).some((s) => s.phase === 'loading');
+/** Pins the open device. Its sections stay shared with the panel while it is open, so sections opened later fill in for it too. */
+export function pin(state: ViewState, deviceId: string, raw: Raw | null): boolean {
+  if (!canPin(state) || !state.model || !raw) return false;
+  state.reference = { deviceId, model: state.model, sections: state.sections, raw, loadedAt: state.loadedAt, loading: false, message: '' };
+  return true;
+}
+export function unpin(state: ViewState): void {
+  state.reference = null;
+  state.compareWith = 'template';
+  state.filter = { ...state.filter, device: 'all' };
+}
+/**
+ * Another device opens: the loads still running for the pinned device stop with its run. A section of the reference that
+ * was loading from them goes back to idle, so it loads again for the reference when it is needed.
+ */
+export function releaseReference(state: ViewState): void {
+  const r = state.reference;
+  if (!r || r.sections !== state.sections) return;
+  for (const id of Object.keys(r.sections) as (keyof typeof r.sections)[]) if (r.sections[id].phase === 'loading') r.sections[id] = idleSection();
+}
+/** A new device is shown: the reference is chosen by itself when it can be compared. */
+export function deviceShown(state: ViewState): void {
+  if (referenceChoice(state) === 'ready') state.compareWith = 'reference';
+}
