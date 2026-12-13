@@ -6,6 +6,8 @@ import { initialSections } from '../src/assign/sections';
 import { initialState, type ViewState } from '../src/panel/state';
 import { canPin, deviceComparison, deviceShown, pin, referenceChoice, releaseReference, unpin } from '../src/panel/reference';
 import { comparison } from '../src/panel/template';
+import { withUnreportedConflicts } from '../src/core/filter';
+import type { Setting } from '../src/core/types';
 
 async function states(platformB: 'windows' | 'macos' = 'windows') {
   const rawA = await fixtureRaw();
@@ -93,5 +95,19 @@ describe('sections of the pinned device', () => {
     state.sections.apps = { phase: 'loading', data: null, message: '', progress: 'Loading' };
     releaseReference(state);
     expect(state.sections.apps.phase).toBe('loading');
+  });
+});
+
+describe('deviceComparison with not reported settings shown', () => {
+  it('treats a conflict between unreported profiles the same way on both devices', async () => {
+    const state = await states();
+    const mark = (s: Setting): Setting => ({ ...s, outcome: 'Duplicate', effectiveValue: '90', unreportedConflict: true });
+    const key = state.model!.settings[0].key;
+    const marked = (list: Setting[]) => list.map((s) => (s.key === key ? mark(s) : s));
+    state.reference = { ...state.reference!, model: { ...state.reference!.model, settings: marked(state.reference!.model.settings) } };
+    state.compareWith = 'reference';
+    state.filter = { ...state.filter, showNotReported: true };
+    const shown = withUnreportedConflicts(marked(state.model!.settings), state.filter);
+    expect(deviceComparison(state, shown)?.settings.find((s) => s.key === key)?.device?.label).toBe('same');
   });
 });

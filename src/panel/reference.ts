@@ -1,4 +1,5 @@
 import { compareDevices, type DeviceComparison } from '../core/device';
+import { withUnreportedConflicts } from '../core/filter';
 import type { Raw, Setting } from '../core/types';
 import { idleSection } from '../assign/types';
 import { sectionSettings } from '../assign/sections';
@@ -18,7 +19,7 @@ export function deviceComparison(state: ViewState, settings: Setting[]): DeviceC
   const r = state.reference;
   if (state.compareWith !== 'reference' || !r || referenceChoice(state) !== 'ready') return null;
   return compareDevices(
-    { settings: [...r.model.settings, ...sectionSettings(r.sections)], incomplete: r.model.incomplete[0] ?? null },
+    { settings: [...withUnreportedConflicts(r.model.settings, state.filter), ...sectionSettings(r.sections)], incomplete: r.model.incomplete[0] ?? null },
     { settings, incomplete: state.model!.incomplete[0] ?? null },
   );
 }
