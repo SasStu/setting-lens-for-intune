@@ -23,3 +23,35 @@ export function compareSetting(a: Setting, b: Setting): DeviceMatch {
   if (why.length > 0) return { label: 'different', why, reference, ...open };
   return { label: 'same', why: [], reference, ...open, ...(profileIds(a) !== profileIds(b) ? { otherProfile: true as const } : {}) };
 }
+/** What one device's data can tell: `incomplete` is null when nothing is missing, else the first reason. */
+export interface DeviceSide { settings: Setting[]; incomplete: string | null }
+export interface DeviceComparison {
+  /** The open device's settings, each with its `device` match. */
+  settings: Setting[];
+  /** Settings only the reference device has, as rows of their own (`referenceRow`). */
+  rows: Setting[];
+  counts: DeviceCounts;
+}
+
+/** `a`: the reference device, `b`: the open device. Matching is by `Setting.key`. */
+export function compareDevices(a: DeviceSide, b: DeviceSide): DeviceComparison {
+  const counts = emptyDeviceCounts();
+  const inA = new Map(a.settings.map((s) => [s.key, s]));
+  const inB = new Set(b.settings.map((s) => s.key));
+  const settings = b.settings.map((s): Setting => {
+    const ref = inA.get(s.key);
+    const device: DeviceMatch = ref ? compareSetting(ref, s)
+      : a.incomplete ? { label: 'notCompared', why: [`Incomplete on the reference device: ${a.incomplete}`], reference: null }
+      : { label: 'onlyB', why: [], reference: null };
+    counts[device.label]++;
+    return { ...s, device };
+  });
+  const rows = a.settings.filter((s) => !inB.has(s.key)).map((s): Setting => {
+    const device: DeviceMatch = b.incomplete
+      ? { label: 'notCompared', why: [`Incomplete on this device: ${b.incomplete}`], reference: referenceSide(s) }
+      : { label: 'onlyA', why: [], reference: referenceSide(s) };
+    counts[device.label]++;
+    return { ...s, referenceRow: true, device };
+  });
+  return { settings, rows, counts };
+}
