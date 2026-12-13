@@ -12,6 +12,7 @@ import { fixtureRaw } from '../dev/fixture';
 import { applyFilter, collapseAll, expandAll, initialState, toggleNode, type Actions } from '../panel/state';
 import { categoryIds, singleChildChain } from '../core/tree';
 import { settingsTree } from '../panel/template';
+import { unpin } from '../panel/reference';
 import { auditTemplate, auditTemplateItems, fixtureTemplate, fixtureTemplateItems } from '../dev/template';
 import { BASELINE_CHIP, type BaselineChip, CHIP_LABEL, type ChipKey } from '../panel/labels';
 import { render } from '../panel/view';
@@ -98,13 +99,16 @@ async function main(): Promise<void> {
   }
   const actions: Actions = {
     signIn() {}, refresh() {}, openOptions() {}, loadPending() {}, exportAs() {}, openProfile() {}, openDevice() {}, openDefender() {}, openEntra() {}, reveal() {},
+    pinReference() {}, reloadReference() {},
+    unpinReference: () => { unpin(state); draw(); },
+    pickReference: () => { state.compareWith = 'reference'; state.filter.baseline = 'all'; draw(); },
     retrySection() {}, grantSection() {}, openItem() {}, revealItem() {},
     openSection: (id, only) => {
       if (only === 'open') state.openSections.add(id);
       else if (!state.openSections.delete(id)) state.openSections.add(id);
       draw();
     },
-    pickTemplate: (id) => { state.template = { ...state.template, picked: id, items: id === auditTemplate.id ? auditTemplateItems(categories) : id ? fixtureTemplateItems(categories) : null }; state.filter.baseline = 'all'; draw(); },
+    pickTemplate: (id) => { state.compareWith = 'template'; state.filter.device = 'all'; state.template = { ...state.template, picked: id, items: id === auditTemplate.id ? auditTemplateItems(categories) : id ? fixtureTemplateItems(categories) : null }; state.filter.baseline = 'all'; draw(); },
     setExport: (p) => { state.exportMenu = { ...state.exportMenu, ...p }; draw(); },
     setTab: (t) => { state.tab = t; draw(); },
     setFilter: (p) => { applyFilter(state, p); draw(); },

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { permissionText } from '../../src/assign/sections';
 import type { SectionId, SectionState } from '../../src/assign/types';
-import { createExporter, missingSections } from '../../src/export/run';
+import { createExporter, type ExporterDeps, missingSections } from '../../src/export/run';
 import { fixtureTemplate, fixtureTemplateItems } from '../../src/dev/template';
 import type { ViewState } from '../../src/panel/state';
 import { ready } from './cases';
@@ -38,7 +38,7 @@ describe('exporter', () => {
   let loads: Map<SectionId, ReturnType<typeof later>>;
   const write = vi.fn(async (_kind: string, _scope: string, _only: boolean) => {});
   const opened: SectionId[] = [];
-  const make = () => createExporter({
+  const deps = (): ExporterDeps => ({
     state: s, draw: () => {}, write,
     deviceLoad: () => device?.promise ?? null,
     sectionLoad: (id) => loads.get(id)?.promise,
@@ -49,6 +49,7 @@ describe('exporter', () => {
     },
     failed: (kind, e) => { s.notice = `${kind}: ${(e as Error).message}`; },
   });
+  const make = () => createExporter(deps());
   const finish = async (id: SectionId, state: SectionState = done) => {
     s.sections[id] = state;
     loads.get(id)!.done();
@@ -99,6 +100,21 @@ describe('exporter', () => {
     await finish('compliance');
     expect(write.mock.calls).toEqual([['html', 'all', false]]);
     expect(s.exportMenu.waiting).toBe(false);
+  });
+  it('waits for the sections still loading for the reference device', async () => {
+    s.exportMenu.loadFirst = true;
+    s.sections.apps = done;
+    s.sections.scripts = done;
+    const ref = later();
+    let refLoads = [ref.promise];
+    const exporter = createExporter({ ...deps(), referenceLoads: () => refLoads });
+    void exporter.start('html');
+    await settle();
+    expect(write).not.toHaveBeenCalled();
+    refLoads = [];
+    ref.done();
+    await settle();
+    expect(write.mock.calls).toEqual([['html', 'all', false]]);
   });
   it('waits for a section the user opens meanwhile', async () => {
     s.exportMenu.loadFirst = true;

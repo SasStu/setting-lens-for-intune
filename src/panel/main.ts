@@ -26,6 +26,7 @@ import { loadSettings, validateSettings } from '../settings/settings';
 import { defenderUrl, deviceUrl, entraUrl, itemUrl, newTab, profileUrl } from './links';
 import { loadTemplateItems, loadTemplates } from '../collect/baselines';
 import { createTemplatePicker, settingsTree } from './template';
+import { deviceShown, pin, releaseReference, unpin } from './reference';
 import { applyFilter, collapseAll, deviceSeen, expandAll, initialState, noActions, toggleNode, type Actions, type DeviceSource } from './state';
 import { followStoredTheme, nextTheme } from './theme';
 import { closeExportMenu, render } from './view';
@@ -95,6 +96,24 @@ async function main(): Promise<void> {
     const mine = run;
     // A superseded run stops calling Graph instead of finishing in the background.
     sectionLoads.set(id, loadSection(state.sections, src, { ...ctx, graph: guard(graphFor(src.scopes), () => mine === run) }, draw, () => mine === run));
+    if (state.compareWith === 'reference') startReferenceSection(id);
+  };
+  /** Counts the reference device's loads: unpinning or reloading it stops those still running. */
+  let refRun = 0;
+  const refLoads = new Map<SectionId, Promise<void>>();
+  /** A section opened on the open device is loaded for the reference too, from the reference's own data. */
+  const startReferenceSection = (id: SectionId) => {
+    const r = state.reference;
+    const src = SOURCES[id];
+    if (!r || !src || state.off.includes(id) || r.sections[id].phase !== 'idle') return;
+    const mine = refRun;
+    const ok = () => mine === refRun && state.reference === r;
+    refLoads.set(id, loadSection(r.sections, src, { ...contextFromRaw(r.raw, graph, cache), graph: guard(graphFor(src.scopes), ok) }, draw, ok));
+  };
+  /** The reference was chosen: its sections that are open on the open device load for it too. */
+  const startReferenceSections = () => {
+    if (state.compareWith !== 'reference') return;
+    for (const id of state.openSections) startReferenceSection(id);
   };
   const findItem = (section: SectionId, id: string) => state.sections[section].data?.items.find((x) => x.id === id);
   /** Reads an opened item's `more` detail once (app dependencies and supersedence). */
@@ -121,6 +140,7 @@ async function main(): Promise<void> {
     const current = () => mine === run;
     state.model = null;
     state.progress = '';
+    releaseReference(state);
     state.sections = initialSections();
     state.more.clear();
     ctx = null;
@@ -136,6 +156,7 @@ async function main(): Promise<void> {
       return;
     }
     let chain = Promise.resolve();
+    let chosen = false;
     const show = (raw: Raw) => {
       const snapshot = structuredClone(raw);
       lastRaw = snapshot;
@@ -145,6 +166,8 @@ async function main(): Promise<void> {
         showDefenderLink();
         state.phase = 'ready';
         state.loadedAt = new Date().toISOString();
+        // The reference is chosen by itself once per device, when it can be compared.
+        if (!chosen) { chosen = true; deviceShown(state); startReferenceSections(); }
         draw();
       });
     };
@@ -210,6 +233,7 @@ async function main(): Promise<void> {
     deviceLoad: () => deviceLoad,
     sectionLoad: (id) => sectionLoads.get(id),
     openSection: (id) => { state.openSections.add(id); startSection(id); },
+    referenceLoads: () => [...refLoads].filter(([id]) => state.reference?.sections[id].phase === 'loading').map(([, p]) => p),
     write: async (kind, scope, only) => {
       const now = new Date();
       if (kind === 'copyCsv') {
@@ -293,7 +317,48 @@ async function main(): Promise<void> {
     expandAll: () => { expandAll(state, visibleCategories()); draw(); },
     collapseAll: () => { collapseAll(state, visibleCategories()); draw(); },
     setExport: (patch) => { state.exportMenu = { ...state.exportMenu, ...patch }; draw(); },
-    pickTemplate: (id) => { void templates.pick(id); },
+    pickTemplate: (id) => {
+      state.compareWith = 'template';
+      state.filter = { ...state.filter, device: 'all' };
+      void templates.pick(id);
+    },
+    pickReference: () => {
+      state.compareWith = 'reference';
+      state.filter = { ...state.filter, baseline: 'all' };
+      startReferenceSections();
+      draw();
+    },
+    pinReference: () => { if (deviceId && pin(state, deviceId, lastRaw)) draw(); },
+    unpinReference: () => { refRun++; refLoads.clear(); unpin(state); draw(); },
+    reloadReference: async () => {
+      const r = state.reference;
+      if (!r || r.loading) return;
+      const mine = ++refRun;
+      const ok = () => mine === refRun && state.reference === r;
+      r.loading = true;
+      r.message = '';
+      draw();
+      try {
+        const raw = await collect(r.deviceId, { graph: guard(graph, ok), cache, cacheHours: settings.cacheHours });
+        if (!ok()) return;
+        const model = await buildModel(structuredClone(raw));
+        if (!ok()) return;
+        // Its own sections from now on: the sections with settings load at once, the open lazy ones when chosen.
+        const next = { ...r, model, raw, sections: initialSections(), loadedAt: new Date().toISOString(), loading: false, message: '' };
+        state.reference = next;
+        refLoads.clear();
+        const refCtx = contextFromRaw(raw, graph, cache);
+        const current = () => mine === refRun && state.reference === next;
+        for (const s of shownSections(state.off)) {
+          const src = SOURCES[s.id];
+          if (!s.lazy && src) refLoads.set(s.id, loadSection(next.sections, src, { ...refCtx, graph: guard(graphFor(src.scopes), current) }, draw, current));
+        }
+        startReferenceSections();
+      } catch (e) {
+        if (ok()) { r.loading = false; r.message = `The reference device could not be reloaded: ${e instanceof Error ? e.message : String(e)}`; }
+      }
+      draw();
+    },
     exportAs: (kind) => { void exporter.start(kind); },
     openProfile: (id, type, name) => {
       const imported = lastRaw?.admxPolicies.find((p) => p.id === id)?.policyConfigurationIngestionType === 'custom';

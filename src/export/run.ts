@@ -21,6 +21,8 @@ export interface ExporterDeps {
   sectionLoad(id: SectionId): Promise<void> | undefined;
   /** Opens and loads a section, as a click on it does. */
   openSection(id: SectionId): void;
+  /** The section loads still running for the pinned reference device (panel/reference.ts). */
+  referenceLoads?(): Promise<void>[];
   /** Builds the report, or with `only` just the template comparison, and saves, prints or copies it. */
   write(kind: ExportKind, scope: ExportScope, only: boolean): Promise<void>;
   failed(kind: ExportKind, e: unknown): void;
@@ -55,7 +57,10 @@ export function createExporter(d: ExporterDeps) {
     for (const s of missingSections(state)) d.openSection(s.id);
     for (;;) {
       // Asked again after each wait: the user can open another section meanwhile.
-      const loads = shownSections(state.off).filter((s) => state.sections[s.id].phase === 'loading').flatMap((s) => d.sectionLoad(s.id) ?? []);
+      const loads = [
+        ...shownSections(state.off).filter((s) => state.sections[s.id].phase === 'loading').flatMap((s) => d.sectionLoad(s.id) ?? []),
+        ...(d.referenceLoads?.() ?? []),
+      ];
       if (loads.length === 0) return waited;
       if (!(await wait(Promise.all(loads)))) return null;
     }

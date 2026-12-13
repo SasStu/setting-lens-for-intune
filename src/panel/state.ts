@@ -151,8 +151,15 @@ export interface Actions {
   /** The Export menu: everything loaded, or the filtered view when that is ticked, as a file, a print dialog or the clipboard. */
   exportAs(kind: ExportKind): void;
   setExport(patch: Partial<ExportMenu>): void;
-  /** null: None. */
+  /** null: None. Also leaves the reference device comparison. */
   pickTemplate(id: string | null): void;
+  /** "Compare with": the pinned reference device. */
+  pickReference(): void;
+  /** Pins the open device as the reference device, once it has fully loaded. */
+  pinReference(): void;
+  unpinReference(): void;
+  /** Reads the reference device again. */
+  reloadReference(): void;
   openProfile(id: string, type: ProfileType, name: string): void;
   openDevice(id: string): void;
   openDefender(machineId: string): void;
@@ -171,6 +178,6 @@ export interface Actions {
 }
 
 export const noActions = (): Actions => ({
-  signIn() {}, refresh() {}, openOptions() {}, setTab() {}, setFilter() {}, toggle() {}, expandAll() {}, collapseAll() {}, loadPending() {}, setProfileFilter() {}, exportAs() {}, setExport() {}, pickTemplate() {}, openProfile() {}, openDevice() {}, openDefender() {}, openEntra() {}, reveal() {}, cycleTheme() {},
+  signIn() {}, refresh() {}, openOptions() {}, setTab() {}, setFilter() {}, toggle() {}, expandAll() {}, collapseAll() {}, loadPending() {}, setProfileFilter() {}, exportAs() {}, setExport() {}, pickTemplate() {}, pickReference() {}, pinReference() {}, unpinReference() {}, reloadReference() {}, openProfile() {}, openDevice() {}, openDefender() {}, openEntra() {}, reveal() {}, cycleTheme() {},
   openSection() {}, retrySection() {}, grantSection() {}, openItem() {}, revealItem() {},
 });
