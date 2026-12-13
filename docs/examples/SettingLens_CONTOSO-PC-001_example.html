@@ -84,10 +84,21 @@ details[open] > summary .twisty { transform: rotate(90deg); }
 ul { list-style: none; margin: 0; padding: 0; }
 .mini li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 2px 0; }
 .note { margin: 4px 6px; color: var(--fg3); font-size: 12px; }
+.row.tpl { flex-wrap: wrap; }
+.row.tpl .name { flex: 1 1 0; min-width: 30%; }
+.match { flex: 1 0 100%; padding-left: 8px; border-left: 2px solid var(--stroke); color: var(--fg3); font-size: 12px; font-weight: 400; overflow-wrap: anywhere; }
+.match.different { border-left-color: var(--brand); color: var(--fg2); }
 .issues li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-height: 28px; padding: 4px 6px; border-radius: 4px; }
 .issues li:hover { background: var(--bg2); }
 .path { color: var(--fg3); font-size: 12px; }
 .incomplete li { color: var(--warn); padding: 2px 6px; }
+/* The reference device: its rows and entries, and the label of an entry. */
+.tag, .dl { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border-radius: 4px; font-size: 11px; font-weight: 600; white-space: nowrap; overflow-wrap: normal; flex: none; }
+.tag { color: var(--brand); background: var(--brandbg); }
+.dl { color: var(--fg3); background: var(--bg2); }
+.dl.different { color: var(--brand); background: var(--brandbg); }
+.dl.notCompared { background: none; border: 1px dashed var(--stroke); }
+.from-reference > summary .name { font-style: italic; }
 /* In a narrow window the chips wrap to several lines; a toolbar that tall must not stay over the rows. */
 @media (max-width: 600px) { .toolbar { position: static; } }
 @media print {
@@ -208,6 +219,10 @@ true"><summary class="row set"><span class="twisty"><svg class="icon" width="16"
   });
   const input = doc.getElementById("filter");
   const chips = all("[data-chip]");
+  const labels = all("[data-baseline]");
+  const labelOf = (button) => button.getAttribute("data-baseline") || "";
+  const label2 = () => labels.filter(isOn).map(labelOf).filter((x) => x !== "all")[0] || "";
+  const pick2 = (key) => labels.forEach((b) => b.setAttribute("aria-pressed", String(labelOf(b) === key)));
   const keyOf = (chip) => chip.getAttribute("data-chip") || "";
   const isOn = (chip) => chip.getAttribute("aria-pressed") === "true";
   const pressed = (key) => chips.some((c) => keyOf(c) === key && isOn(c));
@@ -218,19 +233,22 @@ true"><summary class="row set"><span class="twisty"><svg class="icon" width="16"
   const filter = () => {
     const typed = (input ? input.value : "").trim();
     const q2 = typed.toLowerCase();
-    const only = chips.filter((c) => isOn(c) && c.getAttribute("data-show")).map((c) => c.getAttribute("data-show") || "");
-    const active = q2 !== "" || only.length > 0;
+    const only2 = chips.filter((c) => isOn(c) && c.getAttribute("data-show")).map((c) => c.getAttribute("data-show") || "");
+    const picked = label2();
+    if (picked) only2.push(picked);
+    const active = q2 !== "" || only2.length > 0;
     const counting = pressed("showNotReported") || pressed("notReported");
-    const hideUnreported = !counting && !pressed("conflicts");
+    const hideUnreported = !counting && !pressed("conflicts") && !picked;
     const hideNotApplicable = pressed("hideNotApplicable");
     if (counting) doc.documentElement.removeAttribute("data-unreported-conflicts");
     else doc.documentElement.setAttribute("data-unreported-conflicts", "off");
     all("[data-search]").forEach((row) => {
       const own = !counting && row.hasAttribute("data-flags-own") ? "-own" : "";
       const flags = flagsOf(row, `data-flags${own}`);
-      let hit = only.every((f) => flags.indexOf(f) >= 0) && (q2 === "" || (row.getAttribute(`data-search${own}`) || "").indexOf(q2) >= 0);
+      let hit = only2.every((f) => flags.indexOf(f) >= 0) && (q2 === "" || (row.getAttribute(`data-search${own}`) || "").indexOf(q2) >= 0);
       if (row.tagName === "DETAILS") {
         if (hideUnreported && flags.indexOf("unreported") >= 0) hit = false;
+        if (!picked && (flags.indexOf("templateRow") >= 0 || flags.indexOf("referenceRow") >= 0)) hit = false;
         if (hideNotApplicable && flags.indexOf("notApplicable") >= 0) hit = false;
       } else if (!counting && row.hasAttribute("data-when-counted")) hit = false;
       row.hidden = !hit;
@@ -254,6 +272,7 @@ true"><summary class="row set"><span class="twisty"><svg class="icon" width="16"
     const line = doc.getElementById("showing");
     if (line) {
       const names = chips.filter((c) => isOn(c) && keyOf(c) !== "showNotReported").map((c) => c.textContent || "");
+      labels.filter((b) => isOn(b) && labelOf(b) !== "all").forEach((b) => names.push(`${b.getAttribute("data-label-name") || "Template"}: ${b.textContent}`));
       if (typed) names.unshift(`Search "${typed}"`);
       if (hideUnreported && all("details[data-search]").some((r) => flagsOf(r, "data-flags").indexOf("unreported") >= 0)) names.push("Not reported hidden");
       line.textContent = names.length > 0 ? `Filtered in this report: ${names.join(", ")}` : "";
@@ -266,6 +285,7 @@ true"><summary class="row set"><span class="twisty"><svg class="icon" width="16"
       chips.forEach((c) => {
         if (keyOf(c) !== "showNotReported") c.setAttribute("aria-pressed", "false");
       });
+      pick2("all");
       if (flagsOf(target2, "data-flags").indexOf("unreported") >= 0) press("showNotReported", true);
       if (input) input.value = "";
       filter();
@@ -284,8 +304,8 @@ true"><summary class="row set"><span class="twisty"><svg class="icon" width="16"
       const next = THEMES[(THEMES.indexOf(now) + 1) % THEMES.length];
       if (next === "auto") doc.documentElement.removeAttribute("data-theme");
       else doc.documentElement.setAttribute("data-theme", next);
-      const label2 = theme.querySelector(".theme-label");
-      if (label2) label2.textContent = NAMES[next];
+      const label3 = theme.querySelector(".theme-label");
+      if (label3) label3.textContent = NAMES[next];
       theme.setAttribute("aria-label", `Theme: ${NAMES[next]}`);
     });
   }
@@ -306,8 +326,13 @@ true"><summary class="row set"><span class="twisty"><svg class="icon" width="16"
       chips.forEach((c) => {
         if (c.getAttribute("data-show")) c.setAttribute("aria-pressed", "false");
       });
+      pick2("all");
       if (input) input.value = "";
     }
+    filter();
+  });
+  onClick("[data-baseline]", (el) => {
+    pick2(labelOf(el));
     filter();
   });
   onClick("[data-goto]", (el) => reveal(doc.getElementById(el.getAttribute("data-goto") || "")));

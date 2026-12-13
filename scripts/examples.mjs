@@ -1,6 +1,7 @@
 // npm run examples: example exports (HTML, Markdown, PDF) in docs/examples, made by the export code from the synthetic
 // contoso.test fixture device (the same data as the preview page and the store screenshots); never from a real tenant.
-// Two sets: the whole device, and "Only the template comparison" with an invented template (src/dev/template.ts).
+// Three sets: the whole device, "Only the template comparison" with an invented template (src/dev/template.ts), and
+// "Only the device comparison" of a made-up CONTOSO-PC-002 with the pinned CONTOSO-PC-001 (src/dev/reference.ts).
 // The PDFs are printed by headless Edge or Chrome (set BROWSER to the executable to pick one) with a throwaway profile.
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -11,7 +12,10 @@ import { build } from 'esbuild';
 
 const root = join(import.meta.dirname, '..');
 const out = process.env.EXAMPLES_OUT ?? join(root, 'docs', 'examples');
-const NAMES = { device: 'SettingLens_CONTOSO-PC-001_example', comparison: 'SettingLens_CONTOSO-PC-001_template-comparison_example' };
+const NAMES = {
+  device: 'SettingLens_CONTOSO-PC-001_example', comparison: 'SettingLens_CONTOSO-PC-001_template-comparison_example',
+  reference: 'SettingLens_CONTOSO-PC-002_device-comparison_example',
+};
 
 // The same text on every machine: the export formats dates with toLocaleString, so use US English in UTC.
 process.env.TZ = 'UTC';
@@ -26,6 +30,7 @@ import { loadSection, SECTIONS } from './assign/sections';
 import { fixtureContext, fixtureGraph } from './dev/assignments';
 import { fixtureRaw } from './dev/fixture';
 import { exampleRaw, exampleTemplate, exampleTemplateItems } from './dev/template';
+import { withReference } from './dev/reference';
 import { buildModel } from './core/model';
 import { initialState } from './panel/state';
 import { toHtml } from './export/html';
@@ -58,7 +63,7 @@ export async function examples() {
   const more = await exampleRaw(raw);
   const compared = await ready(more);
   compared.template = { list: [exampleTemplate], picked: exampleTemplate.id, items: exampleTemplateItems(more.categories), message: '' };
-  return { device: exported(await ready(raw), false), comparison: exported(compared, true) };
+  return { device: exported(await ready(raw), false), comparison: exported(compared, true), reference: exported(withReference(await ready(raw), raw), true) };
 }
 `;
 

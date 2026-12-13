@@ -6,6 +6,8 @@ From version 0.10, the panel can also open a device from its page in Microsoft D
 
 From version 0.11, "Compare with template" shows which settings of a Microsoft security baseline from your tenant your profiles set the same, set differently or do not set on a Windows device. It is not a compliance result. An export holds everything loaded for the device, only what the filters show, or only the template comparison.
 
+From version 0.12, "Use as reference" pins one device, and every other device of the same platform you open is compared with it: each setting shows Same, Different, Only on reference, Only on this device or Not compared, with the reference device's value. It is not a compliance result either, and the reference device stays in the panel's memory only until you unpin it or close the panel.
+
 ![Settings tab: a setting search with the profiles that set it](store-screenshots/01-settings.png)
 
 ![Assignments tab: every assignment the device gets](store-screenshots/03-assignments.png)
@@ -36,6 +38,12 @@ From version 0.11, "Only the template comparison" exports just the settings of t
 - [HTML](examples/SettingLens_CONTOSO-PC-001_template-comparison_example.html){:target="_blank" rel="noopener"}: every setting of the template with its label, and filter chips for "Different", "Not set" and "Compare manually"
 - [PDF](examples/SettingLens_CONTOSO-PC-001_template-comparison_example.pdf){:target="_blank" rel="noopener"}
 - [Markdown](https://github.com/SasStu/setting-lens-for-intune/blob/main/docs/examples/SettingLens_CONTOSO-PC-001_template-comparison_example.md){:target="_blank" rel="noopener"}, shown on GitHub
+
+From version 0.12, "Only the device comparison" exports just the settings of two devices you compare. Here a made-up CONTOSO-PC-002 is compared with the test device as the reference device CONTOSO-PC-001:
+
+- [HTML](examples/SettingLens_CONTOSO-PC-002_device-comparison_example.html){:target="_blank" rel="noopener"}: every setting of both devices with its label, and filter chips for "Different", "Only on reference", "Only on this device" and "Not compared"
+- [PDF](examples/SettingLens_CONTOSO-PC-002_device-comparison_example.pdf){:target="_blank" rel="noopener"}
+- [Markdown](https://github.com/SasStu/setting-lens-for-intune/blob/main/docs/examples/SettingLens_CONTOSO-PC-002_device-comparison_example.md){:target="_blank" rel="noopener"}, shown on GitHub
 
 ## More
 

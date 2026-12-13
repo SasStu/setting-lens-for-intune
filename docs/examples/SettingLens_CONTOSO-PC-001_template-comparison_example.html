@@ -92,6 +92,13 @@ ul { list-style: none; margin: 0; padding: 0; }
 .issues li:hover { background: var(--bg2); }
 .path { color: var(--fg3); font-size: 12px; }
 .incomplete li { color: var(--warn); padding: 2px 6px; }
+/* The reference device: its rows and entries, and the label of an entry. */
+.tag, .dl { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border-radius: 4px; font-size: 11px; font-weight: 600; white-space: nowrap; overflow-wrap: normal; flex: none; }
+.tag { color: var(--brand); background: var(--brandbg); }
+.dl { color: var(--fg3); background: var(--bg2); }
+.dl.different { color: var(--brand); background: var(--brandbg); }
+.dl.notCompared { background: none; border: 1px dashed var(--stroke); }
+.from-reference > summary .name { font-style: italic; }
 /* In a narrow window the chips wrap to several lines; a toolbar that tall must not stay over the rows. */
 @media (max-width: 600px) { .toolbar { position: static; } }
 @media print {
@@ -210,7 +217,7 @@ on"><summary class="row set tpl"><span class="twisty"><svg class="icon" width="1
       let hit = only2.every((f) => flags.indexOf(f) >= 0) && (q2 === "" || (row.getAttribute(`data-search${own}`) || "").indexOf(q2) >= 0);
       if (row.tagName === "DETAILS") {
         if (hideUnreported && flags.indexOf("unreported") >= 0) hit = false;
-        if (!picked && flags.indexOf("templateRow") >= 0) hit = false;
+        if (!picked && (flags.indexOf("templateRow") >= 0 || flags.indexOf("referenceRow") >= 0)) hit = false;
         if (hideNotApplicable && flags.indexOf("notApplicable") >= 0) hit = false;
       } else if (!counting && row.hasAttribute("data-when-counted")) hit = false;
       row.hidden = !hit;
@@ -234,7 +241,7 @@ on"><summary class="row set tpl"><span class="twisty"><svg class="icon" width="1
     const line = doc.getElementById("showing");
     if (line) {
       const names = chips.filter((c) => isOn(c) && keyOf(c) !== "showNotReported").map((c) => c.textContent || "");
-      labels.filter((b) => isOn(b) && labelOf(b) !== "all").forEach((b) => names.push(`Template: ${b.textContent}`));
+      labels.filter((b) => isOn(b) && labelOf(b) !== "all").forEach((b) => names.push(`${b.getAttribute("data-label-name") || "Template"}: ${b.textContent}`));
       if (typed) names.unshift(`Search "${typed}"`);
       if (hideUnreported && all("details[data-search]").some((r) => flagsOf(r, "data-flags").indexOf("unreported") >= 0)) names.push("Not reported hidden");
       line.textContent = names.length > 0 ? `Filtered in this report: ${names.join(", ")}` : "";

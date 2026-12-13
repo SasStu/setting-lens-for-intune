@@ -26,6 +26,7 @@ The Export menu (Settings and Assignments tabs) turns the device into one report
 
 - "Only what the filters show" limits every export to the panel's current view and names its filters in the header.
 - "Only the template comparison" is there while a template is picked (see "Compare with template") and can be ticked once its settings are loaded. Every export then holds only the settings of the template, with the header, the template, the count per label and Incomplete data: no other settings, assignments, issues or counters. The file name has "template-comparison" in it.
+- "Only the device comparison" takes its place while a reference device is compared (see "Compare with a reference device"). Every export then holds only the settings of the two devices with their labels, the header naming both devices with the count per label, and Incomplete data. The file name has "device-comparison" in it.
 - "Load Apps, Scripts and remediations first" opens the sections that are not loaded yet and exports when they are done; it names only the missing ones and is not there when nothing is missing. A section that needs a permission or fails is named in the report, and the export goes on. A refresh or another device cancels it. If the browser refuses to copy because you moved to another window meanwhile, the panel says "Loaded, copy again". App dependencies and supersedence stay limited to the apps you opened.
 
 The exports:
@@ -35,7 +36,7 @@ The exports:
 - "Save as PDF" opens the report on an extension page with the browser's print dialog, where "Save as PDF" is a destination. It prints everything, opened; pages break before Settings, Assignments and Issues, and states print as text as well as color.
 - "Copy as Markdown" puts the same report on the clipboard, and "Copy settings as CSV" the settings.
 
-Files are named `SettingLens_<device>_<date>` and go to the browser's downloads folder. [docs/examples](docs/examples) has an HTML, Markdown and PDF export of the synthetic Contoso test device, and the same three of "Only the template comparison" with a made-up template.
+Files are named `SettingLens_<device>_<date>` and go to the browser's downloads folder. [docs/examples](docs/examples) has an HTML, Markdown and PDF export of the synthetic Contoso test device, the same three of "Only the template comparison" with a made-up template, and of "Only the device comparison" with two made-up devices.
 
 Screenshot description: a narrow panel with the device name, primary user, OS version and last sync at the top, counters for settings, conflicts, errors, not reported and resolution gaps, then a search box, filter chips and the settings tree. A conflicting setting is shown in red with both source profiles and their values underneath.
 
@@ -57,6 +58,24 @@ For an export of just the comparison, tick "Only the template comparison" in the
 This is not a compliance result, and there is no score. The panel compares what the profiles configure. It does not read what is set on the device, so a setting that is not set by Intune can still have the recommended value there.
 
 Microsoft's CIS template has no setting ids and no values, only recommendations with a title. The panel reads these titles from your tenant, finds the setting by its name and compares the value in the title. A name that fits several settings or none (Windows services, for example) and a value that is not clear are "Compare manually". The panel shows number and level (L1, L2, BL) of a recommendation; exports carry these and the label, not the title or its value. The extension contains no CIS content. Setting Lens for Intune is an independent project. It is not authorized, sponsored or approved by CIS (the Center for Internet Security).
+
+### Compare with a reference device
+
+"Use as reference" in the device header pins the open device once it has fully loaded (the per-setting status and the sections that load with the device). A bar above the header then reads "Reference: <name>, loaded <time>", with Reload, which reads the reference device again, and Unpin. Open another device of the same platform and "Compare with" picks "Reference device: <name>" by itself. You can switch to a template or None at any time; the pin stays. On the reference device itself the panel says "This is the reference device", and a device of another platform gets a note instead of the choice.
+
+Every setting of the open device gets a label, with the reference device's side under the row:
+
+- "Same": the same value and, where both devices report a final status (Succeeded, Error, Not applicable), the same status. A status still open on one device is noted, and so is the same value set by another profile.
+- "Different": another value, a conflict on one device only, or another final status. The line names what differs and shows the reference device's value, status, profiles and groups.
+- "Only on reference": the reference device has the setting and this device does not. These settings are listed in their category with the filter "Only on reference"; they are not in the counters.
+- "Only on this device".
+- "Not compared": the data of one device is incomplete (a profile or section that could not be read, or a section not loaded yet), so the panel cannot tell whether a setting is missing. A secret value is never compared either.
+
+Settings match by setting and place, Linux scripts also by their profile; profiles and Assignments entries match by their Intune id and get the same labels, by assignment and reported state. What only the reference device has follows the list. Apps and Scripts and remediations load for the reference device too when you open them. When the two devices have different primary users, the count line says so: user settings can differ for that alone.
+
+One filter group (All, Different, Only on reference, Only on this device, Not compared) works together with the chips and the search. In the Export menu, "Only the device comparison" takes the place of "Only the template comparison"; the full report carries the labels too. A device comparison report holds data from two devices, and its header names both.
+
+The reference device stays in the panel's memory only, until you unpin it or close the panel; nothing about it is stored, and it needs no added permission. This is not a compliance result, and there is no score: the panel compares what Intune configures and reports for the two devices.
 
 ### Device pages in Defender and Entra
 
@@ -208,7 +227,8 @@ Organizations can force-install the extension through Intune (`ExtensionInstallF
 - The cache in IndexedDB holds profile settings (refreshed when a profile changes) and the setting category list, separated per tenant. "Refresh" clears it. No tokens are cached.
 - Secret setting values are always shown as `***`. In `.mobileconfig` files, keys named like a password, secret or token and the content of every certificate payload show as `***`; binary data shows as its size.
 - Profile files (`.mobileconfig`, preference files) are parsed in the panel as plain values and never inserted into the page as markup.
-- An export holds everything loaded for the device, also what the panel filters out unless "Only what the filters show" or "Only the template comparison" is ticked, including device, user, group and policy names; secrets stay `***` and script bodies are never in it. It is written only to the downloads folder or the clipboard. For "Save as PDF" the report waits in the extension's session storage until the report page reads it, which removes it right away.
+- A pinned reference device is held in the panel's memory only, until it is unpinned or the panel closes. While it is compared, an export holds data from both devices.
+- An export holds everything loaded for the device, also what the panel filters out unless "Only what the filters show", "Only the template comparison" or "Only the device comparison" is ticked, including device, user, group and policy names; secrets stay `***` and script bodies are never in it. It is written only to the downloads folder or the clipboard. For "Save as PDF" the report waits in the extension's session storage until the report page reads it, which removes it right away.
 - Nothing is sent anywhere except Microsoft Graph and Entra sign-in.
 
 The full privacy policy is in [docs/privacy.md](docs/privacy.md) and online at https://settinglens.sastu-insights.com/privacy.
@@ -218,7 +238,7 @@ The full privacy policy is in [docs/privacy.md](docs/privacy.md) and online at h
 - Windows, iOS/iPadOS, macOS, Android and Linux devices (see Platforms). Other policy types are listed by name, status and assignment.
 - Per-setting status: when Intune's per-setting report has no row for a setting (for example a profile that is not applicable to the device, or a `.mobileconfig` key), the setting shows the profile's status with a dashed PROFILE badge. Linux and Apple declarative settings, and Android Settings Catalog profiles (they apply to corporate-owned devices; only a personally owned work profile device was checked), have not been checked on a real device yet.
 - Admin center links are verified for Android Enterprise Settings Catalog profiles and the personally owned work profile device restrictions and Wi-Fi templates. Other Android templates, macOS preference files, iOS VPN and macOS software update profiles have no link yet; their names show as text.
-- No comparison between devices, no snapshots.
+- No snapshots. One reference device at a time, of the same platform, and only while the panel is open.
 - "Compare with template" is for Windows devices and the templates in your tenant. The STIG audit template is not in the list, and you cannot add a baseline of your own. A setting of an Administrative Templates, legacy or custom profile is compared when the panel shows it together with the Settings Catalog setting, and is "Compare manually" when only its name or OMA-URI matches. If such a profile uses another name, the template's setting shows as "Not set by Intune".
 - Enrollment shows what wins now, not what applied when the device enrolled. Enrollment configuration types other than those listed under Enrollment above are not shown.
 - Linux has no apps or app protection; its scripts are Settings Catalog script profiles.

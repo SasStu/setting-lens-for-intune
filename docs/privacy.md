@@ -1,6 +1,6 @@
 # Setting Lens for Intune privacy policy
 
-Last updated: 2026-12-10
+Last updated: 2026-12-13
 
 Setting Lens for Intune is a side panel for Microsoft Edge and Google Chrome that shows the settings and assignments an Intune managed device receives, next to the Intune admin center. This policy describes what the extension reads, where it keeps it and where it sends it.
 
@@ -30,6 +30,7 @@ Setting Lens for Intune is a side panel for Microsoft Edge and Google Chrome tha
 - **Settings** you enter in the options page (application id, tenant id or domain, cache hours, background tabs, the included sections) are kept in the browser's extension sync storage. If you use browser sync, the browser syncs them with your browser account like other extension settings. Settings pushed by your organization's policy are read from managed storage.
 - **The panel theme and the admin center mode** are kept in the extension's local storage.
 - **Defender machine ids with their Entra device IDs** (only with Defender device pages on) are kept in the extension's session storage, in memory, until the browser closes.
+- **A pinned reference device** (what the panel read for it, as for the open device) is kept in the panel's memory only, until you unpin it or the panel closes. It is never written to storage.
 - **A report waiting for "Save as PDF"** is kept in the extension's session storage until the report page reads it, which removes it right away.
 
 ## What is sent where
@@ -40,6 +41,8 @@ Setting Lens for Intune is a side panel for Microsoft Edge and Google Chrome tha
 ## Exports
 
 The Export menu writes a report of everything loaded for the device (device, user, group and policy names, settings, assignments and their states), also what the panel's filters hide, unless you tick "Only what the filters show". With "Only the template comparison" ticked it holds only the settings of the picked template, with their values, states, profiles and assignments, and the same device header. A downloaded HTML report of the whole device opens with the search and filters the panel had, but it still holds everything; the search text is in the file too. With "Load ... first" ticked, the assignment sections you have not opened are read from Microsoft Graph before the export, the same reads as opening them. It is written only to your browser's downloads folder or to the clipboard, and only when you choose an export. Secret setting values are always shown as `***`, and script bodies are never part of an export.
+
+While a reference device is compared, the report also holds data from that second device: its name, load time and primary user, and per setting its value, status, profiles and groups. With "Only the device comparison" ticked it holds only the settings of the two devices with their labels.
 
 With a template picked, the report also holds its name and version, a label per setting and the recommended values. For Microsoft's CIS template it holds the number and level of a recommendation, not its title or text.
 

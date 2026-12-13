@@ -1,6 +1,6 @@
 # Store listing: Edge Add-ons and Chrome Web Store
 
-Text to paste into the store dashboards for version 0.11.0. Upload `dist/store` (from `npm run build:store`) as a zip of its contents. Screenshots (1280x800, the size both stores accept) are in `docs/store-screenshots/`, with the two promotional tiles: `promo-small-440x280.png` (small promotional tile, 440x280) and `promo-large-1400x560.png` (marquee or large promotional tile, 1400x560). They show only the synthetic `contoso.test` data of the preview page; regenerate them with `npm run build` and then `npm run screenshots`, which writes the tiles too (headless Edge or Chrome; set `BROWSER` to pick one). Never take store images from a real tenant.
+Text to paste into the store dashboards for version 0.12.0. Upload `dist/store` (from `npm run build:store`) as a zip of its contents. Screenshots (1280x800, the size both stores accept) are in `docs/store-screenshots/`, with the two promotional tiles: `promo-small-440x280.png` (small promotional tile, 440x280) and `promo-large-1400x560.png` (marquee or large promotional tile, 1400x560). They show only the synthetic `contoso.test` data of the preview page; regenerate them with `npm run build` and then `npm run screenshots`, which writes the tiles too (headless Edge or Chrome; set `BROWSER` to pick one). Never take store images from a real tenant.
 
 ## Name
 
@@ -34,6 +34,9 @@ Settings
 Compare with template (Windows)
 - Pick a Microsoft security baseline from your tenant and see which settings your profiles set the same, set differently or do not set, with the recommended value. It compares what Intune configures and is not a compliance result.
 
+Compare with a reference device
+- Pin one device as the reference and open another: each setting shows Same, Different, Only on reference, Only on this device or Not compared, with the reference device's value. It compares what Intune configures and reports and is not a compliance result.
+
 Assignments
 - Configuration profiles, compliance policies with their state, update policies, apps with their install state, scripts and remediations with their last result, enrollment configurations (with the winner by priority) and app protection and app configuration policies.
 - "Open in Intune" links for each item where available.
@@ -46,7 +49,7 @@ Platforms
 
 Export
 - Download the device report as HTML or Markdown, save it as PDF, or copy it as Markdown or the settings as CSV.
-- An export holds everything loaded, only what the filters show, or only the template comparison. It can load the sections you have not opened first.
+- An export holds everything loaded, only what the filters show, or only the template or device comparison. It can load the sections you have not opened first.
 - The HTML report has the panel's search and filter chips.
 
 Privacy and security
