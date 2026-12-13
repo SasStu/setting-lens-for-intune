@@ -217,6 +217,22 @@ export interface BaselineMatch {
   sources: (BaselineLabel | null)[];
   rules?: TemplateRule[];
 }
+/** How a setting, profile or entry of the open device compares with the reference device (core/device.ts). */
+export type DeviceLabel = 'same' | 'different' | 'onlyA' | 'onlyB' | 'notCompared';
+export type DeviceCounts = Record<DeviceLabel, number>;
+/** The reference device's side, shown under the open device's row. */
+export interface ReferenceSide { value: string; status: Status; profiles: string[]; via: string[] }
+export interface DeviceMatch {
+  label: DeviceLabel;
+  /** Different: what differs ('value', 'conflict', 'status'). Not compared: the reason as text. */
+  why: string[];
+  /** Same value, set by another profile. */
+  otherProfile?: true;
+  /** A status is still open on one side, so only the value was compared. */
+  statusOpen?: true;
+  /** null when the reference device does not have it. */
+  reference: ReferenceSide | null;
+}
 export interface Setting {
   key: string;
   parentKey: string | null;
@@ -240,6 +256,10 @@ export interface Setting {
   baseline?: BaselineMatch;
   /** A setting of the picked template that is in no profile: not part of the model, the counters or the issues. */
   templateRow?: true;
+  /** Only while the reference device is compared, for every setting (core/device.ts). */
+  device?: DeviceMatch;
+  /** A setting only the reference device has, listed under the open device. */
+  referenceRow?: true;
 }
 export interface Model {
   collectedAt: string;
