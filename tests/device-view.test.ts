@@ -103,10 +103,12 @@ describe('Compare with', () => {
     const { state } = await compared();
     const setFilter = vi.fn();
     render(root, state, { ...noActions(), setFilter });
-    expect(q('p.note.compared')?.textContent).toBe('Same 4, Different 1, Only on reference 1, Only on this device 1, Not compared 1. Compares what Intune configures and reports for the two devices. This is not a compliance result.');
+    expect(q('p.note.compared')?.textContent).toBe('Same 4, Different 1, Different status 0, Only on reference 1, Only on this device 1, Not compared 1. Compares what Intune configures and reports for the two devices. This is not a compliance result.');
     const chips = [...root.querySelectorAll<HTMLButtonElement>('[role="group"][aria-label="Device comparison"] [data-device]')];
-    expect(chips.map((c) => c.textContent)).toEqual(['All', 'All differences · 3', 'Different · 1', 'Only on reference · 1', 'Only on this device · 1', 'Not compared · 1']);
-    expect(chips.map((c) => c.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false', 'false', 'false', 'false']);
+    expect(chips.map((c) => c.textContent)).toEqual(['All', 'All differences · 3', 'Different · 1', 'Different status · 0', 'Only on reference · 1', 'Only on this device · 1', 'Not compared · 1']);
+    expect(chips.map((c) => c.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false', 'false', 'false', 'false', 'false']);
+    chips[3].click();
+    expect(setFilter).toHaveBeenCalledWith({ device: 'differentStatus' });
     chips[2].click();
     expect(setFilter).toHaveBeenCalledWith({ device: 'different' });
     chips[1].click();
@@ -144,8 +146,8 @@ describe('Assignments', () => {
     const conf = q('[data-section="configuration"]')!;
     expect(conf.querySelectorAll('.bdg.device-same').length).toBe(conf.querySelectorAll('li').length);
     const apps = q('[data-section="apps"]')!;
-    expect(apps.querySelectorAll('.bdg.device-different').length).toBe(1);
-    expect(apps.querySelector('p.match.device-different')?.textContent).toMatch(/^Different state\. Reference: /);
+    expect([apps.querySelectorAll('.bdg.device-differentStatus').length, apps.querySelector('.bdg.device-differentStatus')?.textContent]).toEqual([1, 'Different status']);
+    expect(apps.querySelector('p.match.device-differentStatus')?.textContent).toMatch(/^Different state\. Reference: /);
     expect(apps.querySelector('.reference-row')?.textContent).toContain('From the reference device');
     state.reference!.sections.apps = { phase: 'loading', data: null, message: '', progress: 'Loading' };
     render(root, state, noActions());

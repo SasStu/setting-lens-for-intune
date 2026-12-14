@@ -20,7 +20,7 @@ describe('only the device comparison', () => {
     expect(r.title).toBe('Setting Lens device comparison: CONTOSO-PC-002');
     expect(r.reference).toEqual({
       name: 'CONTOSO-PC-001', loadedAt: '2026-11-28T08:30:00Z', user: c.state.reference!.model.user?.upn, otherUser: false,
-      counts: { same: 4, different: 1, onlyA: 1, onlyB: 1, notCompared: 1 },
+      counts: { same: 4, different: 1, differentStatus: 0, onlyA: 1, onlyB: 1, notCompared: 1 },
     });
     expect([r.template, r.counters, r.sections, r.issues, r.comparison]).toEqual([null, [], [], [], true]);
     const rows = r.settings.flatMap((g) => g.settings);
@@ -60,7 +60,7 @@ describe('only the device comparison', () => {
     expect(document.querySelector('h1')?.textContent).toBe('Device comparison: CONTOSO-PC-002');
     expect(document.body.textContent).toContain(DEVICE_NOTE);
     expect([...document.querySelectorAll('[aria-label="Device comparison"] [data-baseline]')].map((b) => b.textContent))
-      .toEqual(['All', 'All differences', 'Different', 'Only on reference', 'Only on this device', 'Not compared']);
+      .toEqual(['All', 'All differences', 'Different', 'Different status', 'Only on reference', 'Only on this device', 'Not compared']);
     expect([row(c.changed)?.getAttribute('data-flags')?.split(' '), row(c.added)?.getAttribute('data-flags')?.split(' ')])
       .toEqual([expect.arrayContaining(['deviceDifferent']), expect.arrayContaining(['onlyB'])]);
     expect(visible(row(c.removed))).toBe(true);
@@ -70,6 +70,19 @@ describe('only the device comparison', () => {
     labelChip('All differences').click();
     expect([visible(row(c.changed)), visible(row(c.added)), visible(row(c.removed))]).toEqual([true, true, true]);
     expect(document.getElementById('showing')?.textContent).toBe('Filtered in this report: Reference device: All differences');
+  });
+  it('flags a setting whose status alone differs, under Different status and All differences', async () => {
+    const c = await compared();
+    const ref = c.state.reference!.model.settings;
+    const target = c.state.model!.settings.find((s) => s.reported === 'Succeeded' && !s.parentKey && s.displayName !== c.changed
+      && ref.some((r) => r.key === s.key && r.effectiveValue === s.effectiveValue && r.reported === 'Succeeded'))!;
+    c.state.model = { ...c.state.model!, settings: c.state.model!.settings.map((s) => (s.key === target.key ? { ...s, reported: 'Error' as const } : s)) };
+    load(toHtml(buildReport(c.state, NOW, 'all', true), openingFilter(c.state, 'all', 'html', true)));
+    expect(row(target.displayName)?.getAttribute('data-flags')?.split(' ')).toEqual(expect.arrayContaining(['deviceDifferentStatus', 'deviceDifference']));
+    labelChip('Different status').click();
+    expect([visible(row(target.displayName)), visible(row(c.changed))]).toEqual([true, false]);
+    labelChip('Different').click();
+    expect([visible(row(target.displayName)), visible(row(c.changed))]).toEqual([false, true]);
   });
   it('opens the full report with All differences pressed when the panel had it', async () => {
     const c = await compared();
@@ -91,7 +104,7 @@ describe('the full report while the reference is compared', () => {
     expect(r.settings.flatMap((g) => g.settings).find((x) => x.name === c.removed)?.flags).toContain('referenceRow');
     const part = (title: string) => r.sections.find((p) => p.title === title)!;
     expect(part('Configuration').items.every((i) => i.device?.label === 'Same')).toBe(true);
-    expect(part('Apps').items.filter((i) => i.device?.label === 'Different').length).toBe(1);
+    expect(part('Apps').items.filter((i) => i.device?.label === 'Different status').length).toBe(1);
     expect(part('Apps').items.filter((i) => i.fromReference).map((i) => [i.device?.label, i.flags.includes('onlyA')])).toEqual([['Only on reference', true]]);
   });
   it('hides the rows only the reference has until their chip, as the panel does', async () => {

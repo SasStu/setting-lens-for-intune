@@ -218,7 +218,8 @@ export interface BaselineMatch {
   rules?: TemplateRule[];
 }
 /** How a setting, profile or entry of the open device compares with the reference device (core/device.ts). */
-export type DeviceLabel = 'same' | 'different' | 'onlyA' | 'onlyB' | 'notCompared';
+/** `different`: what is configured differs (value, conflict, targeting). `differentStatus`: only the reported status or state differs. */
+export type DeviceLabel = 'same' | 'different' | 'differentStatus' | 'onlyA' | 'onlyB' | 'notCompared';
 export type DeviceCounts = Record<DeviceLabel, number>;
 /** The reference device's side, shown under the open device's row. */
 export interface ReferenceSide { value: string; status: Status; profiles: string[]; via: string[] }

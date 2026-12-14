@@ -17,11 +17,11 @@ describe('compareItems', () => {
     const a = [item('same'), item('state'), item('res'), item('onlyA')];
     const b = [item('same'), item('state', { state: { label: 'Failed', tone: 'err' } }), item('res', { resolution: 'FilteredOut' }), item('onlyB')];
     const c = compareItems({ items: a, incomplete: null }, { items: b, incomplete: null });
-    expect(['same', 'state', 'res', 'onlyB'].map((id) => c.matches.get(id)?.label)).toEqual(['same', 'different', 'different', 'onlyB']);
+    expect(['same', 'state', 'res', 'onlyB'].map((id) => c.matches.get(id)?.label)).toEqual(['same', 'differentStatus', 'different', 'onlyB']);
     expect(c.matches.get('state')?.why).toEqual(['state']);
     expect(c.matches.get('res')?.why).toEqual(['resolution']);
     expect(c.onlyA.map((x) => x.id)).toEqual(['onlyA']);
-    expect(c.counts).toEqual({ same: 1, different: 2, onlyA: 1, onlyB: 1, notCompared: 0 });
+    expect(c.counts).toEqual({ same: 1, different: 1, differentStatus: 1, onlyA: 1, onlyB: 1, notCompared: 0 });
   });
   it('the state counts only when both report one', () => {
     const c = compareItems({ items: [item('x')] , incomplete: null }, { items: [item('x', { reported: false, state: { label: 'Not reported', tone: 'na' } })], incomplete: null });

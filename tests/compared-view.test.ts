@@ -35,7 +35,7 @@ describe('comparison chips in Assignments and Issues', () => {
       const setFilter = vi.fn();
       render(root, state, { ...noActions(), setFilter });
       expect(q('#compared-with')?.textContent).toBe('Compared with the reference device CONTOSO-PC-001. Change this in Settings.');
-      expect(all('[data-device]').map((b) => b.textContent)).toEqual(['All', 'All differences', 'Different', 'Only on reference', 'Only on this device', 'Not compared']);
+      expect(all('[data-device]').map((b) => b.textContent)).toEqual(['All', 'All differences', 'Different', 'Different status', 'Only on reference', 'Only on this device', 'Not compared']);
       expect([all('[data-baseline]').length, q('#template')]).toEqual([0, null]);
       q('#device-different')!.click();
       expect(setFilter).toHaveBeenCalledWith({ device: 'different' });
@@ -66,9 +66,12 @@ describe('Assignments under the comparison filter', () => {
     render(root, state, noActions());
     const profiles = names('configuration');
     const apps = names('apps');
-    state.filter.device = 'different';
+    state.filter.device = 'differentStatus';
     render(root, state, noActions());
     expect([names('configuration'), names('apps').length]).toEqual([[], 1]);
+    state.filter.device = 'different';
+    render(root, state, noActions());
+    expect([names('configuration'), names('apps').length]).toEqual([[], 0]);
     expect([profiles.length > 0, apps.length > 1]).toEqual([true, true]);
     state.filter.device = 'onlyB';
     render(root, state, noActions());
@@ -96,7 +99,7 @@ describe('Assignments under the comparison filter', () => {
   it('works together with the search', async () => {
     const { state } = await compared({ tab: 'assignments' }, true);
     state.openSections = new Set(['apps']);
-    state.filter.device = 'different';
+    state.filter.device = 'differentStatus';
     render(root, state, noActions());
     const [app] = names('apps');
     state.profileFilter = { ...state.profileFilter, query: app! };

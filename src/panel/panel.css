@@ -123,10 +123,10 @@ ul { list-style: none; margin: 0; padding: 0; }
 .match { margin: 0 6px 4px; padding-left: 8px; border-left: 2px solid var(--stroke); font-size: 12px; color: var(--fg3); overflow-wrap: anywhere; }
 .match.different { border-left-color: var(--brand); color: var(--fg2); }
 /* How a setting, profile or entry compares with the pinned reference device. Different is not an error either. */
-.match.device-different { border-left-color: var(--brand); color: var(--fg2); }
+.match.device-different, .match.device-differentStatus { border-left-color: var(--brand); color: var(--fg2); }
 .match.device-notCompared { border-left-style: dashed; }
 .bdg.device-same { color: var(--fg3); background: var(--bg2); }
-.bdg.device-different { color: var(--brand); background: var(--brandbg); }
+.bdg.device-different, .bdg.device-differentStatus { color: var(--brand); background: var(--brandbg); }
 .bdg.device-onlyA, .bdg.device-onlyB { color: var(--fg); background: var(--bg2); }
 .bdg.device-notCompared { color: var(--fg3); background: transparent; border: 1px dashed var(--stroke); }
 /* "Reference device" under the device name, "From the reference device" in a row only the reference has. */

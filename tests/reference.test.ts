@@ -156,7 +156,7 @@ describe('sectionComparison', () => {
     expect([conf.items, conf.profiles!.counts.same]).toEqual([null, state.model!.profiles.filter((p) => !isUpdateProfile(p)).length]);
     const apps = sectionComparison(state, 'apps')!;
     expect(apps.profiles).toBeNull();
-    expect([apps.items!.counts.different, apps.items!.onlyA.length, apps.referenceLoading]).toEqual([1, 1, false]);
+    expect([apps.items!.counts.differentStatus, apps.items!.onlyA.length, apps.referenceLoading]).toEqual([1, 1, false]);
     state.reference!.sections.apps = { phase: 'loading', data: null, message: '', progress: 'Loading' };
     expect(sectionComparison(state, 'apps')!.referenceLoading).toBe(true);
     state.compareWith = 'template';

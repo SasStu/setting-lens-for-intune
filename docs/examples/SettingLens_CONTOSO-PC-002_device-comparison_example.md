@@ -4,7 +4,7 @@
 
 Loaded 11/24/2026, 9:00:00 AM, exported 11/24/2026, 9:01:00 AM with Setting Lens for Intune.
 
-Compared with the reference device CONTOSO-PC-001, loaded 11/24/2026, 8:30:00 AM. Same 27, Different 1, Only on reference 1, Only on this device 1, Not compared 3. Compares what Intune configures and reports for the two devices. This is not a compliance result.
+Compared with the reference device CONTOSO-PC-001, loaded 11/24/2026, 8:30:00 AM. Same 27, Different 1, Different status 0, Only on reference 1, Only on this device 1, Not compared 3. Compares what Intune configures and reports for the two devices. This is not a compliance result.
 
 ## Settings
 

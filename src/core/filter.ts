@@ -10,8 +10,8 @@ export type BaselineFilter = 'all' | 'different' | 'notSet' | 'manual' | 'any';
  * Like BaselineFilter, for the reference device. 'differences' shows Different, Only on reference and Only on this device
  * together (Not compared is missing data, not a difference). 'any' adds the reference rows (full exports).
  */
-export type DeviceFilter = 'all' | 'differences' | 'different' | 'onlyA' | 'onlyB' | 'notCompared' | 'any';
-export const DIFFERENCES: DeviceLabel[] = ['different', 'onlyA', 'onlyB'];
+export type DeviceFilter = 'all' | 'differences' | 'different' | 'differentStatus' | 'onlyA' | 'onlyB' | 'notCompared' | 'any';
+export const DIFFERENCES: DeviceLabel[] = ['different', 'differentStatus', 'onlyA', 'onlyB'];
 /** The labels a device filter shows; null for All and any, which show every label. */
 export const deviceLabels = (d: DeviceFilter): DeviceLabel[] | null => (d === 'all' || d === 'any' ? null : d === 'differences' ? DIFFERENCES : [d]);
 export interface FilterState {

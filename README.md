@@ -68,14 +68,15 @@ When you open another device while one is shown, an orange area under the blue "
 Every setting of the open device gets a label, with the reference device's side under the row:
 
 - "Same": the same value and, where both devices report a final status (Succeeded, Error, Not applicable), the same status. A status still open on one device is noted, and so is the same value set by another profile.
-- "Different": another value, a conflict on one device only, or another final status. The line names what differs and shows the reference device's value, status, profiles and groups.
+- "Different": another value or a conflict on one device only, whatever the status. The line names what differs and shows the reference device's value, status, profiles and groups.
+- "Different status": the same value, but another final status (for example Succeeded on the reference and Not applicable here). For profiles and Assignments entries: the same targeting, but another reported state. Kept apart so that a device which reports little, or has not synced for a while, does not hide the few settings that are really configured differently.
 - "Only on reference": the reference device has the setting and this device does not. These settings are listed in their category with the filter "Only on reference"; they are not in the counters.
 - "Only on this device".
 - "Not compared": the data of one device is incomplete (a profile or section that could not be read, or a section not loaded yet), so the panel cannot tell whether a setting is missing. A secret value is never compared either.
 
 Settings match by setting and place, Linux scripts also by their profile; profiles and Assignments entries match by their Intune id and get the same labels, by assignment and reported state. What only the reference device has follows the list. Apps and Scripts and remediations load for the reference device too when you open them. When the two devices have different primary users, the count line says so: user settings can differ for that alone.
 
-One filter group (All, All differences, Different, Only on reference, Only on this device, Not compared) works together with the chips and the search. "All differences" shows Different, Only on reference and Only on this device at once; Not compared stays out, as missing data is not a difference. It also shows in Assignments and Issues (see below). In the Export menu, "Only the device comparison" takes the place of "Only the template comparison"; the full report carries the labels too. A device comparison report holds data from two devices, and its header names both.
+One filter group (All, All differences, Different, Different status, Only on reference, Only on this device, Not compared) works together with the chips and the search. "All differences" shows Different, Different status, Only on reference and Only on this device at once; Not compared stays out, as missing data is not a difference. It also shows in Assignments and Issues (see below). In the Export menu, "Only the device comparison" takes the place of "Only the template comparison"; the full report carries the labels too. A device comparison report holds data from two devices, and its header names both.
 
 The reference device stays in the panel's memory only, until you unpin it or close the panel; nothing about it is stored, and it needs no added permission. This is not a compliance result, and there is no score: the panel compares what Intune configures and reports for the two devices.
 

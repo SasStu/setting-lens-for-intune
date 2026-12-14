@@ -514,7 +514,7 @@ function assignmentsTab(state: ViewState, m: Model, a: Actions): HTMLElement {
 /** The label of a profile or entry compared with the reference device, and for Different and Not compared the reason. */
 const deviceBadge = (match: ItemMatch | undefined) => (match ? h('span', { class: `bdg device-${match.label}` }, DEVICE_LABEL[match.label]) : null);
 const deviceLine = (match: ItemMatch | undefined) =>
-  (match && (match.label === 'different' || match.label === 'notCompared') ? h('p', { class: `match device-${match.label}` }, itemMatchText(match)) : null);
+  (match && (match.label === 'different' || match.label === 'differentStatus' || match.label === 'notCompared') ? h('p', { class: `match device-${match.label}` }, itemMatchText(match)) : null);
 /** A profile or entry only the reference device has: listed after this device's, not clickable. */
 const referenceItem = (name: string, type: string, match: ItemMatch | undefined) => h('li', { class: 'reference-row' },
   h('div', { class: 'row prof' }, h('span', { class: 'name' }, name), h('span', { class: 'type bdg na' }, type), h('span', { class: 'tag' }, 'From the reference device'), deviceBadge(match)),

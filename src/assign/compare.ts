@@ -25,7 +25,7 @@ function compareEntries<T extends { id: string }>(a: T[], b: T[], facts: (x: T) 
       const fa = facts(ref); const fb = facts(x); const why: string[] = [];
       if (fa.resolution !== fb.resolution) why.push('resolution');
       if (fa.state !== null && fb.state !== null && fa.state !== fb.state) why.push('state');
-      m = { label: why.length > 0 ? 'different' : 'same', why, reference: side(ref) };
+      m = { label: why.length === 0 ? 'same' : why.every((w) => w === 'state') ? 'differentStatus' : 'different', why, reference: side(ref) };
     }
     counts[m.label]++;
     matches.set(x.id, m);

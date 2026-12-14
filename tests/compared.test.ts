@@ -31,7 +31,7 @@ describe('comparisonFilter', () => {
     state.filter.device = 'onlyA';
     expect(comparisonFilter(state)).toEqual(device('onlyA'));
     state.filter.device = 'differences';
-    expect(comparisonFilter(state)).toEqual(device('different', 'onlyA', 'onlyB'));
+    expect(comparisonFilter(state)).toEqual(device('different', 'differentStatus', 'onlyA', 'onlyB'));
   });
   it('names the template chip only while the template is there to compare with', async () => {
     const { state } = await compared();

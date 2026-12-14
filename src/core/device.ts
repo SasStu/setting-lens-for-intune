@@ -1,6 +1,6 @@
 import type { DeviceCounts, DeviceMatch, ReferenceSide, Setting, Status } from './types';
 
-export const emptyDeviceCounts = (): DeviceCounts => ({ same: 0, different: 0, onlyA: 0, onlyB: 0, notCompared: 0 });
+export const emptyDeviceCounts = (): DeviceCounts => ({ same: 0, different: 0, differentStatus: 0, onlyA: 0, onlyB: 0, notCompared: 0 });
 
 /** Statuses a device has settled on. Not reported, Loading and the rest leave the status open. */
 const FINAL: ReadonlySet<Status> = new Set<Status>(['Succeeded', 'Error', 'NotApplicable']);
@@ -25,7 +25,7 @@ export function compareSetting(a: Setting, b: Setting): DeviceMatch {
   if (settled && a.reported !== b.reported) why.push('status');
   const reference = referenceSide(a);
   const open = !settled && a.reported !== b.reported ? { statusOpen: true as const } : {};
-  if (why.length > 0) return { label: 'different', why, reference, ...open };
+  if (why.length > 0) return { label: why.every((w) => w === 'status') ? 'differentStatus' : 'different', why, reference, ...open };
   return { label: 'same', why: [], reference, ...open, ...(profileIds(a) !== profileIds(b) ? { otherProfile: true as const } : {}) };
 }
 /** What one device's data can tell: `incomplete` is null when nothing is missing, else the first reason. */

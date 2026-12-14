@@ -13,8 +13,11 @@ describe('compareSetting', () => {
   it('a different value: Different because of the value', () => {
     expect(compareSetting(set('k', 'On'), set('k', 'Off'))).toMatchObject({ label: 'different', why: ['value'] });
   });
-  it('a different final status: Different because of the status', () => {
-    expect(compareSetting(set('k', 'On'), set('k', 'On', { reported: 'Error' }))).toMatchObject({ label: 'different', why: ['status'] });
+  it('only a different final status: Different status', () => {
+    expect(compareSetting(set('k', 'On'), set('k', 'On', { reported: 'Error' }))).toMatchObject({ label: 'differentStatus', why: ['status'] });
+  });
+  it('a different value and status: Different, not Different status', () => {
+    expect(compareSetting(set('k', 'On'), set('k', 'Off', { reported: 'Error' }))).toMatchObject({ label: 'different', why: ['value', 'status'] });
   });
   it('a status still open on one side: only the value counts, and it says so', () => {
     for (const reported of ['NotReported', 'Loading'] as const) {
@@ -46,7 +49,7 @@ describe('compareDevices', () => {
     const c = compareDevices({ settings: a, incomplete: null }, { settings: b, incomplete: null });
     expect(c.settings.map((s) => [s.key, s.device?.label])).toEqual([['same', 'same'], ['diff', 'different'], ['onlyB', 'onlyB']]);
     expect(c.rows.map((s) => [s.key, s.device?.label, s.referenceRow])).toEqual([['onlyA', 'onlyA', true]]);
-    expect(c.counts).toEqual({ same: 1, different: 1, onlyA: 1, onlyB: 1, notCompared: 0 });
+    expect(c.counts).toEqual({ same: 1, different: 1, differentStatus: 0, onlyA: 1, onlyB: 1, notCompared: 0 });
   });
   it('never says Only on when the other side is incomplete', () => {
     const c = compareDevices({ settings: a, incomplete: 'Contoso p9 could not be read' }, { settings: b, incomplete: 'Contoso p8 could not be read' });
@@ -70,6 +73,6 @@ it('a device compared with itself is Same everywhere, but for its secrets', asyn
   const c = compareDevices({ settings: m.settings, incomplete: null }, { settings: m.settings, incomplete: null });
   const secrets = m.settings.filter((s) => s.effectiveValue === '***').length;
   expect(secrets).toBeGreaterThan(0);
-  expect(c.counts).toEqual({ same: m.settings.length - secrets, different: 0, onlyA: 0, onlyB: 0, notCompared: secrets });
+  expect(c.counts).toEqual({ same: m.settings.length - secrets, different: 0, differentStatus: 0, onlyA: 0, onlyB: 0, notCompared: secrets });
   expect(c.rows).toEqual([]);
 });

@@ -138,7 +138,7 @@ ul { list-style: none; margin: 0; padding: 0; }
 .row.tpl { flex-wrap: wrap; }
 .row.tpl .name { flex: 1 1 0; min-width: 30%; }
 .match { flex: 1 0 100%; padding-left: 8px; border-left: 2px solid var(--stroke); color: var(--fg3); font-size: 12px; font-weight: 400; overflow-wrap: anywhere; }
-.match.different { border-left-color: var(--brand); color: var(--fg2); }
+.match.different, .match.differentStatus { border-left-color: var(--brand); color: var(--fg2); }
 .issues li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-height: 28px; padding: 4px 6px; border-radius: 4px; }
 .issues li:hover { background: var(--bg2); }
 .path { color: var(--fg3); font-size: 12px; }
@@ -147,7 +147,7 @@ ul { list-style: none; margin: 0; padding: 0; }
 .tag, .dl { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border-radius: 4px; font-size: 11px; font-weight: 600; white-space: nowrap; overflow-wrap: normal; flex: none; }
 .tag { color: var(--brand); background: var(--brandbg); }
 .dl { color: var(--fg3); background: var(--bg2); }
-.dl.different { color: var(--brand); background: var(--brandbg); }
+.dl.different, .dl.differentStatus { color: var(--brand); background: var(--brandbg); }
 .dl.notCompared { background: none; border: 1px dashed var(--stroke); }
 .from-reference > summary .name { font-style: italic; }
 /* In a narrow window the chips wrap to several lines; a toolbar that tall must not stay over the rows. */
@@ -191,8 +191,8 @@ function itemRow(i: ReportItem, id: string): string {
     + `${d.state ? badge(d.state, d.tone) : ''}${d.errorCode ? `<span class="path">Error code ${esc(d.errorCode)}</span>` : ''}</li>`).join('')}</ul>`;
   const d = i.device;
   // The text only for what needs a reason; Same and Only on say it all with the label.
-  const why = d && (i.flags.includes('deviceDifferent') || i.flags.includes('notCompared')) ? `<span class="match">${esc(d.text)}</span>` : '';
-  const label = d ? `${i.fromReference ? '<span class="tag">From the reference device</span>' : ''}<span class="dl ${i.flags.includes('deviceDifferent') ? 'different' : i.flags.includes('notCompared') ? 'notCompared' : ''}">${esc(d.label)}</span>` : '';
+  const why = d && (i.flags.includes('deviceDifferent') || i.flags.includes('deviceDifferentStatus') || i.flags.includes('notCompared')) ? `<span class="match">${esc(d.text)}</span>` : '';
+  const label = d ? `${i.fromReference ? '<span class="tag">From the reference device</span>' : ''}<span class="dl ${i.flags.includes('deviceDifferent') ? 'different' : i.flags.includes('deviceDifferentStatus') ? 'differentStatus' : i.flags.includes('notCompared') ? 'notCompared' : ''}">${esc(d.label)}</span>` : '';
   return `<details class="node${i.fromReference ? ' from-reference' : ''}" id="${id}" data-flags="${i.flags.join(' ')}" data-search="${searchText([i.name, i.type, i.intent, i.resolution, i.state, ...i.detail.map((d) => d.name)])}">`
     + `<summary class="row item${why ? ' tpl' : ''}">${twisty}<span class="name">${esc(i.name)}</span><span class="type">${esc(i.type)}</span>`
     + `${i.intent ? `<span class="type">${esc(i.intent)}</span>` : ''}${badge(i.state, i.tone)}${label}${why}</summary>`

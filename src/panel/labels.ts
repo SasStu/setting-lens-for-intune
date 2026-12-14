@@ -33,9 +33,9 @@ export type BaselineChip = Exclude<BaselineFilter, 'any'>;
 export const BASELINE_CHIP: Record<BaselineChip, string> = { all: 'All', different: 'Different', notSet: 'Not set', manual: 'Compare manually' };
 export const COMPARE_NOTE = "Compares what Intune profiles configure with Microsoft's template. This is not a compliance result.";
 export const countsLine = (c: BaselineCounts) => `${(Object.keys(BASELINE_LABEL) as BaselineLabel[]).map((k) => `${BASELINE_LABEL[k]} ${c[k]}`).join(', ')}.`;
-export const DEVICE_LABEL: Record<DeviceLabel, string> = { same: 'Same', different: 'Different', onlyA: 'Only on reference', onlyB: 'Only on this device', notCompared: 'Not compared' };
+export const DEVICE_LABEL: Record<DeviceLabel, string> = { same: 'Same', different: 'Different', differentStatus: 'Different status', onlyA: 'Only on reference', onlyB: 'Only on this device', notCompared: 'Not compared' };
 export type DeviceChip = Exclude<DeviceFilter, 'any'>;
-export const DEVICE_CHIP: Record<DeviceChip, string> = { all: 'All', differences: 'All differences', different: 'Different', onlyA: 'Only on reference', onlyB: 'Only on this device', notCompared: 'Not compared' };
+export const DEVICE_CHIP: Record<DeviceChip, string> = { all: 'All', differences: 'All differences', different: 'Different', differentStatus: 'Different status', onlyA: 'Only on reference', onlyB: 'Only on this device', notCompared: 'Not compared' };
 export const OTHER_USER_NOTE = 'The two devices have different primary users, so user settings can differ for that alone.';
 export const DEVICE_NOTE = 'Compares what Intune configures and reports for the two devices. This is not a compliance result.';
 export const deviceCountsLine = (c: DeviceCounts) => `${(Object.keys(DEVICE_LABEL) as DeviceLabel[]).map((k) => `${DEVICE_LABEL[k]} ${c[k]}`).join(', ')}.`;
@@ -43,7 +43,7 @@ const WHY: Record<string, string> = { value: 'value', status: 'status', conflict
 /** A profile or an Assignments entry compared with the reference device (assign/compare.ts). */
 export function itemMatchText(m: ItemMatch): string {
   if (m.label === 'notCompared') return `Not compared: ${m.why.join('; ')}`;
-  if (m.label !== 'different') return DEVICE_LABEL[m.label];
+  if (m.label !== 'different' && m.label !== 'differentStatus') return DEVICE_LABEL[m.label];
   const r = m.reference;
   const side = r ? ` Reference: ${[r.state, RESOLUTION_LABEL[r.resolution] ?? r.resolution].join(', ')}${r.via.length ? `, via ${r.via.join(', ')}` : ''}` : '';
   return `Different ${m.why.map((w) => WHY[w] ?? w).join(' and ')}.${side}`;
@@ -51,7 +51,7 @@ export function itemMatchText(m: ItemMatch): string {
 const sideText = (r: ReferenceSide) => `${[r.value || '(empty)', statusLabel(r.status)].join(', ')}${r.profiles.length ? `, from ${r.profiles.join(', ')}` : ''}${r.via.length ? ` via ${r.via.join(', ')}` : ''}`;
 export function deviceMatchText(m: DeviceMatch): string {
   if (m.label === 'notCompared') return `Not compared: ${m.why.join('; ')}`;
-  if (m.label === 'different') return `Different ${m.why.map((w) => WHY[w] ?? w).join(' and ')}.${m.reference ? ` Reference: ${sideText(m.reference)}` : ''}`;
+  if (m.label === 'different' || m.label === 'differentStatus') return `Different ${m.why.map((w) => WHY[w] ?? w).join(' and ')}.${m.reference ? ` Reference: ${sideText(m.reference)}` : ''}`;
   if (m.label === 'same') return ['Same', m.otherProfile && m.reference ? `set by another profile (${m.reference.profiles.join(', ')})` : '', m.statusOpen ? 'status not reported on both devices yet' : ''].filter(Boolean).join(', ');
   return DEVICE_LABEL[m.label];
 }
