@@ -16,11 +16,12 @@ import { itemUrl, profileUrl } from './links';
 import { missingSections } from '../export/run';
 import type { Actions, ExportKind, Tab, ViewState } from './state';
 import { THEME_LABEL } from './theme';
-import { activeFilter, hasTemplates, pickedTemplate, settingsTree, templateName, templateReady } from './template';
-import { canPin, comparingReference, otherUser, referenceChoice, sectionComparison } from './reference';
+import { activeFilter, comparison, hasTemplates, pickedTemplate, settingsTree, templateName, templateReady } from './template';
+import { canPin, comparingReference, deviceComparison, otherUser, referenceChoice, sectionComparison } from './reference';
+import { comparisonFilter, entryShown, filterIssues, hiddenLine, profileShown, type ComparisonFilter } from './compared';
 import type { DeviceComparison } from '../core/device';
 import type { DeviceChip } from './labels';
-import type { ItemMatch } from '../assign/compare';
+import type { EntryComparison, ItemMatch } from '../assign/compare';
 import { BASELINE_CHIP, BASELINE_LABEL, type BaselineChip, CHIP_LABEL, type ChipKey, COMPARE_NOTE, countsLine, DEVICE_CHIP, DEVICE_LABEL, DEVICE_NOTE, OTHER_USER_NOTE, deviceCountsLine, deviceMatchText, itemMatchText, matchText, formatErrorCode, issueLists, RESOLUTION_LABEL, statusLabel, TYPE_LABEL, when } from './labels';
 
 export { statusLabel, formatErrorCode } from './labels';
@@ -230,12 +231,6 @@ function templatePicker(state: ViewState, compared: Comparison | null, device: D
   const templateOptions = templates ? (list ?? []).map((t) => option(t.id, templateName(t))) : [];
   const onTemplate = templates && !comparingReference(state);
   const loading = !onTemplate || message ? '' : !list ? 'Loading the templates' : picked && !items ? 'Loading the template' : '';
-  const chip = (key: BaselineChip) => h('button', {
-    id: `baseline-${key}`, class: 'chip', 'data-baseline': key, 'aria-pressed': String(state.filter.baseline === key), onclick: () => a.setFilter({ baseline: key }),
-  }, key === 'all' || !compared ? BASELINE_CHIP[key] : `${BASELINE_CHIP[key]} · ${compared.counts[key]}`);
-  const deviceChip = (key: DeviceChip) => h('button', {
-    id: `device-${key}`, class: 'chip', 'data-device': key, 'aria-pressed': String(state.filter.device === key), onclick: () => a.setFilter({ device: key }),
-  }, key === 'all' || !device ? DEVICE_CHIP[key] : `${DEVICE_CHIP[key]} · ${device.counts[key]}`);
   const pick = (v: string) => (v === REFERENCE_VALUE ? a.pickReference() : a.pickTemplate(v || null));
   return [
     h('div', { class: 'template' },
@@ -247,10 +242,44 @@ function templatePicker(state: ViewState, compared: Comparison | null, device: D
     platformNote,
     onTemplate && (message || loading) ? h('p', { id: 'template-state', class: message ? 'warn' : 'note', role: 'status' }, message || loading) : null,
     device ? h('p', { class: 'note compared' }, `${deviceCountsLine(device.counts)} ${DEVICE_NOTE}${otherUser(state) ? ` ${OTHER_USER_NOTE}` : ''}`) : null,
-    device ? h('div', { class: 'chips', role: 'group', 'aria-label': 'Device comparison' }, ...(Object.keys(DEVICE_CHIP) as DeviceChip[]).map(deviceChip)) : null,
+    deviceChips(state, device, a, true),
     compared ? h('p', { class: 'note compared' }, `${countsLine(compared.counts)} ${COMPARE_NOTE}`) : null,
-    compared ? h('div', { class: 'chips', role: 'group', 'aria-label': 'Template comparison' }, ...(Object.keys(BASELINE_CHIP) as BaselineChip[]).map(chip)) : null,
+    templateChips(state, compared, a, true),
   ];
+}
+
+/**
+ * The filter group of a comparison. One selection (filter.baseline, filter.device) for every tab; the counts count
+ * settings, so only the Settings tab shows them.
+ */
+function templateChips(state: ViewState, compared: Comparison | null, a: Actions, counts: boolean): HTMLElement | null {
+  if (!compared) return null;
+  const chip = (key: BaselineChip) => h('button', {
+    id: `baseline-${key}`, class: 'chip', 'data-baseline': key, 'aria-pressed': String(state.filter.baseline === key), onclick: () => a.setFilter({ baseline: key }),
+  }, key === 'all' || !counts ? BASELINE_CHIP[key] : `${BASELINE_CHIP[key]} · ${compared.counts[key]}`);
+  return h('div', { class: 'chips', role: 'group', 'aria-label': 'Template comparison' }, ...(Object.keys(BASELINE_CHIP) as BaselineChip[]).map(chip));
+}
+function deviceChips(state: ViewState, device: DeviceComparison | null, a: Actions, counts: boolean): HTMLElement | null {
+  if (!device) return null;
+  const chip = (key: DeviceChip) => h('button', {
+    id: `device-${key}`, class: 'chip', 'data-device': key, 'aria-pressed': String(state.filter.device === key), onclick: () => a.setFilter({ device: key }),
+  }, key === 'all' || !counts ? DEVICE_CHIP[key] : `${DEVICE_CHIP[key]} · ${device.counts[key]}`);
+  return h('div', { class: 'chips', role: 'group', 'aria-label': 'Device comparison' }, ...(Object.keys(DEVICE_CHIP) as DeviceChip[]).map(chip));
+}
+
+/** What Assignments and Issues need of the comparison chosen in Settings. */
+interface Compared { compared: Comparison | null; device: DeviceComparison | null; filter: ComparisonFilter; labelled: Setting[] }
+function comparedOf(state: ViewState, m: Model): Compared {
+  const device = deviceComparison(state, m.settings);
+  const compared = comparison(state, m.settings);
+  return { compared, device, filter: comparisonFilter(state), labelled: device?.settings ?? compared?.settings ?? m.settings };
+}
+
+/** Assignments and Issues: the chips of the comparison chosen in Settings, which is the only place to change it. */
+function comparedWith(state: ViewState, c: Compared, a: Actions): (HTMLElement | null)[] {
+  const name = c.device ? `the reference device ${state.reference!.model.device.name}` : c.compared ? templateName(pickedTemplate(state)!) : null;
+  if (!name) return [];
+  return [h('p', { id: 'compared-with', class: 'note' }, `Compared with ${name}. Change this in Settings.`), deviceChips(state, c.device, a, false), templateChips(state, c.compared, a, false)];
 }
 
 function settingsTab(state: ViewState, m: Model, a: Actions): HTMLElement {
@@ -415,17 +444,21 @@ function assignmentsTab(state: ViewState, m: Model, a: Actions): HTMLElement {
   const show = state.filter.showNotReported;
   const pf = state.profileFilter;
   const hidden = m.profiles.length - m.profiles.filter((p) => p.reported.length > 0).length;
+  const c = comparedOf(state, m);
   return h('section', { class: 'tab-assignments' },
     searchBox(h('input', {
       id: 'profile-search', type: 'search', placeholder: 'Search assignments', 'aria-label': 'Search assignments',
       value: pf.query, oninput: (e: Event) => a.setProfileFilter({ query: (e.target as HTMLInputElement).value }),
     })),
+    ...comparedWith(state, c, a),
+    c.filter?.kind === 'template' && c.filter.label === 'notSet'
+      ? h('p', { id: 'not-set-note', class: 'note' }, 'Settings the template has but no profile sets belong to no profile; see Settings.') : null,
     h('div', { class: 'chips' },
       h('button', { class: 'chip', 'data-chip': 'profileErrors', 'aria-pressed': String(pf.errors), onclick: () => a.setProfileFilter({ errors: !pf.errors }) }, 'Errors'),
       h('button', { class: 'chip', 'data-chip': 'showNotReported', 'aria-pressed': String(show), onclick: () => a.setFilter({ showNotReported: !show }) }, 'Show not reported'),
       hidden > 0 && !show ? h('span', { class: 'meta' }, `${hidden} profiles not reported by Intune for this device`) : null),
     h('div', { class: 'toolbar' }, h('span', { class: 'spacer' }), exportMenu(state, a)),
-    ...shownSections(state.off).map((s) => sectionBlock(s, state, m, a, { ...pf, showNotReported: show })));
+    ...shownSections(state.off).map((s) => sectionBlock(s, state, m, a, { ...pf, showNotReported: show }, c)));
 }
 
 /** The label of a profile or entry compared with the reference device, and for Different and Not compared the reason. */
@@ -437,18 +470,23 @@ const referenceItem = (name: string, type: string, match: ItemMatch | undefined)
   h('div', { class: 'row prof' }, h('span', { class: 'name' }, name), h('span', { class: 'type bdg na' }, type), h('span', { class: 'tag' }, 'From the reference device'), deviceBadge(match)),
   deviceLine(match));
 
-function sectionBlock(s: SectionInfo, state: ViewState, m: Model, a: Actions, f: ItemFilter): HTMLElement {
+function sectionBlock(s: SectionInfo, state: ViewState, m: Model, a: Actions, f: ItemFilter, c: Compared): HTMLElement {
   const open = state.openSections.has(s.id);
   const st = state.sections[s.id];
   const cmp = sectionComparison(state, s.id);
-  const refProfiles = cmp?.profiles ? filterProfiles(cmp.profiles.onlyA, f).map((p) => referenceItem(p.name, TYPE_LABEL[p.type], cmp.profiles?.matches.get(`ref:${p.id}`))) : [];
-  const refItems = cmp?.items && st.phase === 'ready' ? filterItems(cmp.items.onlyA, f).map((it) => referenceItem(it.name, it.typeLabel, cmp.items?.matches.get(`ref:${it.id}`))) : [];
+  // The comparison chip on top of the search and the other chips: profiles and entries by their own label.
+  const refMatch = (list: EntryComparison<{ id: string }> | null | undefined, id: string) => list?.matches.get(`ref:${id}`);
+  const refProfiles = cmp?.profiles ? filterProfiles(cmp.profiles.onlyA, f).filter((p) => entryShown(c.filter, refMatch(cmp.profiles, p.id)))
+    .map((p) => referenceItem(p.name, TYPE_LABEL[p.type], refMatch(cmp.profiles, p.id))) : [];
+  const refItems = cmp?.items && st.phase === 'ready' ? filterItems(cmp.items.onlyA, f).filter((it) => entryShown(c.filter, refMatch(cmp.items, it.id)))
+    .map((it) => referenceItem(it.name, it.typeLabel, refMatch(cmp.items, it.id))) : [];
   const profileMatch = (p: Profile) => cmp?.profiles?.matches.get(p.id);
+  const compares = (p: Profile) => profileShown(c.filter, p, c.labelled, profileMatch(p));
   const profiles = s.id === 'configuration' ? m.profiles.filter((p) => !isUpdateProfile(p)) : s.id === 'updates' ? m.profiles.filter(isUpdateProfile) : null;
-  const shown = profiles ? filterProfiles(profiles, f) : [];
-  const items = profiles ? [] : filterItems(st.data?.items ?? [], f);
+  const shown = profiles ? filterProfiles(profiles, f).filter(compares) : [];
+  const items = profiles ? [] : filterItems(st.data?.items ?? [], f).filter((it) => entryShown(c.filter, cmp?.items?.matches.get(it.id)));
   // Settings Catalog script profiles (Linux) also show under Scripts and remediations; they come with the device, not with the section.
-  const scriptProfiles = s.id === 'scripts' ? filterProfiles(m.profiles.filter((p) => p.type === 'Script'), f) : [];
+  const scriptProfiles = s.id === 'scripts' ? filterProfiles(m.profiles.filter((p) => p.type === 'Script'), f).filter(compares) : [];
   // A section with nothing for the platform needs no loading: it says so right away.
   const platform = m.platform ?? 'windows';
   const src = SOURCES[s.id];
@@ -561,7 +599,16 @@ function unmatchedList(p: Profile): HTMLElement {
 }
 
 function issuesTab(state: ViewState, m: Model, a: Actions): HTMLElement {
-  const { conflicts, errors, notReported, gaps, unmatched, itemErrors, notLoaded } = issueLists(m, state);
+  const c = comparedOf(state, m);
+  // The comparison chip hides issues here only: the tab badge and the header counters count them all.
+  const sectionMatch = (id: SectionId) => sectionComparison(state, id);
+  const filtered = filterIssues(issueLists(m, state), c.filter, {
+    labelled: c.labelled,
+    profileMatch: (p) => sectionMatch(isUpdateProfile(p) ? 'updates' : 'configuration')?.profiles?.matches.get(p.id),
+    itemMatch: (section, item) => sectionMatch(section)?.items?.matches.get(item.id),
+  });
+  const { conflicts, errors, notReported, gaps, unmatched, itemErrors, notLoaded } = filtered.lists;
+  const hiddenText = hiddenLine(filtered.hidden);
   const heading = (title: string, n: number, tone: 'err' | 'warn' | 'na') => h('h2', {}, title, h('span', { class: `bdg ${tone}` }, String(n)));
   const openProfile = (p: Profile) => () => { a.setTab('assignments'); a.openSection(isUpdateProfile(p) ? 'updates' : 'configuration', 'open'); a.toggle(`prof:${p.id}`); };
   const group = (title: string, settings: Setting[], tone: 'err' | 'warn' | 'na') => settings.length === 0 ? null : h('section', { class: 'issue-group' },
@@ -588,6 +635,7 @@ function issuesTab(state: ViewState, m: Model, a: Actions): HTMLElement {
   const note = notLoaded.length > 0
     ? h('p', { class: 'note' }, `Not loaded yet: ${notLoaded.map((s) => s.title).join(', ')}. Open them in the Assignments tab to include them.`)
     : null;
-  const empty = h('p', { class: 'empty' }, notLoaded.length > 0 ? 'No issues found in what is loaded.' : 'No issues found.');
-  return h('section', { class: 'tab-issues' }, note, ...(sections.length > 0 ? sections : [empty]));
+  const empty = h('p', { class: 'empty' }, hiddenText ? 'No issues match.' : notLoaded.length > 0 ? 'No issues found in what is loaded.' : 'No issues found.');
+  return h('section', { class: 'tab-issues' }, ...comparedWith(state, c, a), hiddenText ? h('p', { id: 'issues-hidden', class: 'note', role: 'status' }, hiddenText) : null,
+    note, ...(sections.length > 0 ? sections : [empty]));
 }

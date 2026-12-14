@@ -74,6 +74,7 @@ export function formatErrorCode(code: number | null): string {
  * The lists the Issues tab shows; the Issues tab badge counts conflicts, errors (settings and loaded sections) and
  * resolution gaps. `notLoaded` names the lazy sections not loaded yet that have something for the platform.
  */
+export type IssueLists = ReturnType<typeof issueLists>;
 export function issueLists(m: Model, state: ViewState) {
   const platform = m.platform ?? 'windows';
   // An item whose error shows as a setting in red (a not compliant compliance setting) counts once, as that setting.

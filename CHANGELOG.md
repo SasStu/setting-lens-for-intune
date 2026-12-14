@@ -11,6 +11,7 @@ All notable changes to Setting Lens for Intune are listed here. Versions follow 
 - Profiles and Assignments entries match by their Intune id and get the same labels. Apps and Scripts and remediations load for the reference device too when they are opened.
 - A filter group (All, Different, Only on reference, Only on this device, Not compared) combines with the chips and the search. The count line notes when the two devices have different primary users.
 - All exports carry the labels and name the reference device; "Only the device comparison" in the Export menu limits them to the settings of the two devices, and the HTML report has the same filter group. An example is in docs/examples.
+- The comparison filter groups also show in Assignments and Issues while a template or the reference device is compared, with one choice for all three tabs. Profiles, entries and issues are filtered by their own label; a template chip shows the profiles that set a setting of that label. Issues says how many issues the filter hides; the counters keep counting everything.
 - The reference device stays in the panel's memory until it is unpinned or the panel closes. No new permission, nothing stored.
 
 ## 0.11.0 - 2026-12-10

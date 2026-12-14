@@ -73,9 +73,13 @@ Every setting of the open device gets a label, with the reference device's side 
 
 Settings match by setting and place, Linux scripts also by their profile; profiles and Assignments entries match by their Intune id and get the same labels, by assignment and reported state. What only the reference device has follows the list. Apps and Scripts and remediations load for the reference device too when you open them. When the two devices have different primary users, the count line says so: user settings can differ for that alone.
 
-One filter group (All, Different, Only on reference, Only on this device, Not compared) works together with the chips and the search. In the Export menu, "Only the device comparison" takes the place of "Only the template comparison"; the full report carries the labels too. A device comparison report holds data from two devices, and its header names both.
+One filter group (All, Different, Only on reference, Only on this device, Not compared) works together with the chips and the search. It also shows in Assignments and Issues (see below). In the Export menu, "Only the device comparison" takes the place of "Only the template comparison"; the full report carries the labels too. A device comparison report holds data from two devices, and its header names both.
 
 The reference device stays in the panel's memory only, until you unpin it or close the panel; nothing about it is stored, and it needs no added permission. This is not a compliance result, and there is no score: the panel compares what Intune configures and reports for the two devices.
+
+### Comparison filters in Assignments and Issues
+
+While a template or the reference device is compared, Assignments and Issues show the same filter group with "Compared with <name>. Change this in Settings."; the choice is made in Settings only, and a chip chosen in one tab is chosen in all three. In Assignments, the device chips filter profiles and entries by their own label, and "Only on reference" lists what only the reference device has. A template chip shows the profiles with at least one setting of that label and hides apps, scripts and the other entries; "Not set" settings belong to no profile. In Issues, settings are filtered by their label, assignment errors by their entry's label (hidden under a template chip), and resolution gaps and unmatched results by their profile. The Issues tab then says how many issues the filter hides; the tab badge and the counters above keep counting everything. Exports do not change.
 
 ### Device pages in Defender and Entra
 
