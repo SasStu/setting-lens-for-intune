@@ -38,6 +38,16 @@ export function pin(state: ViewState, deviceId: string, raw: Raw | null): boolea
   state.reference = { deviceId, model: state.model, sections: state.sections, raw, loadedAt: state.loadedAt, loading: false, message: '' };
   return true;
 }
+/**
+ * The orange area: the loaded device becomes the reference (in place of one pinned before) and is compared with the device
+ * that loads next. Runs before that device replaces the model; false while the loaded device is still loading.
+ */
+export function pinAndCompare(state: ViewState, deviceId: string, raw: Raw | null): boolean {
+  if (!pin(state, deviceId, raw)) return false;
+  state.compareWith = 'reference';
+  state.filter = { ...state.filter, baseline: 'all' };
+  return true;
+}
 export function unpin(state: ViewState): void {
   state.reference = null;
   state.compareWith = 'template';

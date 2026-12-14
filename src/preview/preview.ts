@@ -26,6 +26,7 @@ import { applyTheme, nextTheme, parseTheme } from '../panel/theme';
 // Query parameters: w=<width px>, theme=light|dark, open=all, tab=settings|assignments|issues (profiles means assignments), notreported=1,
 // phase=config|noDevice|signIn|notSupported|error|loading|defenderWaiting|notInIntune (a message screen instead of the fixture device;
 // portal=entra names Entra in notInIntune), defender=1 (the device header with "Open in Defender"), pending=1&source=defender|entra,
+// busy=1 (the device still loading its per-setting status: Use as reference and the orange area wait),
 // platform=ios|macos|android|linux (that platform's fixture device instead of the Windows one),
 // open=all also loads and opens every assignment section; open=<ids> (for example open=apps,scripts) loads and opens those,
 // state=needsPermission&section=<id> shows that section asking for its permission,
@@ -62,6 +63,7 @@ async function main(): Promise<void> {
   const sectionsParam = params.get('sections');
   if (sectionsParam !== null) state.off = offSections(parseSections(sectionsParam.split(',').map((x) => x.trim())) ?? []);
   if (params.get('pending')) state.pendingDevice = 'preview-pending-device';
+  if (params.get('busy')) state.progress = 'Loading per-setting status, 1 profile left';
   const source = params.get('source');
   if (source === 'defender' || source === 'entra') state.pendingSource = source;
   if (params.get('defender')) state.defenderMachineId = '0123456789abcdef0123456789abcdef01234567';
@@ -107,6 +109,7 @@ async function main(): Promise<void> {
     reloadReference() {},
     pinReference: () => { void fixtureRaw().then((raw) => { if (state.model && pin(state, state.model.device.id, raw)) draw(); }); },
     unpinReference: () => { unpin(state); draw(); },
+    compareWithPending() {}, loadSection() {},
     pickReference: () => { state.compareWith = 'reference'; state.filter.baseline = 'all'; draw(); },
     retrySection() {}, grantSection() {}, openItem() {}, revealItem() {},
     openSection: (id, only) => {

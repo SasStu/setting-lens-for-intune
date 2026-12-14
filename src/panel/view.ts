@@ -106,10 +106,37 @@ function view(state: ViewState, a: Actions): Node[] {
   const banner = h('div', { class: 'pending', role: 'status' },
     h('span', {}, `Another device is open in ${({ intune: 'Intune', defender: 'Defender', entra: 'Entra' })[state.pendingSource]}.`),
     h('button', { id: 'load-device', class: 'primary', onclick: () => a.loadPending() }, 'Load this device'));
+  const offer = compareOffer(state, a);
   // On the device view the banner joins the fixed header, so it stays in view while the content scrolls.
   const top = body.find((n): n is HTMLElement => n instanceof HTMLElement && n.classList.contains('top'));
-  if (top) { top.prepend(banner); return body; }
-  return [banner, ...body];
+  if (top) { top.prepend(banner, ...(offer ? [offer] : [])); return body; }
+  return [banner, ...(offer ? [offer] : []), ...body];
+}
+
+/**
+ * Under the blue bar: one click pins the loaded device (in place of the old reference) and compares the waiting device
+ * with it. Not there when the loaded device already is the reference: "Load this device" compares then.
+ */
+function compareOffer(state: ViewState, a: Actions): HTMLElement | null {
+  const m = state.model;
+  if (!m || referenceChoice(state) === 'isReference') return null;
+  const ready = canPin(state);
+  const text = state.reference ? `Use ${m.device.name} as the new reference and compare` : `Use ${m.device.name} as reference and compare`;
+  return h('div', { id: 'compare-offer', class: 'compare-offer' },
+    h('button', { id: 'compare-pending', class: 'warn-button', disabled: !ready, onclick: () => a.compareWithPending() }, text),
+    ready ? null : h('span', { class: 'note' }, 'Available once this device has fully loaded'));
+}
+
+/** Load apps or scripts from the header: loading, loaded, or for a permission or error, the section in Assignments. */
+const LOADS: [SectionId, string][] = [['apps', 'apps'], ['scripts', 'scripts']];
+function loadButton(state: ViewState, m: Model, a: Actions, id: SectionId, noun: string): HTMLElement | null {
+  const src = SOURCES[id];
+  if (!src || state.off.includes(id) || !src.platforms.includes(m.platform ?? 'windows')) return null;
+  const phase = state.sections[id].phase;
+  const upper = noun[0].toUpperCase() + noun.slice(1);
+  const text = phase === 'loading' ? `Loading ${noun}` : phase === 'ready' ? `${upper} loaded` : `Load ${noun}`;
+  const onclick = phase === 'idle' ? () => a.loadSection(id) : () => { a.setTab('assignments'); a.openSection(id, 'open'); };
+  return h('button', { id: `load-${id}`, class: 'outline', disabled: phase === 'loading' || phase === 'ready', onclick }, text);
 }
 
 function phaseView(state: ViewState, a: Actions): Node[] {
@@ -153,9 +180,11 @@ function ready(state: ViewState, m: Model, a: Actions): Node[] {
       h('span', { class: 'meta-item' }, `Last sync ${when(m.device.lastSync)}`),
       h('button', { id: 'open-device', class: 'link meta-item', onclick: () => a.openDevice(m.device.id) }, 'Open in Intune', icon('external', 12)),
       m.device.entraId ? h('button', { id: 'open-entra', class: 'link meta-item', onclick: () => a.openEntra(m.device.entraId as string) }, 'Open in Entra', icon('external', 12)) : null,
-      state.defenderMachineId ? h('button', { id: 'open-defender', class: 'link meta-item', onclick: () => a.openDefender(state.defenderMachineId as string) }, 'Open in Defender', icon('external', 12)) : null,
+      state.defenderMachineId ? h('button', { id: 'open-defender', class: 'link meta-item', onclick: () => a.openDefender(state.defenderMachineId as string) }, 'Open in Defender', icon('external', 12)) : null),
+    h('div', { class: 'head-actions' },
       // Once the device has fully loaded: per-setting status and the sections that load with it.
-      isReference ? null : h('button', { id: 'pin', class: 'link meta-item', disabled: !canPin(state), title: 'Compare other devices with this one while the panel is open', onclick: () => a.pinReference() }, 'Use as reference')),
+      isReference ? null : h('button', { id: 'pin', class: 'outline', disabled: !canPin(state), title: 'Compare other devices with this one while the panel is open', onclick: () => a.pinReference() }, 'Use as reference'),
+      ...LOADS.map(([id, noun]) => loadButton(state, m, a, id, noun))),
     h('div', { class: 'counters' },
       counter('Settings', counts.settings, `${counts.settings} settings, show all`, '', only({})),
       counter('Conflicts', counts.conflicts, `${counts.conflicts} conflicts, show only these`, 'err', only({ conflicts: true })),

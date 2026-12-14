@@ -157,6 +157,10 @@ export interface Actions {
   pickReference(): void;
   /** Pins the open device as the reference device, once it has fully loaded. */
   pinReference(): void;
+  /** The orange area: pins the loaded device, loads the waiting one and compares them. */
+  compareWithPending(): void;
+  /** Starts loading a lazy Assignments section (header buttons) without changing the tab. */
+  loadSection(id: SectionId): void;
   unpinReference(): void;
   /** Reads the reference device again. */
   reloadReference(): void;
@@ -178,6 +182,6 @@ export interface Actions {
 }
 
 export const noActions = (): Actions => ({
-  signIn() {}, refresh() {}, openOptions() {}, setTab() {}, setFilter() {}, toggle() {}, expandAll() {}, collapseAll() {}, loadPending() {}, setProfileFilter() {}, exportAs() {}, setExport() {}, pickTemplate() {}, pickReference() {}, pinReference() {}, unpinReference() {}, reloadReference() {}, openProfile() {}, openDevice() {}, openDefender() {}, openEntra() {}, reveal() {}, cycleTheme() {},
+  signIn() {}, refresh() {}, openOptions() {}, setTab() {}, setFilter() {}, toggle() {}, expandAll() {}, collapseAll() {}, loadPending() {}, setProfileFilter() {}, exportAs() {}, setExport() {}, pickTemplate() {}, pickReference() {}, pinReference() {}, compareWithPending() {}, loadSection() {}, unpinReference() {}, reloadReference() {}, openProfile() {}, openDevice() {}, openDefender() {}, openEntra() {}, reveal() {}, cycleTheme() {},
   openSection() {}, retrySection() {}, grantSection() {}, openItem() {}, revealItem() {},
 });

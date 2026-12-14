@@ -26,7 +26,7 @@ import { loadSettings, validateSettings } from '../settings/settings';
 import { defenderUrl, deviceUrl, entraUrl, itemUrl, newTab, profileUrl } from './links';
 import { loadTemplateItems, loadTemplates } from '../collect/baselines';
 import { createTemplatePicker, settingsTree } from './template';
-import { deviceShown, pin, releaseReference, unpin } from './reference';
+import { deviceShown, pin, pinAndCompare, releaseReference, unpin } from './reference';
 import { applyFilter, collapseAll, deviceSeen, expandAll, initialState, noActions, toggleNode, type Actions, type DeviceSource } from './state';
 import { followStoredTheme, nextTheme } from './theme';
 import { closeExportMenu, render } from './view';
@@ -330,6 +330,15 @@ async function main(): Promise<void> {
       draw();
     },
     pinReference: () => { if (deviceId && pin(state, deviceId, lastRaw)) draw(); },
+    // Pins before open() runs, while the loaded device is still the model; an old reference's loads stop with it.
+    compareWithPending: () => {
+      const next = state.pendingDevice;
+      if (!next || !deviceId || !pinAndCompare(state, deviceId, lastRaw)) return;
+      refRun++;
+      refLoads.clear();
+      open(next);
+    },
+    loadSection: (id) => { if (state.sections[id].phase === 'idle') { startSection(id); draw(); } },
     unpinReference: () => { refRun++; refLoads.clear(); unpin(state); draw(); },
     reloadReference: async () => {
       const r = state.reference;

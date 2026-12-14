@@ -4,7 +4,7 @@ import { buildModel } from '../src/core/model';
 import { fixtureRaw } from '../src/dev/fixture';
 import { initialSections } from '../src/assign/sections';
 import { initialState, type ViewState } from '../src/panel/state';
-import { canPin, comparingReference, deviceComparison, deviceShown, pin, referenceChoice, releaseReference, sectionComparison, unpin } from '../src/panel/reference';
+import { canPin, comparingReference, deviceComparison, deviceShown, pin, pinAndCompare, referenceChoice, releaseReference, sectionComparison, unpin } from '../src/panel/reference';
 import { comparison } from '../src/panel/template';
 import { compared } from './reference-case';
 import { isUpdateProfile } from '../src/assign/updates';
@@ -73,6 +73,26 @@ describe('pin, unpin, deviceShown', () => {
     const other = await states('macos');
     deviceShown(other);
     expect(other.compareWith).toBe('template');
+  });
+});
+
+describe('pinAndCompare (the orange area)', () => {
+  it('pins the loaded device in place of the old reference and chooses the reference', async () => {
+    const { state } = await compared();
+    state.compareWith = 'template';
+    state.filter.baseline = 'different';
+    const loaded = state.model!;
+    const raw = await fixtureRaw();
+    expect(pinAndCompare(state, 'device-b', raw)).toBe(true);
+    expect([state.reference?.deviceId, state.reference?.model, state.reference?.raw, state.compareWith, state.filter.baseline]).toEqual(['device-b', loaded, raw, 'reference', 'all']);
+  });
+  it('changes nothing while the loaded device is still loading', async () => {
+    const { state } = await compared();
+    const before = state.reference;
+    state.progress = 'Loading per-setting status, 1 profile left';
+    state.compareWith = 'template';
+    expect(pinAndCompare(state, 'device-b', await fixtureRaw())).toBe(false);
+    expect([state.reference, state.compareWith]).toEqual([before, 'template']);
   });
 });
 
