@@ -13,7 +13,7 @@ import { compared } from './reference-case';
 const profile = (id: string) => ({ id, name: `Contoso ${id}`, unmatchedResults: [] }) as unknown as Profile;
 const match = (label: DeviceLabel): ItemMatch => ({ label, why: [], reference: null });
 const template = (label: BaselineLabel): ComparisonFilter => ({ kind: 'template', label });
-const device = (label: DeviceLabel): ComparisonFilter => ({ kind: 'device', label });
+const device = (...labels: DeviceLabel[]): ComparisonFilter => ({ kind: 'device', labels });
 /** A setting of profile p1 (and p2) with a template label. */
 const labelled = (key: string, label: BaselineLabel, profiles = ['p1']): Setting =>
   set(key, 'v', { baseline: { label, recommended: '', sources: profiles.map(() => label) } }, profiles.map((p) => src(p, 'v')));
@@ -30,6 +30,8 @@ describe('comparisonFilter', () => {
     const { state } = await compared();
     state.filter.device = 'onlyA';
     expect(comparisonFilter(state)).toEqual(device('onlyA'));
+    state.filter.device = 'differences';
+    expect(comparisonFilter(state)).toEqual(device('different', 'onlyA', 'onlyB'));
   });
   it('names the template chip only while the template is there to compare with', async () => {
     const { state } = await compared();
@@ -127,6 +129,15 @@ describe('the issue lists under the comparison filter', () => {
     const { lists: l, hidden } = filterIssues(lists(), template('different'), t);
     expect([l.conflicts.map((s) => s.key), l.errors, l.notReported, l.gaps.map((p) => p.id), l.unmatched, l.itemErrors]).toEqual([['c1'], [], [], ['p2'], [], []]);
     expect(hidden).toBe(7);
+  });
+  it('keeps every difference under All differences, and leaves out what is not compared', () => {
+    const differences = device('different', 'onlyA', 'onlyB');
+    expect([entryShown(differences, match('onlyA')), entryShown(differences, match('onlyB')), entryShown(differences, match('different')), entryShown(differences, match('notCompared')), entryShown(differences, match('same'))])
+      .toEqual([true, true, true, false, false]);
+    expect([profileShown(differences, profile('p1'), [], match('different')), profileShown(differences, profile('p1'), [], match('same'))]).toEqual([true, false]);
+    const { lists: l, hidden } = filterIssues(lists(), differences, by);
+    expect([l.conflicts.map((s) => s.key), l.errors, l.notReported.map((s) => s.key), l.gaps.map((p) => p.id), l.unmatched.length, l.itemErrors.map((x) => x.item.id), hidden])
+      .toEqual([['c1'], [], ['n1'], ['p1'], 1, ['i2'], 4]);
   });
   it('says how many issues the filter hides', () => {
     expect([hiddenLine(0), hiddenLine(1), hiddenLine(4)]).toEqual([null, '1 issue hidden by the comparison filter', '4 issues hidden by the comparison filter']);

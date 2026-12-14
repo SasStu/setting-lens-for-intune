@@ -35,7 +35,7 @@ describe('comparison chips in Assignments and Issues', () => {
       const setFilter = vi.fn();
       render(root, state, { ...noActions(), setFilter });
       expect(q('#compared-with')?.textContent).toBe('Compared with the reference device CONTOSO-PC-001. Change this in Settings.');
-      expect(all('[data-device]').map((b) => b.textContent)).toEqual(['All', 'Different', 'Only on reference', 'Only on this device', 'Not compared']);
+      expect(all('[data-device]').map((b) => b.textContent)).toEqual(['All', 'All differences', 'Different', 'Only on reference', 'Only on this device', 'Not compared']);
       expect([all('[data-baseline]').length, q('#template')]).toEqual([0, null]);
       q('#device-different')!.click();
       expect(setFilter).toHaveBeenCalledWith({ device: 'different' });

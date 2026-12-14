@@ -4,15 +4,17 @@ import type { ItemMatch } from '../assign/compare';
 import type { AssignmentItem, SectionId } from '../assign/types';
 import type { BaselineLabel, DeviceLabel, Profile, Setting } from '../core/types';
 import type { IssueLists } from './labels';
+import { deviceLabels } from '../core/filter';
 import type { ViewState } from './state';
 import { activeFilter } from './template';
 
 /** The comparison chip in effect; null while nothing is compared or All is chosen. */
-export type ComparisonFilter = { kind: 'template'; label: BaselineLabel } | { kind: 'device'; label: DeviceLabel } | null;
+export type ComparisonFilter = { kind: 'template'; label: BaselineLabel } | { kind: 'device'; labels: DeviceLabel[] } | null;
 
 export function comparisonFilter(state: ViewState): ComparisonFilter {
   const f = activeFilter(state);
-  if (f.device !== 'all' && f.device !== 'any') return { kind: 'device', label: f.device };
+  const labels = deviceLabels(f.device);
+  if (labels) return { kind: 'device', labels };
   if (f.baseline !== 'all' && f.baseline !== 'any') return { kind: 'template', label: f.baseline };
   return null;
 }
@@ -28,16 +30,16 @@ export const profileHasLabel = (p: Profile, labelled: Setting[], label: Baseline
 /** A profile: by its own label against the reference device, or by the template labels of its own sources. */
 export function profileShown(f: ComparisonFilter, p: Profile, labelled: Setting[], match: ItemMatch | undefined): boolean {
   if (!f) return true;
-  return f.kind === 'device' ? match?.label === f.label : profileHasLabel(p, labelled, f.label);
+  return f.kind === 'device' ? match !== undefined && f.labels.includes(match.label) : profileHasLabel(p, labelled, f.label);
 }
 
 /** An app, script or other entry: by its own label against the reference device; a template has none, so none shows. */
 export const entryShown = (f: ComparisonFilter, match: ItemMatch | undefined): boolean =>
-  !f || (f.kind === 'device' && match?.label === f.label);
+  !f || (f.kind === 'device' && match !== undefined && f.labels.includes(match.label));
 
 /** A setting by its own label of the filter's kind; `s` is the setting as the comparison labelled it. */
 export const settingShown = (f: ComparisonFilter, s: Setting | undefined): boolean =>
-  !f || (f.kind === 'device' ? s?.device?.label === f.label : s?.baseline?.label === f.label);
+  !f || (f.kind === 'device' ? s?.device !== undefined && f.labels.includes(s.device.label) : s?.baseline?.label === f.label);
 
 export interface IssueLabels {
   /** The open device's settings as the comparison labelled them. */

@@ -5,7 +5,7 @@ import { sectionSettings, sectionTitle } from '../assign/sections';
 import { isUpdateProfile } from '../assign/updates';
 import type { AssignmentItem, DetailRow, SectionPhase, Tone } from '../assign/types';
 import { toCsv } from '../core/csv';
-import { emptyFilter, filterProfiles, filterSettings, profileCount, unreported, withUnreportedConflicts, type FilterState } from '../core/filter';
+import { DIFFERENCES, emptyFilter, filterProfiles, filterSettings, profileCount, unreported, withUnreportedConflicts, type FilterState } from '../core/filter';
 import { platformById } from '../core/platform';
 import { worstStatus } from '../core/status';
 import { buildTree, totalCounts, type TreeCategory, type TreeSetting } from '../core/tree';
@@ -15,7 +15,7 @@ import type { BaselineLabel, DeviceCounts, DeviceLabel, Profile, Setting, Status
 import type { ItemMatch } from '../assign/compare';
 import { activeFilter, comparison, pickedTemplate, templateName } from '../panel/template';
 import { deviceComparison, otherUser, sectionComparison } from '../panel/reference';
-import { BASELINE_CHIP, BASELINE_LABEL, DEVICE_CHIP, DEVICE_LABEL, deviceMatchText, itemMatchText, matchText, ruleText, formatErrorCode, issueLists, RESOLUTION_LABEL, statusLabel, TYPE_LABEL } from '../panel/labels';
+import { BASELINE_CHIP, BASELINE_LABEL, DEVICE_CHIP, type DeviceChip, DEVICE_LABEL, deviceMatchText, itemMatchText, matchText, ruleText, formatErrorCode, issueLists, RESOLUTION_LABEL, statusLabel, TYPE_LABEL } from '../panel/labels';
 import type { ViewState } from '../panel/state';
 
 /** 'all': everything loaded, whatever the panel filters. 'filtered': only what the panel shows. */
@@ -25,9 +25,10 @@ export type RowFlag = 'conflict' | 'multiple' | 'error' | 'notReported' | 'notAp
   /** Of a picked template: how the setting compares, and 'templateRow' for one no profile sets. */
   | Exclude<BaselineLabel, 'same'> | 'templateRow'
   /** Of the reference device: how the setting or entry compares, and 'referenceRow' for one only the reference has. */
-  | 'deviceDifferent' | 'onlyA' | 'onlyB' | 'notCompared' | 'referenceRow';
+  | 'deviceDifferent' | 'onlyA' | 'onlyB' | 'notCompared' | 'referenceRow' | 'deviceDifference';
 /** The flag a device label sets, and the chip that shows it in the HTML report ('same' has none). */
-export const DEVICE_FLAG: Record<Exclude<DeviceLabel, 'same'>, RowFlag> = { different: 'deviceDifferent', onlyA: 'onlyA', onlyB: 'onlyB', notCompared: 'notCompared' };
+/** The flag each device chip of the HTML report asks of a row. */
+export const DEVICE_FLAG: Record<Exclude<DeviceChip, 'all'>, RowFlag> = { differences: 'deviceDifference', different: 'deviceDifferent', onlyA: 'onlyA', onlyB: 'onlyB', notCompared: 'notCompared' };
 /** How a setting compares with the picked template, in the panel's words. */
 export interface ReportMatch {
   key: BaselineLabel | DeviceLabel; label: string; recommended: string; text: string; /** Number and level, for an audit template. */ rule?: string;
@@ -112,8 +113,9 @@ const itemFlags = (error: boolean, state: string, reported: boolean, device?: It
   ...deviceFlags(device?.label, false),
 });
 /** Appended after the other flags, so a report without a reference device keeps its flags as they were. */
-function deviceFlags(label: DeviceLabel | undefined, referenceRow: boolean): Record<'deviceDifferent' | 'onlyA' | 'onlyB' | 'notCompared' | 'referenceRow', boolean> {
-  return { deviceDifferent: label === 'different', onlyA: label === 'onlyA', onlyB: label === 'onlyB', notCompared: label === 'notCompared', referenceRow };
+function deviceFlags(label: DeviceLabel | undefined, referenceRow: boolean): Record<'deviceDifferent' | 'onlyA' | 'onlyB' | 'notCompared' | 'referenceRow' | 'deviceDifference', boolean> {
+  // deviceDifference: any of the three labels the All differences chip shows.
+  return { deviceDifferent: label === 'different', onlyA: label === 'onlyA', onlyB: label === 'onlyB', notCompared: label === 'notCompared', referenceRow, deviceDifference: label !== undefined && DIFFERENCES.includes(label) };
 }
 const deviceItem = (m: ItemMatch | undefined, fromReference: boolean) =>
   ({ ...(m ? { device: { label: DEVICE_LABEL[m.label], text: itemMatchText(m) } } : {}), ...(fromReference ? { fromReference: true as const } : {}) });

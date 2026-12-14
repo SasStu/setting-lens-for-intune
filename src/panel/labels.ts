@@ -35,7 +35,7 @@ export const COMPARE_NOTE = "Compares what Intune profiles configure with Micros
 export const countsLine = (c: BaselineCounts) => `${(Object.keys(BASELINE_LABEL) as BaselineLabel[]).map((k) => `${BASELINE_LABEL[k]} ${c[k]}`).join(', ')}.`;
 export const DEVICE_LABEL: Record<DeviceLabel, string> = { same: 'Same', different: 'Different', onlyA: 'Only on reference', onlyB: 'Only on this device', notCompared: 'Not compared' };
 export type DeviceChip = Exclude<DeviceFilter, 'any'>;
-export const DEVICE_CHIP: Record<DeviceChip, string> = { all: 'All', different: 'Different', onlyA: 'Only on reference', onlyB: 'Only on this device', notCompared: 'Not compared' };
+export const DEVICE_CHIP: Record<DeviceChip, string> = { all: 'All', differences: 'All differences', different: 'Different', onlyA: 'Only on reference', onlyB: 'Only on this device', notCompared: 'Not compared' };
 export const OTHER_USER_NOTE = 'The two devices have different primary users, so user settings can differ for that alone.';
 export const DEVICE_NOTE = 'Compares what Intune configures and reports for the two devices. This is not a compliance result.';
 export const deviceCountsLine = (c: DeviceCounts) => `${(Object.keys(DEVICE_LABEL) as DeviceLabel[]).map((k) => `${DEVICE_LABEL[k]} ${c[k]}`).join(', ')}.`;

@@ -60,13 +60,23 @@ describe('only the device comparison', () => {
     expect(document.querySelector('h1')?.textContent).toBe('Device comparison: CONTOSO-PC-002');
     expect(document.body.textContent).toContain(DEVICE_NOTE);
     expect([...document.querySelectorAll('[aria-label="Device comparison"] [data-baseline]')].map((b) => b.textContent))
-      .toEqual(['All', 'Different', 'Only on reference', 'Only on this device', 'Not compared']);
+      .toEqual(['All', 'All differences', 'Different', 'Only on reference', 'Only on this device', 'Not compared']);
     expect([row(c.changed)?.getAttribute('data-flags')?.split(' '), row(c.added)?.getAttribute('data-flags')?.split(' ')])
       .toEqual([expect.arrayContaining(['deviceDifferent']), expect.arrayContaining(['onlyB'])]);
     expect(visible(row(c.removed))).toBe(true);
     labelChip('Different').click();
     expect([visible(row(c.changed)), visible(row(c.added)), visible(row(c.removed))]).toEqual([true, false, false]);
     expect(document.getElementById('showing')?.textContent).toBe('Filtered in this report: Reference device: Different');
+    labelChip('All differences').click();
+    expect([visible(row(c.changed)), visible(row(c.added)), visible(row(c.removed))]).toEqual([true, true, true]);
+    expect(document.getElementById('showing')?.textContent).toBe('Filtered in this report: Reference device: All differences');
+  });
+  it('opens the full report with All differences pressed when the panel had it', async () => {
+    const c = await compared();
+    c.state.filter = { ...c.state.filter, device: 'differences' };
+    load(toHtml(buildReport(c.state, NOW, 'all'), openingFilter(c.state, 'all', 'html')));
+    expect(labelChip('All differences').getAttribute('aria-pressed')).toBe('true');
+    expect([visible(row(c.changed)), visible(row(c.added)), visible(row(c.removed))]).toEqual([true, true, true]);
   });
   it('names the file as a device comparison', () => {
     expect(exportFileName('CONTOSO-PC-002', NOW, 'html', 'device')).toBe('SettingLens_CONTOSO-PC-002_device-comparison_2026-11-28.html');
@@ -95,5 +105,9 @@ describe('the full report while the reference is compared', () => {
     const c = await compared();
     c.state.filter = { ...c.state.filter, device: 'different' };
     expect(buildReport(c.state, NOW, 'filtered').filters).toContain('Reference device: Different');
+    c.state.filter = { ...c.state.filter, device: 'differences' };
+    const report = buildReport(c.state, NOW, 'filtered');
+    expect(report.filters).toContain('Reference device: All differences');
+    expect(report.settings.flatMap((g) => g.settings.map((s) => s.match?.label)).sort()).toEqual(['Different', 'Only on reference', 'Only on this device']);
   });
 });

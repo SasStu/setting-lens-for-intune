@@ -144,7 +144,10 @@ describe('device filter', () => {
     expect(keys('notCompared')).toEqual(['e']);
     expect(keys('any')).toEqual(['a', 'b', 'c', 'd', 'e']);
   });
+  it('All differences shows Different, Only on reference and Only on this device, without Not compared', () => {
+    expect(keys('differences')).toEqual(['b', 'c', 'd']);
+  });
   it('a label counts as filtering', () => {
-    expect([isFiltering({ ...emptyFilter(), device: 'all' }), isFiltering({ ...emptyFilter(), device: 'onlyB' })]).toEqual([false, true]);
+    expect([isFiltering({ ...emptyFilter(), device: 'all' }), isFiltering({ ...emptyFilter(), device: 'onlyB' }), isFiltering({ ...emptyFilter(), device: 'differences' })]).toEqual([false, true, true]);
   });
 });

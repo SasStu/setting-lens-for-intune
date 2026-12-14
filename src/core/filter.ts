@@ -1,13 +1,19 @@
 import { worstStatus } from './status';
-import type { Profile, Setting } from './types';
+import type { DeviceLabel, Profile, Setting } from './types';
 
 /**
  * Which settings of the picked template to show, one at a time. 'all' is the usual list, without the settings no profile sets;
  * 'any' adds those (full exports).
  */
 export type BaselineFilter = 'all' | 'different' | 'notSet' | 'manual' | 'any';
-/** Like BaselineFilter, for the reference device. 'any' adds the reference rows (full exports). */
-export type DeviceFilter = 'all' | 'different' | 'onlyA' | 'onlyB' | 'notCompared' | 'any';
+/**
+ * Like BaselineFilter, for the reference device. 'differences' shows Different, Only on reference and Only on this device
+ * together (Not compared is missing data, not a difference). 'any' adds the reference rows (full exports).
+ */
+export type DeviceFilter = 'all' | 'differences' | 'different' | 'onlyA' | 'onlyB' | 'notCompared' | 'any';
+export const DIFFERENCES: DeviceLabel[] = ['different', 'onlyA', 'onlyB'];
+/** The labels a device filter shows; null for All and any, which show every label. */
+export const deviceLabels = (d: DeviceFilter): DeviceLabel[] | null => (d === 'all' || d === 'any' ? null : d === 'differences' ? DIFFERENCES : [d]);
 export interface FilterState {
   query: string;
   conflicts: boolean;
@@ -57,7 +63,8 @@ export function profileCount(s: Setting): number {
 export function settingMatches(s: Setting, f: FilterState): boolean {
   if (s.templateRow && f.baseline === 'all') return false;
   if (s.referenceRow && f.device === 'all') return false;
-  if (byDevice(f.device) && s.device?.label !== f.device) return false;
+  const labels = deviceLabels(f.device);
+  if (labels && !(s.device && labels.includes(s.device.label))) return false;
   if (byLabel(f.baseline) && s.baseline?.label !== f.baseline) return false;
   if (!f.showNotReported && !f.notReported && !f.conflicts && !byLabel(f.baseline) && !byDevice(f.device) && unreported(s)) return false;
   if (f.conflicts && s.outcome !== 'Conflict') return false;

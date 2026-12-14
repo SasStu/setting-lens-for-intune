@@ -1,5 +1,5 @@
 import { ASSIGNMENT_ROOTS, TEMPLATE_ROOTS, ZERO_GUID } from '../core/constants';
-import { emptyFilter, filterProfiles, filterSettings, isFiltering, profileCount, unreported, withUnreportedConflicts, type FilterState } from '../core/filter';
+import { DIFFERENCES, emptyFilter, filterProfiles, filterSettings, isFiltering, profileCount, unreported, withUnreportedConflicts, type FilterState } from '../core/filter';
 import { worstStatus } from '../core/status';
 import { buildTree, totalCounts, type Counts, type TreeCategory, type TreeNode, type TreeSetting } from '../core/tree';
 import type { Comparison } from '../core/baseline';
@@ -297,7 +297,7 @@ function deviceChips(state: ViewState, device: DeviceComparison | null, a: Actio
   if (!device) return null;
   const chip = (key: DeviceChip) => h('button', {
     id: `device-${key}`, class: 'chip', 'data-device': key, 'aria-pressed': String(state.filter.device === key), onclick: () => a.setFilter({ device: key }),
-  }, key === 'all' || !counts ? DEVICE_CHIP[key] : `${DEVICE_CHIP[key]} · ${device.counts[key]}`);
+  }, key === 'all' || !counts ? DEVICE_CHIP[key] : `${DEVICE_CHIP[key]} · ${key === 'differences' ? DIFFERENCES.reduce((n, l) => n + device.counts[l], 0) : device.counts[key]}`);
   return h('div', { class: 'chips', role: 'group', 'aria-label': 'Device comparison' }, ...(Object.keys(DEVICE_CHIP) as DeviceChip[]).map(chip));
 }
 

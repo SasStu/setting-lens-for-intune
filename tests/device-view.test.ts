@@ -92,10 +92,12 @@ describe('Compare with', () => {
     render(root, state, { ...noActions(), setFilter });
     expect(q('p.note.compared')?.textContent).toBe('Same 4, Different 1, Only on reference 1, Only on this device 1, Not compared 1. Compares what Intune configures and reports for the two devices. This is not a compliance result.');
     const chips = [...root.querySelectorAll<HTMLButtonElement>('[role="group"][aria-label="Device comparison"] [data-device]')];
-    expect(chips.map((c) => c.textContent)).toEqual(['All', 'Different · 1', 'Only on reference · 1', 'Only on this device · 1', 'Not compared · 1']);
-    expect(chips.map((c) => c.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false', 'false', 'false']);
-    chips[1].click();
+    expect(chips.map((c) => c.textContent)).toEqual(['All', 'All differences · 3', 'Different · 1', 'Only on reference · 1', 'Only on this device · 1', 'Not compared · 1']);
+    expect(chips.map((c) => c.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false', 'false', 'false', 'false']);
+    chips[2].click();
     expect(setFilter).toHaveBeenCalledWith({ device: 'different' });
+    chips[1].click();
+    expect(setFilter).toHaveBeenCalledWith({ device: 'differences' });
     expect(root.querySelectorAll('[data-baseline]').length).toBe(0);
   });
   it('notes different primary users', async () => {
