@@ -5,7 +5,7 @@ import { buildTree, totalCounts, type Counts, type TreeCategory, type TreeNode, 
 import type { Comparison } from '../core/baseline';
 import type { BaselineLabel, Model, Profile, ProfileType, Setting, Source, Status, StatusFrom } from '../core/types';
 import { icon, type IconName } from './icons';
-import { platformById } from '../core/platform';
+import { platformById, type PlatformId } from '../core/platform';
 import { filterItems, type ItemFilter } from '../assign/filter';
 import { SOURCES } from '../assign/registry';
 import { shownSections } from '../assign/choice';
@@ -242,12 +242,18 @@ function loadingLine(state: ViewState): HTMLElement | null {
 }
 
 /** The pinned reference device: a slim bar above the device header, on every tab. */
+/** "a Windows", "an iOS/iPadOS": the platform label with its article. */
+const aPlatform = (id: PlatformId | undefined) => { const label = platformById(id ?? 'windows').label; return `${/^[aeiou]/i.test(label) ? 'an' : 'a'} ${label}`; };
 function referenceBar(state: ViewState, a: Actions): HTMLElement | null {
   const r = state.reference;
   if (!r) return null;
   const name = r.model.device.name;
   return h('div', { id: 'reference', class: 'reference', role: 'status' },
-    h('span', { class: 'reference-name' }, r.loading ? `Reloading the reference device ${name}` : `Reference: ${name}, loaded ${when(r.loadedAt)}`),
+    h('span', { class: 'reference-name' }, r.loading ? `Reloading the reference device ${name}`
+      // Kept for the next device of its platform, but the shown device cannot be compared with it.
+      : referenceChoice(state) === 'otherPlatform' && state.model
+        ? `Reference: ${name} (${platformById(r.model.platform ?? 'windows').label}), not compared: this is ${aPlatform(state.model.platform)} device`
+        : `Reference: ${name}, loaded ${when(r.loadedAt)}`),
     h('button', { id: 'reference-reload', class: 'link', disabled: r.loading, onclick: () => a.reloadReference() }, 'Reload'),
     h('button', { id: 'reference-unpin', class: 'link', onclick: () => a.unpinReference() }, 'Unpin'),
     r.message ? h('p', { class: 'warn' }, r.message) : null);
@@ -264,7 +270,7 @@ function templatePicker(state: ViewState, compared: Comparison | null, device: D
   const choice = referenceChoice(state);
   const r = state.reference;
   const platformNote = r && choice === 'otherPlatform'
-    ? h('p', { id: 'reference-platform', class: 'note' }, `The reference device is a ${platformById(r.model.platform ?? 'windows').label} device; only devices of the same platform can be compared.`)
+    ? h('p', { id: 'reference-platform', class: 'note' }, `The reference device is ${aPlatform(r.model.platform)} device; only devices of the same platform can be compared.`)
     : null;
   const templates = hasTemplates(state.model);
   const offer = choice === 'ready';

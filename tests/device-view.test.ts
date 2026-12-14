@@ -30,6 +30,19 @@ describe('reference bar and pin button', () => {
     q('#reference-unpin')!.click();
     expect([reloadReference.mock.calls.length, unpinReference.mock.calls.length]).toEqual([1, 1]);
   });
+  it('says the reference is kept but not compared while a device of another platform is shown', async () => {
+    const { state } = await compared();
+    state.model = { ...state.model!, platform: 'ios' };
+    render(root, state, noActions());
+    expect(q('#reference .reference-name')?.textContent).toBe('Reference: CONTOSO-PC-001 (Windows), not compared: this is an iOS/iPadOS device');
+    expect([q('#reference-reload'), q('#reference-unpin')].every((b) => b !== null)).toBe(true);
+    state.model = { ...state.model!, platform: 'macos' };
+    render(root, state, noActions());
+    expect(q('#reference .reference-name')?.textContent).toBe('Reference: CONTOSO-PC-001 (Windows), not compared: this is a macOS device');
+    state.reference!.model = { ...state.reference!.model, platform: 'ios' };
+    render(root, state, noActions());
+    expect(q('#reference-platform')?.textContent).toBe('The reference device is an iOS/iPadOS device; only devices of the same platform can be compared.');
+  });
   it('says while the reference reloads', async () => {
     const { state } = await compared();
     state.reference!.loading = true;
