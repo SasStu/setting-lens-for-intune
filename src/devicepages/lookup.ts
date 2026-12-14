@@ -1,4 +1,5 @@
 import type { GraphMethods } from '../graph/client';
+import { platformFor, type PlatformId } from '../core/platform';
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const guid = (id: string): string => {
@@ -16,6 +17,12 @@ export function pickManagedDevice(rows: Row[]): string | null {
 /** Entra device id -> Intune managed device id, or null when Intune has no device with it (checked live 2026-12-04). */
 export async function findManagedDevice(graph: Pick<GraphMethods, 'getAll'>, entraId: string): Promise<string | null> {
   return pickManagedDevice(await graph.getAll<Row>(`/deviceManagement/managedDevices?$filter=azureADDeviceId eq '${guid(entraId)}'&$select=id,lastSyncDateTime`));
+}
+
+/** A managed device's platform, 'other' for an OS the panel does not support: the orange compare area needs it before the device loads. */
+export async function managedDevicePlatform(graph: Pick<GraphMethods, 'get'>, id: string): Promise<PlatformId | 'other'> {
+  const d = await graph.get<{ operatingSystem?: string | null }>(`/deviceManagement/managedDevices/${guid(id)}?$select=operatingSystem`);
+  return platformFor(d.operatingSystem)?.id ?? 'other';
 }
 
 /** Entra object id (the Entra blade's URL) -> Entra device id. Device.Read.All, already required. */

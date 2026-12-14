@@ -17,7 +17,7 @@ import { missingSections } from '../export/run';
 import type { Actions, ExportKind, Tab, ViewState } from './state';
 import { THEME_LABEL } from './theme';
 import { activeFilter, comparison, hasTemplates, pickedTemplate, settingsTree, templateName, templateReady } from './template';
-import { canPin, comparingReference, deviceComparison, otherUser, referenceChoice, sectionComparison } from './reference';
+import { canPin, comparingReference, deviceComparison, otherUser, pendingFits, referenceChoice, sectionComparison } from './reference';
 import { comparisonFilter, entryShown, filterIssues, hiddenLine, profileShown, type ComparisonFilter } from './compared';
 import type { DeviceComparison } from '../core/device';
 import type { DeviceChip } from './labels';
@@ -119,7 +119,7 @@ function view(state: ViewState, a: Actions): Node[] {
  */
 function compareOffer(state: ViewState, a: Actions): HTMLElement | null {
   const m = state.model;
-  if (!m || referenceChoice(state) === 'isReference') return null;
+  if (!m || referenceChoice(state) === 'isReference' || !pendingFits(state)) return null;
   const ready = canPin(state);
   const r = state.reference;
   // Laid out as the blue bar above: what happens on the left, the button on the right.

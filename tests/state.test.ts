@@ -66,6 +66,15 @@ describe('deviceSeen', () => {
     expect(deviceSeen(s, B, A)).toBe('offer');
     expect(s.pendingSource).toBe('intune');
   });
+  it('checks the platform of a newly offered device, and keeps what it found for the same one', () => {
+    const s = initialState();
+    expect(s.pendingPlatform).toBe('unknown');
+    deviceSeen(s, B, A);
+    expect(s.pendingPlatform).toBe('checking');
+    s.pendingPlatform = 'ios';
+    deviceSeen(s, B, A);
+    expect(s.pendingPlatform).toBe('ios');
+  });
   it('loads the first device when nothing is shown yet', () => {
     const s = initialState();
     expect(deviceSeen(s, A, null)).toBe('load');

@@ -19,7 +19,7 @@ import { buildModel } from '../core/model';
 import { buildTree, categoryId, categoryIds, singleChildChain } from '../core/tree';
 import type { Raw, Setting } from '../core/types';
 import { createTargetWatcher, type Target } from '../core/url';
-import { entraDeviceId, entraObjectId, findManagedDevice } from '../devicepages/lookup';
+import { entraDeviceId, entraObjectId, findManagedDevice, managedDevicePlatform } from '../devicepages/lookup';
 import { machineIdFor, PAIRS_KEY, type Pairs } from '../devicepages/pairs';
 import { createLimiter, GraphClient, guard } from '../graph/client';
 import { loadSettings, validateSettings } from '../settings/settings';
@@ -422,6 +422,13 @@ async function main(): Promise<void> {
     const step = deviceSeen(state, id, deviceId, source);
     if (step === 'load' && id) open(id);
     else draw();
+    if (step === 'offer' && id && state.pendingPlatform === 'checking') {
+      void managedDevicePlatform(graph, id).catch(() => 'unknown' as const).then((p) => {
+        if (state.pendingDevice !== id) return;
+        state.pendingPlatform = p;
+        draw();
+      });
+    }
   };
   /** Shows a device page message only while no device is shown; a shown device stays, as for Intune pages. */
   const noDeviceYet = (phase: 'defenderWaiting' | 'notInIntune', message = '') => {

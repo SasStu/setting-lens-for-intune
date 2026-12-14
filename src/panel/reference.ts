@@ -16,6 +16,12 @@ export function referenceChoice(state: ViewState): ReferenceChoice {
   if ((r.model.platform ?? 'windows') !== (m.platform ?? 'windows')) return 'otherPlatform';
   return 'ready';
 }
+/**
+ * The waiting device can be compared with the loaded one: same platform, or its platform could not be read (then loading it
+ * says so). Not while it is read, so the orange area never shows for a device it cannot compare.
+ */
+export const pendingFits = (state: ViewState): boolean =>
+  state.pendingPlatform === 'unknown' || state.pendingPlatform === (state.model?.platform ?? 'windows');
 /** The reference is chosen and the open device can be compared with it: then no template is compared. */
 export const comparingReference = (state: ViewState): boolean => state.compareWith === 'reference' && referenceChoice(state) === 'ready';
 /** The open device's settings compared with the reference; null unless the reference is chosen and can be compared. */

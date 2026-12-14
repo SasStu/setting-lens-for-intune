@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { entraDeviceId, entraObjectId, findManagedDevice, pickManagedDevice } from '../src/devicepages/lookup';
+import { entraDeviceId, entraObjectId, findManagedDevice, managedDevicePlatform, pickManagedDevice } from '../src/devicepages/lookup';
 
 const AAD = 'aaaaaaaa-1111-4222-8333-444444444444';
 const OID = 'cccccccc-dddd-4eee-8fff-000000000001';
@@ -24,6 +24,13 @@ describe('Graph lookups', () => {
     expect(get).toHaveBeenLastCalledWith(`/devices/${OID}?$select=deviceId`);
     expect(await entraObjectId({ get }, AAD)).toBe(OID);
     expect(get).toHaveBeenLastCalledWith(`/devices(deviceId='${AAD}')?$select=id`);
+  });
+  it('reads the platform of a managed device, other for an OS the panel does not support', async () => {
+    const get = vi.fn().mockResolvedValueOnce({ operatingSystem: 'iOS' }).mockResolvedValueOnce({ operatingSystem: 'Windows' }).mockResolvedValueOnce({ operatingSystem: 'Chrome OS' });
+    expect(await managedDevicePlatform({ get }, AAD)).toBe('ios');
+    expect(get).toHaveBeenLastCalledWith(`/deviceManagement/managedDevices/${AAD}?$select=operatingSystem`);
+    expect(await managedDevicePlatform({ get }, AAD)).toBe('windows');
+    expect(await managedDevicePlatform({ get }, AAD)).toBe('other');
   });
   it('refuses ids that are not GUIDs before calling Graph', async () => {
     const getAll = vi.fn();

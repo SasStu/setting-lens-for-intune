@@ -5,6 +5,7 @@ import type { Model, ProfileType, Raw } from '../core/types';
 import type { BaselineTemplate } from '../collect/baselines';
 import type { BaselineItem } from '../core/baseline';
 import type { Theme } from './theme';
+import type { PlatformId } from '../core/platform';
 
 export type Phase = 'config' | 'noDevice' | 'signIn' | 'loading' | 'ready' | 'notSupported' | 'error' | 'defenderWaiting' | 'notInIntune';
 /** Where a device was opened: the Intune admin center, a Defender device page or an Entra device page. */
@@ -25,6 +26,8 @@ export interface ViewState {
   pendingDevice: string | null;
   /** Where the pending device was opened. */
   pendingSource: DeviceSource;
+  /** The pending device's platform: 'checking' while it is read, 'other' for an OS the panel does not support, 'unknown' when it could not be read. */
+  pendingPlatform: PlatformId | 'other' | 'checking' | 'unknown';
   /** The shown device's Defender machine id, when a Defender page gave it (pairs in storage.session). */
   defenderMachineId: string | null;
   /** Assignments tab search and errors chip; "Show not reported" is shared with the settings tab. */
@@ -84,7 +87,7 @@ export interface ExportMenu {
 }
 
 export const initialState = (): ViewState => ({
-  phase: 'noDevice', message: '', progress: '', model: null, tab: 'settings', filter: emptyFilter(), expanded: new Set(), collapsed: new Set(), pendingDevice: null, pendingSource: 'intune', defenderMachineId: null, profileFilter: { query: '', errors: false }, loadedAt: null, theme: 'auto',
+  phase: 'noDevice', message: '', progress: '', model: null, tab: 'settings', filter: emptyFilter(), expanded: new Set(), collapsed: new Set(), pendingDevice: null, pendingSource: 'intune', pendingPlatform: 'unknown', defenderMachineId: null, profileFilter: { query: '', errors: false }, loadedAt: null, theme: 'auto',
   sections: initialSections(), off: [], openSections: new Set<SectionId>(['configuration']), more: new Map(),
   exportMenu: { open: false, filtered: false, onlyTemplate: false, loadFirst: false, waiting: false }, notice: '',
   template: { list: null, picked: null, items: null, message: '' },
@@ -102,6 +105,7 @@ export function deviceSeen(s: ViewState, id: string | null, shownId: string | nu
   if (!id) return 'none';
   if (id === shownId) { s.pendingDevice = null; return 'none'; }
   if (!shownId) { s.pendingDevice = null; return 'load'; }
+  if (s.pendingDevice !== id) s.pendingPlatform = 'checking';
   s.pendingDevice = id;
   s.pendingSource = source;
   return 'offer';

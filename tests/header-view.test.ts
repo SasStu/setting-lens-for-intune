@@ -47,6 +47,27 @@ describe('the orange compare area', () => {
     button('#compare-pending')!.click();
     expect(compareWithPending).toHaveBeenCalledTimes(1);
   });
+  it('is not there while the waiting device\'s platform is checked, or when it is another platform', async () => {
+    const s = pending(await ready());
+    s.pendingPlatform = 'checking';
+    render(root, s, noActions());
+    expect([q('#compare-offer'), q('#load-device')?.textContent]).toEqual([null, 'Load this device']);
+    s.pendingPlatform = 'ios';
+    render(root, s, noActions());
+    expect(q('#compare-offer')).toBeNull();
+    s.pendingPlatform = 'other';
+    render(root, s, noActions());
+    expect(q('#compare-offer')).toBeNull();
+  });
+  it('is there for a device of the same platform, or when its platform could not be read', async () => {
+    const s = pending(await ready());
+    s.pendingPlatform = 'windows';
+    render(root, s, noActions());
+    expect(q('#compare-offer')).not.toBeNull();
+    s.pendingPlatform = 'unknown';
+    render(root, s, noActions());
+    expect(q('#compare-offer')).not.toBeNull();
+  });
   it('waits until the loaded device has fully loaded', async () => {
     const s = pending(await ready());
     s.progress = 'Loading per-setting status, 1 profile left';
