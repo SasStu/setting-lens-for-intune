@@ -8,10 +8,11 @@
 // 4. The old names (Intune RSOA, Intune RSOP) do not come back in the source, the user-facing docs or the manifests.
 // 5. Public files hold no private trace (see public-guard.mjs for which files are public and what counts): references
 //    to the private notes, mail addresses or tenant domains other than the synthetic ones, or values from config/local.json.
+//    PDFs are read as PDFs: the text outside their streams and each stream, inflated where it is compressed.
 import { execSync } from 'node:child_process';
 import { extensionId } from './extension-id.mjs';
 import { findOldNames } from './name-guard.mjs';
-import { findPrivateTraces, isPublic } from './public-guard.mjs';
+import { findPdfTraces, findPrivateTraces, isPublic } from './public-guard.mjs';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -75,7 +76,10 @@ const tracked = execSync('git ls-files', { cwd: root }).toString().trim().split(
   .filter((p) => p && isPublic(p) && !/\.(png|ico)$/.test(p) && p !== 'package-lock.json' && !p.startsWith('tests/public-guard') && p !== 'scripts/public-guard.mjs');
 const local = join(root, 'config', 'local.json');
 const secrets = existsSync(local) ? Object.values(JSON.parse(readFileSync(local, 'utf8'))).map(String).filter((v) => v.length >= 6) : [];
-problems.push(...findPrivateTraces(tracked.map((p) => ({ path: p, text: readFileSync(join(root, p), 'utf8') })), secrets));
+// PDFs are read as PDFs (metadata and inflated streams), not as text: compressed bytes can look like a mail address by chance.
+const pdf = (p) => p.endsWith('.pdf');
+problems.push(...findPrivateTraces(tracked.filter((p) => !pdf(p)).map((p) => ({ path: p, text: readFileSync(join(root, p), 'utf8') })), secrets));
+for (const p of tracked.filter(pdf)) problems.push(...findPdfTraces(p, readFileSync(join(root, p)), secrets));
 
 if (problems.length) {
   console.error(problems.map((p) => `check: ${p}`).join('\n'));
