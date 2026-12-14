@@ -80,7 +80,8 @@ describe('Assignments under the comparison filter', () => {
   it('shows the profiles with a setting of the chosen template label and hides apps', async () => {
     const s = await picked({ tab: 'assignments' }, true);
     s.openSections = new Set(['configuration', 'apps']);
-    const different = new Set(comparison(s, s.model!.settings)!.settings.filter((x) => x.baseline?.label === 'different').flatMap((x) => x.sources.map((y) => y.profileName)));
+    // Each profile by its own source's label, not by the setting's.
+    const different = new Set(comparison(s, s.model!.settings)!.settings.flatMap((x) => x.sources.filter((_, i) => x.baseline?.sources[i] === 'different').map((y) => y.profileName)));
     render(root, s, noActions());
     const every = names('configuration');
     s.filter.baseline = 'different';

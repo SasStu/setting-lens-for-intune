@@ -6,7 +6,7 @@ import type { AssignmentItem } from '../src/assign/types';
 import type { BaselineLabel, DeviceLabel, Profile, Setting } from '../src/core/types';
 import { fixtureTemplate } from '../src/dev/template';
 import { comparisonFilter, entryShown, filterIssues, hiddenLine, profileHasLabel, profileShown, settingShown, type ComparisonFilter } from '../src/panel/compared';
-import type { IssueLists } from '../src/panel/labels';
+import { BASELINE_CHIP, type BaselineChip, type IssueLists } from '../src/panel/labels';
 import { set, src } from './device-setting';
 import { compared } from './reference-case';
 
@@ -43,12 +43,36 @@ describe('comparisonFilter', () => {
 
 describe('a profile under a template chip', () => {
   const settings = [labelled('a', 'same', ['p1', 'p2']), labelled('b', 'different', ['p2']), labelled('c', 'manual', ['p3']), set('d', 'v', {}, [src('p4', 'v')])];
-  it('counts when at least one of its settings has the label', () => {
+  it('counts when its own source of a setting has the label', () => {
     expect(['p1', 'p2', 'p3', 'p4'].map((id) => profileHasLabel(profile(id), settings, 'different'))).toEqual([false, true, false, false]);
     expect(['p1', 'p2', 'p3', 'p4'].map((id) => profileHasLabel(profile(id), settings, 'same'))).toEqual([true, true, false, false]);
   });
   it('never counts for Not set: those settings belong to no profile', () => {
     expect(['p1', 'p2', 'p3', 'p4'].some((id) => profileHasLabel(profile(id), [...settings, set('e', '', { templateRow: true, baseline: { label: 'notSet', recommended: '1', sources: [] } }, [])], 'notSet'))).toBe(false);
+  });
+});
+
+describe('a profile by its own source of a setting', () => {
+  /** One setting set by several profiles, each source with its own label; the setting has the worst. */
+  const mixed = (key: string, label: BaselineLabel, sources: [string, BaselineLabel | null][]): Setting =>
+    set(key, 'v', { baseline: { label, recommended: '1', sources: sources.map(([, l]) => l) } }, sources.map(([p]) => src(p, 'v')));
+  /** The profiles each template chip shows. */
+  const byChip = (settings: Setting[], ids: string[]) => Object.fromEntries((Object.keys(BASELINE_CHIP) as BaselineChip[]).filter((k) => k !== 'all')
+    .map((k) => [k, ids.filter((id) => profileShown(template(k as BaselineLabel), profile(id), settings, undefined))]));
+  it('shows only the profile that sets a setting differently; Same has no chip', () => {
+    const settings = [mixed('x', 'different', [['p1', 'same'], ['p2', 'different']])];
+    expect(byChip(settings, ['p1', 'p2'])).toEqual({ different: ['p2'], notSet: [], manual: [] });
+    expect(Object.keys(BASELINE_CHIP)).not.toContain('same');
+  });
+  it('never shows a source that does not count for the shown value', () => {
+    const settings = [mixed('x', 'different', [['p1', 'different'], ['p3', null]])];
+    expect(byChip(settings, ['p1', 'p3'])).toEqual({ different: ['p1'], notSet: [], manual: [] });
+  });
+  it('applies to resolution gaps and unmatched results in Issues', () => {
+    const settings = [mixed('x', 'different', [['p1', 'same'], ['p2', 'different']])];
+    const lists = { conflicts: [], errors: [], notReported: [], gaps: [profile('p1'), profile('p2')], unmatched: [{ p: profile('p1'), r: { name: 'Contoso result', status: 'Error', errorCode: 1 } }], itemErrors: [], notLoaded: [] } as unknown as IssueLists;
+    const { lists: l } = filterIssues(lists, template('different'), { labelled: settings, profileMatch: () => undefined, itemMatch: () => undefined });
+    expect([l.gaps.map((p) => p.id), l.unmatched]).toEqual([['p2'], []]);
   });
 });
 

@@ -17,11 +17,15 @@ export function comparisonFilter(state: ViewState): ComparisonFilter {
   return null;
 }
 
-/** A profile counts for a template label when at least one of its settings has that label. Not set settings belong to no profile. */
+/**
+ * A profile counts for a template label when its own source of a setting has that label (BaselineMatch.sources, one per
+ * source at the same index). A null source does not count for the shown value and matches no chip. Not set settings
+ * have no source, so they belong to no profile.
+ */
 export const profileHasLabel = (p: Profile, labelled: Setting[], label: BaselineLabel): boolean =>
-  labelled.some((s) => s.baseline?.label === label && s.sources.some((x) => x.profileId === p.id));
+  labelled.some((s) => s.sources.some((x, i) => x.profileId === p.id && s.baseline?.sources[i] === label));
 
-/** A profile: by its own label against the reference device, or by its settings' template labels. */
+/** A profile: by its own label against the reference device, or by the template labels of its own sources. */
 export function profileShown(f: ComparisonFilter, p: Profile, labelled: Setting[], match: ItemMatch | undefined): boolean {
   if (!f) return true;
   return f.kind === 'device' ? match?.label === f.label : profileHasLabel(p, labelled, f.label);
