@@ -26,7 +26,7 @@ import { loadSettings, validateSettings } from '../settings/settings';
 import { defenderUrl, deviceUrl, entraUrl, itemUrl, newTab, profileUrl } from './links';
 import { loadTemplateItems, loadTemplates } from '../collect/baselines';
 import { createTemplatePicker, settingsTree } from './template';
-import { deviceShown, pin, pinAndCompare, releaseReference, unpin } from './reference';
+import { canPin, deviceShown, pin, pinAndCompare, queuedCompareDue, releaseReference, unpin } from './reference';
 import { applyFilter, collapseAll, deviceSeen, expandAll, initialState, noActions, toggleNode, type Actions, type DeviceSource } from './state';
 import { followStoredTheme, nextTheme } from './theme';
 import { closeExportMenu, render } from './view';
@@ -43,7 +43,12 @@ async function main(): Promise<void> {
   await followStoredTheme(document.documentElement, chrome.storage, (t) => { state.theme = t; if (drawn) draw(); });
   const cycleTheme = () => { void chrome.storage.local.set({ theme: nextTheme(state.theme) }); };
   let actions: Actions = { ...noActions(), openOptions: () => void chrome.runtime.openOptionsPage(), cycleTheme };
-  const draw = () => { drawn = true; render(root, state, actions); };
+  const draw = () => {
+    drawn = true;
+    render(root, state, actions);
+    // A compare queued from the orange area runs once the shown device has fully loaded.
+    if (queuedCompareDue(state)) queueMicrotask(() => { if (queuedCompareDue(state)) actions.compareWithPending(); });
+  };
 
   chrome.storage.onChanged.addListener((_changes, area) => { if (area === 'sync' || area === 'managed') location.reload(); });
   const settings = await loadSettings(chrome.storage.sync, chrome.storage.managed, DEV_DEFAULTS);
@@ -314,6 +319,7 @@ async function main(): Promise<void> {
       draw();
     },
     // open() is defined below; it runs only after setup.
+    cancelCompare: () => { state.compareQueued = false; draw(); },
     loadPending: () => { if (state.pendingDevice) open(state.pendingDevice); },
     expandAll: () => { expandAll(state, visibleCategories()); draw(); },
     collapseAll: () => { collapseAll(state, visibleCategories()); draw(); },
@@ -333,6 +339,9 @@ async function main(): Promise<void> {
     // Pins before open() runs, while the loaded device is still the model; an old reference's loads stop with it.
     compareWithPending: () => {
       const next = state.pendingDevice;
+      // Still loading: wait for it (draw runs this again once it is done).
+      if (next && !canPin(state)) { state.compareQueued = true; draw(); return; }
+      state.compareQueued = false;
       if (!next || !deviceId || !pinAndCompare(state, deviceId, lastRaw)) return;
       refRun++;
       refLoads.clear();
@@ -410,6 +419,7 @@ async function main(): Promise<void> {
   const open = (id: string) => {
     deviceId = id;
     state.pendingDevice = null;
+    state.compareQueued = false;
     state.expanded.clear();
     state.collapsed.clear();
     state.tab = 'settings';

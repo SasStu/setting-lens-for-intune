@@ -109,7 +109,7 @@ async function main(): Promise<void> {
     reloadReference() {},
     pinReference: () => { void fixtureRaw().then((raw) => { if (state.model && pin(state, state.model.device.id, raw)) draw(); }); },
     unpinReference: () => { unpin(state); draw(); },
-    compareWithPending() {}, loadSection() {},
+    compareWithPending() {}, cancelCompare() {}, loadSection() {},
     pickReference: () => { state.compareWith = 'reference'; state.filter.baseline = 'all'; draw(); },
     retrySection() {}, grantSection() {}, openItem() {}, revealItem() {},
     openSection: (id, only) => {

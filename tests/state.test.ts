@@ -75,6 +75,15 @@ describe('deviceSeen', () => {
     deviceSeen(s, B, A);
     expect(s.pendingPlatform).toBe('ios');
   });
+  it('drops a queued compare when another device is offered, and keeps it for the same one', () => {
+    const s = initialState();
+    deviceSeen(s, B, A);
+    s.compareQueued = true;
+    deviceSeen(s, B, A);
+    expect(s.compareQueued).toBe(true);
+    deviceSeen(s, 'cccccccc-0000-0000-0000-000000000003', A);
+    expect(s.compareQueued).toBe(false);
+  });
   it('loads the first device when nothing is shown yet', () => {
     const s = initialState();
     expect(deviceSeen(s, A, null)).toBe('load');

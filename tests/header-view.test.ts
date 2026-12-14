@@ -68,14 +68,27 @@ describe('the orange compare area', () => {
     render(root, s, noActions());
     expect(q('#compare-offer')).not.toBeNull();
   });
-  it('waits until the loaded device has fully loaded', async () => {
+  it('can be clicked while the loaded device is still loading, and says what it waits for', async () => {
+    const compareWithPending = vi.fn();
     const s = pending(await ready());
     s.progress = 'Loading per-setting status, 1 profile left';
-    render(root, s, noActions());
-    expect([button('#compare-pending')?.disabled, ...sides('#compare-offer')]).toEqual([true, 'SPAN', 'Available once this device has fully loaded.', 'BUTTON', 'Use as reference and compare']);
+    render(root, s, { ...noActions(), compareWithPending });
+    expect([button('#compare-pending')?.disabled, ...sides('#compare-offer')]).toEqual([false, 'SPAN', 'Compare the new device with CONTOSO-PC-001 once it has finished loading (Loading per-setting status, 1 profile left).', 'BUTTON', 'Use as reference and compare']);
+    button('#compare-pending')!.click();
+    expect(compareWithPending).toHaveBeenCalledTimes(1);
     s.progress = '';
     render(root, s, noActions());
     expect([button('#compare-pending')?.disabled, q('#compare-offer > span')?.textContent]).toEqual([false, 'Compare the new device with CONTOSO-PC-001.']);
+  });
+  it('once clicked, waits for the loaded device and can be cancelled', async () => {
+    const cancelCompare = vi.fn();
+    const s = pending(await ready());
+    s.progress = 'Loading per-setting status, 2 profiles left';
+    s.compareQueued = true;
+    render(root, s, { ...noActions(), cancelCompare });
+    expect(sides('#compare-offer')).toEqual(['SPAN', 'Waiting for CONTOSO-PC-001 to finish loading, then compares it with the new device (Loading per-setting status, 2 profiles left).', 'BUTTON', 'Cancel']);
+    button('#compare-pending')!.click();
+    expect(cancelCompare).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -4,7 +4,7 @@ import { buildModel } from '../src/core/model';
 import { fixtureRaw } from '../src/dev/fixture';
 import { initialSections } from '../src/assign/sections';
 import { initialState, type ViewState } from '../src/panel/state';
-import { canPin, comparingReference, deviceComparison, deviceShown, pin, pinAndCompare, referenceChoice, releaseReference, sectionComparison, unpin } from '../src/panel/reference';
+import { canPin, comparingReference, deviceComparison, deviceShown, pin, pinAndCompare, queuedCompareDue, referenceChoice, releaseReference, sectionComparison, unpin } from '../src/panel/reference';
 import { comparison } from '../src/panel/template';
 import { compared } from './reference-case';
 import { isUpdateProfile } from '../src/assign/updates';
@@ -93,6 +93,21 @@ describe('pinAndCompare (the orange area)', () => {
     state.compareWith = 'template';
     expect(pinAndCompare(state, 'device-b', await fixtureRaw())).toBe(false);
     expect([state.reference, state.compareWith]).toEqual([before, 'template']);
+  });
+});
+
+describe('queuedCompareDue (the orange area clicked while loading)', () => {
+  it('is due once the loaded device has fully loaded, with the new device still waiting', async () => {
+    const s = await states();
+    s.pendingDevice = 'device-c';
+    expect(queuedCompareDue(s)).toBe(false);
+    s.compareQueued = true;
+    s.progress = 'Loading per-setting status, 1 profile left';
+    expect(queuedCompareDue(s)).toBe(false);
+    s.progress = '';
+    expect(queuedCompareDue(s)).toBe(true);
+    s.pendingDevice = null;
+    expect(queuedCompareDue(s)).toBe(false);
   });
 });
 

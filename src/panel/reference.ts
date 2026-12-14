@@ -54,6 +54,8 @@ export function pinAndCompare(state: ViewState, deviceId: string, raw: Raw | nul
   state.filter = { ...state.filter, baseline: 'all' };
   return true;
 }
+/** A compare queued from the orange area can run: the shown device has fully loaded and the new one still waits. */
+export const queuedCompareDue = (state: ViewState): boolean => state.compareQueued && state.pendingDevice !== null && canPin(state);
 export function unpin(state: ViewState): void {
   state.reference = null;
   state.compareWith = 'template';

@@ -28,6 +28,8 @@ export interface ViewState {
   pendingSource: DeviceSource;
   /** The pending device's platform: 'checking' while it is read, 'other' for an OS the panel does not support, 'unknown' when it could not be read. */
   pendingPlatform: PlatformId | 'other' | 'checking' | 'unknown';
+  /** The orange area was clicked while the shown device was still loading: it pins and compares once that is done. */
+  compareQueued: boolean;
   /** The shown device's Defender machine id, when a Defender page gave it (pairs in storage.session). */
   defenderMachineId: string | null;
   /** Assignments tab search and errors chip; "Show not reported" is shared with the settings tab. */
@@ -87,7 +89,7 @@ export interface ExportMenu {
 }
 
 export const initialState = (): ViewState => ({
-  phase: 'noDevice', message: '', progress: '', model: null, tab: 'settings', filter: emptyFilter(), expanded: new Set(), collapsed: new Set(), pendingDevice: null, pendingSource: 'intune', pendingPlatform: 'unknown', defenderMachineId: null, profileFilter: { query: '', errors: false }, loadedAt: null, theme: 'auto',
+  phase: 'noDevice', message: '', progress: '', model: null, tab: 'settings', filter: emptyFilter(), expanded: new Set(), collapsed: new Set(), pendingDevice: null, pendingSource: 'intune', pendingPlatform: 'unknown', compareQueued: false, defenderMachineId: null, profileFilter: { query: '', errors: false }, loadedAt: null, theme: 'auto',
   sections: initialSections(), off: [], openSections: new Set<SectionId>(['configuration']), more: new Map(),
   exportMenu: { open: false, filtered: false, onlyTemplate: false, loadFirst: false, waiting: false }, notice: '',
   template: { list: null, picked: null, items: null, message: '' },
@@ -105,7 +107,7 @@ export function deviceSeen(s: ViewState, id: string | null, shownId: string | nu
   if (!id) return 'none';
   if (id === shownId) { s.pendingDevice = null; return 'none'; }
   if (!shownId) { s.pendingDevice = null; return 'load'; }
-  if (s.pendingDevice !== id) s.pendingPlatform = 'checking';
+  if (s.pendingDevice !== id) { s.pendingPlatform = 'checking'; s.compareQueued = false; }
   s.pendingDevice = id;
   s.pendingSource = source;
   return 'offer';
@@ -163,6 +165,7 @@ export interface Actions {
   pinReference(): void;
   /** The orange area: pins the loaded device, loads the waiting one and compares them. */
   compareWithPending(): void;
+  cancelCompare(): void;
   /** Starts loading a lazy Assignments section (header buttons) without changing the tab. */
   loadSection(id: SectionId): void;
   unpinReference(): void;
@@ -186,6 +189,6 @@ export interface Actions {
 }
 
 export const noActions = (): Actions => ({
-  signIn() {}, refresh() {}, openOptions() {}, setTab() {}, setFilter() {}, toggle() {}, expandAll() {}, collapseAll() {}, loadPending() {}, setProfileFilter() {}, exportAs() {}, setExport() {}, pickTemplate() {}, pickReference() {}, pinReference() {}, compareWithPending() {}, loadSection() {}, unpinReference() {}, reloadReference() {}, openProfile() {}, openDevice() {}, openDefender() {}, openEntra() {}, reveal() {}, cycleTheme() {},
+  signIn() {}, refresh() {}, openOptions() {}, setTab() {}, setFilter() {}, toggle() {}, expandAll() {}, collapseAll() {}, loadPending() {}, cancelCompare() {}, setProfileFilter() {}, exportAs() {}, setExport() {}, pickTemplate() {}, pickReference() {}, pinReference() {}, compareWithPending() {}, loadSection() {}, unpinReference() {}, reloadReference() {}, openProfile() {}, openDevice() {}, openDefender() {}, openEntra() {}, reveal() {}, cycleTheme() {},
   openSection() {}, retrySection() {}, grantSection() {}, openItem() {}, revealItem() {},
 });

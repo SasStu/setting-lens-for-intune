@@ -122,14 +122,21 @@ function compareOffer(state: ViewState, a: Actions): HTMLElement | null {
   if (!m || referenceChoice(state) === 'isReference' || !pendingFits(state)) return null;
   const ready = canPin(state);
   const r = state.reference;
+  const what = loadingParts(state).join('. ');
   // Laid out as the blue bar above: what happens on the left, the button on the right.
   // A device name stays on one line instead of breaking at its hyphen.
   const name = (n: string) => h('span', { class: 'device-name' }, n);
-  const text = !ready ? ['Available once this device has fully loaded.']
-    : r ? ['Compare the new device with ', name(m.device.name), ' instead of the reference ', name(r.model.device.name), '.'] : ['Compare the new device with ', name(m.device.name), '.'];
+  // Clicked while the shown device still loads: it waits for that, then pins and compares (main.ts), or is cancelled.
+  if (state.compareQueued && !ready) {
+    return h('div', { id: 'compare-offer', class: 'compare-offer' },
+      h('span', {}, 'Waiting for ', name(m.device.name), ` to finish loading, then compares it with the new device${what ? ` (${what})` : ''}.`),
+      h('button', { id: 'compare-pending', class: 'warn-button', onclick: () => a.cancelCompare() }, 'Cancel'));
+  }
+  const loading = ready ? [] : [' once it has finished loading', ...(what ? [` (${what})`] : [])];
+  const text = r ? ['Compare the new device with ', name(m.device.name), ...loading, ' instead of the reference ', name(r.model.device.name), '.'] : ['Compare the new device with ', name(m.device.name), ...loading, '.'];
   return h('div', { id: 'compare-offer', class: 'compare-offer' },
     h('span', {}, ...text),
-    h('button', { id: 'compare-pending', class: 'warn-button', disabled: !ready, onclick: () => a.compareWithPending() }, r ? 'Use as new reference and compare' : 'Use as reference and compare'));
+    h('button', { id: 'compare-pending', class: 'warn-button', onclick: () => a.compareWithPending() }, r ? 'Use as new reference and compare' : 'Use as reference and compare'));
 }
 
 /** Load apps or scripts from the header: loading, loaded, or for a permission or error, the section in Assignments. */
@@ -224,9 +231,12 @@ function ready(state: ViewState, m: Model, a: Actions): Node[] {
 }
 
 /** What is still loading (per-setting status, sections), with a spinner so a partial view is easy to tell apart. */
-function loadingLine(state: ViewState): HTMLElement | null {
+function loadingParts(state: ViewState): string[] {
   const sections = shownSections(state.off).filter((s) => state.sections[s.id].phase === 'loading').map((s) => s.title);
-  const parts = [state.progress, sections.length > 0 ? `Loading ${sections.join(', ')}` : ''].filter((x) => x !== '');
+  return [state.progress, sections.length > 0 ? `Loading ${sections.join(', ')}` : ''].filter((x) => x !== '');
+}
+function loadingLine(state: ViewState): HTMLElement | null {
+  const parts = loadingParts(state);
   if (parts.length === 0) return null;
   return h('p', { class: 'progress', role: 'status' }, h('span', { class: 'spinner', 'aria-hidden': 'true' }), parts.join('. '));
 }
