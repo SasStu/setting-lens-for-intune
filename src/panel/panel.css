@@ -62,16 +62,19 @@ h2 { font-size: 13px; margin: 12px 0 4px; }
 .top .incomplete ul { max-height: 30vh; overflow: auto; }
 .incomplete summary { color: var(--warn); cursor: pointer; font-size: 12px; }
 /* Shown when another device opens in the admin center; the panel keeps the loaded device until asked. */
-.pending { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; margin: 8px 12px 0; padding: 6px 8px; border: 1px solid var(--brand); border-radius: 6px; background: var(--brandbg); }
+.pending, .compare-offer { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; margin: 8px 12px 0; padding: 6px 8px; border: 1px solid var(--brand); border-radius: 6px; background: var(--brandbg); }
+/* Both bars wrap at the same width (same text basis), with the button under the text and on the right; both buttons are as wide. */
+.pending > span, .compare-offer > span { flex: 1 1 14em; min-width: 0; }
+.pending > button, .compare-offer > button { margin-left: auto; min-width: 17em; justify-content: center; }
 /* Under the blue bar: compare the waiting device with the loaded one, in the warning colour. */
-.compare-offer { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin: 6px 12px 0; padding: 6px 8px; border: 1px solid var(--warn); border-radius: 6px; background: var(--warnbg); }
-.warn-button { display: inline-flex; align-items: center; min-height: 32px; padding: 4px 12px; border-radius: 4px; background: var(--warn); color: var(--bg); font-weight: 600; text-align: left; }
+.compare-offer { border-color: var(--warn); background: var(--warnbg); }
+.device-name { white-space: nowrap; }
+.warn-button { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 4px; background: var(--warn); color: var(--bg); font-weight: 600; }
 .warn-button:hover:not(:disabled) { filter: brightness(1.08); }
 .warn-button:disabled { background: var(--bg3); color: var(--fg2); cursor: default; }
-.compare-offer .note { color: var(--warn); }
 /* The header button row: Use as reference, Load apps, Load scripts. */
 .head-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; }
-.outline { display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border: 1px solid var(--stroke); border-radius: 4px; color: var(--fg); font-size: 12px; }
+.outline { display: inline-flex; align-items: center; height: 32px; padding: 0 8px; border: 1px solid var(--stroke); border-radius: 4px; color: var(--fg); font-size: 12px; }
 .outline:hover:not(:disabled) { background: var(--bg3); }
 .outline:disabled { color: var(--fg3); cursor: default; }
 .primary { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 4px; background: var(--brand); color: var(--brandfg); font-weight: 600; }

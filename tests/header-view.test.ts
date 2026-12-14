@@ -13,6 +13,8 @@ beforeEach(() => { document.body.innerHTML = '<div id="app"></div>'; root = docu
 const q = (sel: string) => root.querySelector<HTMLElement>(sel);
 const button = (sel: string) => q(sel) as HTMLButtonElement | null;
 const pending = <T extends ViewState>(s: T): T => { s.pendingDevice = '00000000-0000-0000-0000-0000000000c3'; return s; };
+/** The text on the left and the button on the right, as in the blue bar. */
+const sides = (sel: string) => [q(sel)?.firstElementChild?.tagName, q(sel)?.firstElementChild?.textContent, q(sel)?.lastElementChild?.tagName, q(sel)?.lastElementChild?.textContent];
 const phase = (s: ViewState, id: SectionId, p: SectionPhase) => { s.sections[id] = { ...idleSection(), phase: p, message: p === 'error' ? 'Graph returned 500.' : '' }; };
 
 describe('the orange compare area', () => {
@@ -22,13 +24,16 @@ describe('the orange compare area', () => {
   });
   it('offers to pin the loaded device and compare, right under the blue bar', async () => {
     render(root, pending(await ready()), noActions());
-    expect(button('#compare-pending')?.textContent).toBe('Use CONTOSO-PC-001 as reference and compare');
+    expect(sides('#compare-offer')).toEqual(['SPAN', 'Compare the new device with CONTOSO-PC-001.', 'BUTTON', 'Use as reference and compare']);
+    expect(q('#compare-offer')?.lastElementChild).toBe(q('#compare-pending'));
     expect(q('.pending')?.nextElementSibling).toBe(q('#compare-offer'));
+    // Laid out as the blue bar: text left, button right.
+    expect([q('.pending')?.firstElementChild?.tagName, q('.pending')?.lastElementChild?.id]).toEqual(['SPAN', 'load-device']);
   });
   it('offers the loaded device as the new reference while another one is pinned', async () => {
     const { state } = await compared();
     render(root, pending(state), noActions());
-    expect(button('#compare-pending')?.textContent).toBe('Use CONTOSO-PC-002 as the new reference and compare');
+    expect(sides('#compare-offer')).toEqual(['SPAN', 'Compare the new device with CONTOSO-PC-002 instead of the reference CONTOSO-PC-001.', 'BUTTON', 'Use as new reference and compare']);
   });
   it('is not there when the loaded device already is the reference', async () => {
     const s = pending(await ready());
@@ -46,10 +51,10 @@ describe('the orange compare area', () => {
     const s = pending(await ready());
     s.progress = 'Loading per-setting status, 1 profile left';
     render(root, s, noActions());
-    expect([button('#compare-pending')?.disabled, q('#compare-offer .note')?.textContent]).toEqual([true, 'Available once this device has fully loaded']);
+    expect([button('#compare-pending')?.disabled, ...sides('#compare-offer')]).toEqual([true, 'SPAN', 'Available once this device has fully loaded.', 'BUTTON', 'Use as reference and compare']);
     s.progress = '';
     render(root, s, noActions());
-    expect([button('#compare-pending')?.disabled, q('#compare-offer .note')]).toEqual([false, null]);
+    expect([button('#compare-pending')?.disabled, q('#compare-offer > span')?.textContent]).toEqual([false, 'Compare the new device with CONTOSO-PC-001.']);
   });
 });
 

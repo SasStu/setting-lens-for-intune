@@ -121,10 +121,15 @@ function compareOffer(state: ViewState, a: Actions): HTMLElement | null {
   const m = state.model;
   if (!m || referenceChoice(state) === 'isReference') return null;
   const ready = canPin(state);
-  const text = state.reference ? `Use ${m.device.name} as the new reference and compare` : `Use ${m.device.name} as reference and compare`;
+  const r = state.reference;
+  // Laid out as the blue bar above: what happens on the left, the button on the right.
+  // A device name stays on one line instead of breaking at its hyphen.
+  const name = (n: string) => h('span', { class: 'device-name' }, n);
+  const text = !ready ? ['Available once this device has fully loaded.']
+    : r ? ['Compare the new device with ', name(m.device.name), ' instead of the reference ', name(r.model.device.name), '.'] : ['Compare the new device with ', name(m.device.name), '.'];
   return h('div', { id: 'compare-offer', class: 'compare-offer' },
-    h('button', { id: 'compare-pending', class: 'warn-button', disabled: !ready, onclick: () => a.compareWithPending() }, text),
-    ready ? null : h('span', { class: 'note' }, 'Available once this device has fully loaded'));
+    h('span', {}, ...text),
+    h('button', { id: 'compare-pending', class: 'warn-button', disabled: !ready, onclick: () => a.compareWithPending() }, r ? 'Use as new reference and compare' : 'Use as reference and compare'));
 }
 
 /** Load apps or scripts from the header: loading, loaded, or for a permission or error, the section in Assignments. */
