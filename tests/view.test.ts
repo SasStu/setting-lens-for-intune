@@ -230,6 +230,15 @@ describe('render', () => {
     expect(types).toEqual(expect.arrayContaining(['Custom OMA-URI', 'Legacy template', 'Endpoint security (legacy)', 'Windows update', 'Other type']));
   });
 
+  it('lists update profiles in Assignments without "Show not reported" and says why they have no status', async () => {
+    render(root, await readyLegacy({ tab: 'assignments', openSections: new Set(['updates']), expanded: new Set(['prof:u-f']) }), noActions());
+    expect(root.querySelector('#sec-updates')!.textContent).not.toContain('0');
+    const detail = root.querySelector('.detail')!.textContent!;
+    expect(detail).toContain('Intune reports no status for this profile type in the device report.');
+    render(root, await readyLegacy(), noActions());
+    expect([...root.querySelectorAll('.tree > li > .row .name')].map((n) => n.textContent)).toContain(UPDATES_ROOT);
+  });
+
   it('offers "Open in Intune" only for kinds with a verified link form', async () => {
     const open = async (id: string) => {
       render(root, await readyLegacy({ tab: 'assignments', openSections: new Set(['configuration', 'updates']), expanded: new Set([`prof:${id}`]), filter: { ...emptyFilter(), showNotReported: true } }), noActions());

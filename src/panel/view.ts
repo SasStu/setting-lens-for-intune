@@ -1,5 +1,5 @@
 import { ASSIGNMENT_ROOTS, TEMPLATE_ROOTS, ZERO_GUID } from '../core/constants';
-import { DIFFERENCES, emptyFilter, filterProfiles, filterSettings, isFiltering, profileCount, unreported, withUnreportedConflicts, type FilterState } from '../core/filter';
+import { DIFFERENCES, emptyFilter, filterProfiles, filterSettings, isFiltering, noDeviceReport, profileCount, profileUnreported, unreported, withUnreportedConflicts, type FilterState } from '../core/filter';
 import { worstStatus } from '../core/status';
 import { buildTree, totalCounts, type Counts, type TreeCategory, type TreeNode, type TreeSetting } from '../core/tree';
 import type { Comparison } from '../core/baseline';
@@ -493,7 +493,7 @@ const PHASE_HINT: Record<SectionPhase, string> = { idle: 'Open to load', loading
 function assignmentsTab(state: ViewState, m: Model, a: Actions): HTMLElement {
   const show = state.filter.showNotReported;
   const pf = state.profileFilter;
-  const hidden = m.profiles.length - m.profiles.filter((p) => p.reported.length > 0).length;
+  const hidden = m.profiles.filter(profileUnreported).length;
   const c = comparedOf(state, m);
   return h('section', { class: 'tab-assignments' },
     searchBox(h('input', {
@@ -630,6 +630,7 @@ function profileItem(p: Profile, state: ViewState, m: Model, a: Actions, match?:
         ...p.via.map((v) => h('div', { class: 'via' }, v)),
         ...p.reported.map((r) => h('div', {}, `${r.context}: ${statusLabel(r.status)}${r.lastReported ? `, ${when(r.lastReported)}` : ''}`)),
         p.resolutionGap ? h('div', { class: 'warn' }, 'Resolution gap: reported by Intune, but not targeted according to its assignments.') : null,
+        p.reported.length === 0 && noDeviceReport(p.type) ? h('p', { class: 'meta' }, 'Intune reports no status for this profile type in the device report.') : null,
         // Imported ADMX links resolve in main.ts; for this check the built-in form is enough to know a link exists.
         // Without this note the header's device button, labelled the same, reads as the profile's link (live check 7).
         profileUrl(p.type, p.id, p.name, false, p.link) !== null

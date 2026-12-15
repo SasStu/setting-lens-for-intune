@@ -5,7 +5,7 @@ import { sectionSettings, sectionTitle } from '../assign/sections';
 import { isUpdateProfile } from '../assign/updates';
 import type { AssignmentItem, DetailRow, SectionPhase, Tone } from '../assign/types';
 import { toCsv } from '../core/csv';
-import { DIFFERENCES, emptyFilter, filterProfiles, filterSettings, profileCount, unreported, withUnreportedConflicts, type FilterState } from '../core/filter';
+import { DIFFERENCES, emptyFilter, filterProfiles, filterSettings, profileCount, profileUnreported, unreported, withUnreportedConflicts, type FilterState } from '../core/filter';
 import { platformById } from '../core/platform';
 import { worstStatus } from '../core/status';
 import { buildTree, totalCounts, type TreeCategory, type TreeSetting } from '../core/tree';
@@ -163,7 +163,7 @@ const profileItem = (p: Profile, m?: ItemMatch, referenceRow = false): ReportIte
   return {
     key: profileKey(p), name: p.name, type: TYPE_LABEL[p.type] ?? p.type, intent: '', resolution: RESOLUTION_LABEL[p.resolution] ?? p.resolution,
     state: statusLabel(status), tone: STATUS_TONE(status), errorCode: null, reason: p.reason, via: p.via, detail: [],
-    flags: itemFlags(status === 'Error', statusLabel(status), p.reported.length > 0, m), ...deviceItem(m, referenceRow),
+    flags: itemFlags(status === 'Error', statusLabel(status), !profileUnreported(p), m), ...deviceItem(m, referenceRow),
   };
 };
 const detailRow = (d: DetailRow): ReportDetail => ({

@@ -18,6 +18,10 @@ All notable changes to Setting Lens for Intune are listed here. Versions follow 
 
 - "Load apps" and "Load scripts" in the device header load those Assignments sections without leaving the tab.
 
+### Fixed
+
+- Feature, quality and driver update profiles that target the device, and their settings, show without "Show not reported". Intune's device report never has a status for them, so until now they only showed with that chip. The profile says that Intune reports no status for its type.
+
 ## 0.11.0 - 2026-12-10
 
 ### Compare with template

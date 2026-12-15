@@ -10,7 +10,7 @@ The Assignments tab lists everything assigned to the device, in sections:
 
 - Configuration: the configuration profiles Intune reports for the device (and, with "Show not reported", every profile that targets it).
 - Compliance: compliance policies with their state on the device, the built-in default compliance policy, and each policy's settings with their state.
-- Updates: update rings, feature, quality and driver updates and Apple software update policies (their settings stay in the Settings tab).
+- Updates: update rings, feature, quality and driver updates and Apple software update policies (their settings stay in the Settings tab). Intune's device report has no status for feature, quality and driver update profiles, so they and their settings show without "Show not reported" and their status reads "Not reported".
 - Apps: required, available and uninstall assignments with the install state of the primary user on this device, and dependencies and supersedence when an app is opened.
 - Scripts and remediations: Windows platform scripts and remediations (detection and remediation result), macOS shell scripts and custom attributes, with the last run result, and Linux script profiles (also listed under Configuration).
 - Enrollment: enrollment restrictions, device limits, enrollment status pages and Windows Hello, with the winner by priority and what overrules the others, plus the Autopilot profile of a Windows device, and for iOS/iPadOS and macOS the Apple enrollment type (user-initiated enrollment) that wins by priority and the automated device enrollment profile.

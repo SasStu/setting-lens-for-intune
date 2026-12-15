@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type DeviceFilter, emptyFilter, type FilterState, filterProfiles, filterSettings, isFiltering, profileCount, settingMatches, withUnreportedConflicts } from '../src/core/filter';
+import { type DeviceFilter, emptyFilter, type FilterState, filterProfiles, filterSettings, isFiltering, profileCount, settingMatches, unreported, withUnreportedConflicts } from '../src/core/filter';
 import { buildModel } from '../src/core/model';
 import type { DeviceLabel, Setting } from '../src/core/types';
 import { fixtureRaw } from '../src/dev/fixture';
@@ -75,6 +75,15 @@ describe('filterSettings', () => {
     expect(shown.length).toBeGreaterThan(0);
     expect(shown.every((s) => profileCount(s) >= 2 && s.sources.some((x) => x.reportedSummary !== 'NotReported'))).toBe(true);
   });
+  it('shows the settings of update profiles by default, but still hides other unreported settings', async () => {
+    const all = (await buildModel(await fixtureRaw({ legacy: true }))).settings;
+    const shown = filterSettings(all, emptyFilter());
+    const version = all.find((s) => s.key === 'update:Feature updates:featureUpdateVersion')!;
+    expect(version.reported).toBe('NotReported');
+    expect(unreported(version)).toBe(false);
+    expect(shown).toContain(version);
+    expect(shown.length).toBeLessThan(all.length);
+  });
   it('hides NotApplicable', async () => {
     const all = await settings();
     all[0].reported = 'NotApplicable';
@@ -102,6 +111,12 @@ describe('filterProfiles', () => {
     const p = await profiles();
     p[0].reported = [];
     expect(filterProfiles(p, { ...all, showNotReported: false })).toHaveLength(p.length - 1);
+  });
+  it('shows update profiles without "Show not reported": the device report never has a status for them', async () => {
+    const p = (await buildModel(await fixtureRaw({ legacy: true }))).profiles;
+    const update = p.find((x) => x.id === 'u-f')!;
+    expect(update.reported).toEqual([]);
+    expect(filterProfiles(p, { ...all, showNotReported: false }).map((x) => x.id)).toContain('u-f');
   });
 });
 

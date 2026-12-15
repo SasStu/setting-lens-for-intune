@@ -1,5 +1,5 @@
 import { worstStatus } from './status';
-import type { DeviceLabel, Profile, Setting } from './types';
+import type { DeviceLabel, Profile, ProfileType, Setting } from './types';
 
 /**
  * Which settings of the picked template to show, one at a time. 'all' is the usual list, without the settings no profile sets;
@@ -41,10 +41,19 @@ export function isFiltering(f: FilterState): boolean {
   return f.query.trim() !== '' || f.conflicts || f.errors || f.notReported || f.multipleProfiles || byLabel(f.baseline) || byDevice(f.device);
 }
 
-/** No profile reports this setting for the device (Intune shows nothing for it). */
+/**
+ * Feature, quality and driver update profiles: Intune's device report never has a row for them, so "not reported" is all
+ * they can be. They show without "Show not reported", or a device would never show them.
+ */
+export const noDeviceReport = (type: ProfileType): boolean => type === 'WindowsUpdate';
+
+/** No profile reports this setting for the device (Intune shows nothing for it), and one of them could. */
 export function unreported(s: Setting): boolean {
-  return s.sources.length > 0 && s.sources.every((x) => x.reportedSummary === 'NotReported');
+  return s.sources.length > 0 && s.sources.every((x) => x.reportedSummary === 'NotReported') && s.sources.some((x) => !noDeviceReport(x.profileType));
 }
+
+/** Intune does not report this profile for the device, though it could (hidden unless "Show not reported"). */
+export const profileUnreported = (p: Profile): boolean => p.reported.length === 0 && !noDeviceReport(p.type);
 
 /**
  * While not reported settings are shown ("Show not reported" or "Only not reported"), a conflict between profiles Intune
@@ -88,7 +97,7 @@ export interface ProfileFilter { query: string; errors: boolean; showNotReported
 export function filterProfiles(profiles: Profile[], f: ProfileFilter): Profile[] {
   const q = f.query.trim().toLowerCase();
   return profiles.filter((p) => {
-    if (!f.showNotReported && p.reported.length === 0) return false;
+    if (!f.showNotReported && profileUnreported(p)) return false;
     if (f.errors && worstStatus(p.reported.map((r) => r.status)) !== 'Error') return false;
     if (!q) return true;
     return [p.name, p.type, p.resolution, p.reason, ...p.via].some((t) => t.toLowerCase().includes(q));
