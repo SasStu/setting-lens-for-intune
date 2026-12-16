@@ -35,7 +35,7 @@ Compare with template (Windows)
 - Pick a Microsoft security baseline from your tenant and see which settings your profiles set the same, set differently or do not set, with the recommended value. It compares what Intune configures and is not a compliance result.
 
 Compare with a reference device
-- Pin one device as the reference and open another: each setting shows Same, Different, Only on reference, Only on this device or Not compared, with the reference device's value. It compares what Intune configures and reports and is not a compliance result.
+- Pin one device as the reference and open another: each setting shows Same, Different, Different status, Only on reference, Only on this device or Not compared, with the reference device's value. It compares what Intune configures and reports and is not a compliance result.
 
 Assignments
 - Configuration profiles, compliance policies with their state, update policies, apps with their install state, scripts and remediations with their last result, enrollment configurations (with the winner by priority) and app protection and app configuration policies.
