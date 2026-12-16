@@ -3,7 +3,7 @@
 // They show only the synthetic contoso.test fixture data of dist/preview; never take store images from a real tenant.
 // Uses headless Edge or Chrome (set BROWSER to the executable to pick one) with a throwaway profile.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -35,6 +35,7 @@ const shots = [
   { file: '03-assignments', theme: 'light', title: 'Every assignment that reaches it', lines: ['Configuration, compliance, updates, apps, scripts and remediations, enrollment and app protection.', 'Each with its group, include or exclude, assignment filter and state.'], panels: ['tab=assignments&open=all'] },
   { file: '04-platforms', theme: 'dark', title: 'Windows, Apple, Android and Linux', lines: ['iOS/iPadOS and macOS (including .mobileconfig payloads), Android Enterprise and Linux devices.'], panels: ['tab=settings&open=all&platform=macos', 'tab=settings&open=all&platform=android'] },
   { file: '05-export', theme: 'light', title: 'Export the whole device', lines: ['HTML, Markdown, PDF or CSV, with everything loaded or only what the filters show. Secrets stay masked.'], panels: ['tab=settings&open=all&export=html'], wide: true },
+  { file: '06-compare', theme: 'dark', title: 'Compare with a baseline or another device', lines: ['Left: the settings next to a Microsoft security baseline of your tenant.', 'Right: the open device next to a pinned reference device. Not a compliance result.'], panels: ['tab=settings&open=all&template=1&baseline=different', 'tab=settings&open=all&reference=1&device=differences'] },
   /** Promotional tiles: the small one has no panel, which would be unreadable at that size. */
   { file: 'promo-small-440x280', theme: 'light', w: 440, h: 280, tile: true, title: 'Which profile sets this?' },
   { file: 'promo-large-1400x560', theme: 'light', w: 1400, h: 560, big: true, title: 'Which profile sets this?', lines: ['Search any Intune setting on a device and see which profiles set it.'], panels: ['tab=settings&open=all&q=archive'] },
@@ -75,6 +76,18 @@ iframe { display: block; border: 0; }
 </style></head><body><div class="text"><div class="brand">Setting Lens for Intune</div><h1>${esc(s.title)}</h1>${s.lines.map((l) => `<p>${esc(l)}</p>`).join('')}</div><div class="panels">${frames}</div></body></html>`;
 };
 
+/** Waits up to 30 seconds for a file that another process writes, until its size holds for a quarter second. */
+function waitForFile(path) {
+  const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+  let last = -1;
+  for (let waited = 0; waited < 30000; waited += 250) {
+    const size = existsSync(path) ? statSync(path).size : -1;
+    if (size > 0 && size === last) return;
+    last = size;
+    sleep(250);
+  }
+}
+
 mkdirSync(out, { recursive: true });
 for (const s of shots) {
   const html = join(preview, `store-${s.file}.html`);
@@ -86,6 +99,8 @@ for (const s of shots) {
   try {
     execFileSync(browser, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check', `--user-data-dir=${profile}`,
       `--window-size=${s.w ?? W},${s.h ?? H}`, '--force-device-scale-factor=1', '--virtual-time-budget=5000', `--screenshot=${png}`, pathToFileURL(html).href], { stdio: 'ignore' });
+    // Edge's launcher can exit before its browser process has written the image: wait for the file to appear and stop growing.
+    waitForFile(png);
   } finally {
     try { rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 }); } catch { /* a profile still in use is left in the temp folder */ }
   }

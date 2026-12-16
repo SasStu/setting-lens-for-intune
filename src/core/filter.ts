@@ -7,7 +7,7 @@ import type { DeviceLabel, Profile, ProfileType, Setting } from './types';
  */
 export type BaselineFilter = 'all' | 'different' | 'notSet' | 'manual' | 'any';
 /**
- * Like BaselineFilter, for the reference device. 'differences' shows Different, Only on reference and Only on this device
+ * Like BaselineFilter, for the reference device. 'differences' shows Different, Different status, Only on reference and Only on this device
  * together (Not compared is missing data, not a difference). 'any' adds the reference rows (full exports).
  */
 export type DeviceFilter = 'all' | 'differences' | 'different' | 'differentStatus' | 'onlyA' | 'onlyB' | 'notCompared' | 'any';
