@@ -103,7 +103,7 @@ h2 { font-size: 13px; margin: 12px 0 4px; }
 .template select { flex: 1 1 200px; min-width: 0; height: 28px; padding: 0 6px; border: 1px solid var(--stroke); border-radius: 4px; background: var(--bg); color: var(--fg); font: inherit; }
 .template select:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
 .tab-settings > .note, .tab-settings > .warn, .tab-assignments > .note, .tab-issues > .note { margin: 6px 4px 0; font-size: 12px; }
-.toolbar { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; font-size: 12px; }
+.toolbar { display: flex; align-items: center; gap: 6px; margin: 0 4px 4px; font-size: 12px; }
 /* The toolbar buttons get an outline so they read as buttons, not as text. The entries in the Export menu stay plain. */
 .toolbar > .tool, .toolbar > .export > .tool { border: 1px solid var(--stroke); color: var(--fg); }
 .toolbar .spacer { flex: 1; }

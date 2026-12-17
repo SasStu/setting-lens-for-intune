@@ -2,6 +2,10 @@
 
 All notable changes to Setting Lens for Intune are listed here. Versions follow [Semantic Versioning](https://semver.org/); the extension manifest takes its version from `package.json`.
 
+## Unreleased
+
+- The outlined toolbar buttons in the panel line up with the filter chips and the search box (4px in from the panel edge, as they are).
+
 ## 0.12.1 - 2026-12-17
 
 - The panel zooms with Ctrl (Cmd on a Mac) and plus, minus or 0, or with Ctrl and the mouse wheel, in steps from 80% to 150%. The size is kept per browser, like the theme.
