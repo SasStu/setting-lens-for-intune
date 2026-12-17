@@ -215,7 +215,7 @@ For development, put your own app registration in `config/local.json` (git-ignor
 
 `npm run screenshots` (after `npm run build`) writes the store screenshots in `docs/store-screenshots/` from the preview page with headless Edge or Chrome.
 
-`npm run examples` regenerates the example exports in `docs/examples/`, the whole device and the template comparison, from the fixtures (the PDFs with headless Edge or Chrome; set `BROWSER` to pick one).
+`npm run examples` regenerates the example exports in `docs/examples/`, the whole device and the template comparison, from the fixtures (the PDFs with headless Edge or Chrome; set `BROWSER` to pick one). `SettingLens_CONTOSO-PC02_device-comparison_real-world_example.html` is not generated: it is an export from a real tenant with every name, domain, ID and certificate replaced, and `npm run examples` leaves it alone.
 
 Tests use only synthetic data (`contoso.test`). Never commit tenant data, recorded responses or screenshots of a real tenant.
 

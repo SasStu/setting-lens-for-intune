@@ -45,6 +45,10 @@ From version 0.12, "Only the device comparison" exports just the settings of two
 - [PDF](examples/SettingLens_CONTOSO-PC-002_device-comparison_example.pdf){:target="_blank" rel="noopener"}
 - [Markdown](https://github.com/SasStu/setting-lens-for-intune/blob/main/docs/examples/SettingLens_CONTOSO-PC-002_device-comparison_example.md){:target="_blank" rel="noopener"}, shown on GitHub
 
+The same kind of export from a real tenant, with every name replaced: devices, user, profiles, groups, filters, domains, IDs and certificates. The settings, values, statuses and labels are as the extension exported them. Most settings here differ only in their reported status, and "Different status" keeps them apart from the three that are configured differently:
+
+- [HTML](examples/SettingLens_CONTOSO-PC02_device-comparison_real-world_example.html){:target="_blank" rel="noopener"}: about 1,400 settings of two Windows devices with 82 profiles, with the same filter chips
+
 ## More
 
 - [README on GitHub](https://github.com/SasStu/setting-lens-for-intune#readme): what the panel shows, setup, permissions and limits
