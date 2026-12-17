@@ -2,7 +2,7 @@
 
 All notable changes to Setting Lens for Intune are listed here. Versions follow [Semantic Versioning](https://semver.org/); the extension manifest takes its version from `package.json`.
 
-## Unreleased
+## 0.12.2 - 2026-12-17
 
 - The outlined toolbar buttons in the panel line up with the filter chips and the search box (4px in from the panel edge, as they are).
 
