@@ -59,7 +59,7 @@ h2 { font-size: 13px; margin: 12px 0 4px; }
 @keyframes blink { 50% { opacity: 0.3; } }
 /* The device header and the tabs stay at the top while the tab content scrolls under them. */
 .top { position: sticky; top: 0; z-index: 2; background: var(--bg); }
-.top .incomplete ul { max-height: 30vh; overflow: auto; }
+.top .incomplete ul { max-height: calc(30vh / var(--zoom, 1)); overflow: auto; }
 .incomplete summary { color: var(--warn); cursor: pointer; font-size: 12px; }
 /* Shown when another device opens in the admin center; the panel keeps the loaded device until asked. */
 .pending, .compare-offer { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; margin: 8px 12px 0; padding: 6px 8px; border: 1px solid var(--brand); border-radius: 6px; background: var(--brandbg); }
@@ -103,7 +103,9 @@ h2 { font-size: 13px; margin: 12px 0 4px; }
 .template select { flex: 1 1 200px; min-width: 0; height: 28px; padding: 0 6px; border: 1px solid var(--stroke); border-radius: 4px; background: var(--bg); color: var(--fg); font: inherit; }
 .template select:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
 .tab-settings > .note, .tab-settings > .warn, .tab-assignments > .note, .tab-issues > .note { margin: 6px 4px 0; font-size: 12px; }
-.toolbar { display: flex; align-items: center; gap: 2px; margin: 0 0 4px; font-size: 12px; }
+.toolbar { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; font-size: 12px; }
+/* The toolbar buttons get an outline so they read as buttons, not as text. The entries in the Export menu stay plain. */
+.toolbar > .tool, .toolbar > .export > .tool { border: 1px solid var(--stroke); color: var(--fg); }
 .toolbar .spacer { flex: 1; }
 .tool { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border-radius: 4px; color: var(--fg2); }
 
@@ -210,7 +212,7 @@ details.export { position: relative; }
 details.export > summary { list-style: none; cursor: pointer; }
 details.export > summary::-webkit-details-marker { display: none; }
 details.export[open] > summary { background: var(--bg3); }
-.export-menu { position: absolute; right: 0; top: 100%; z-index: 5; width: max-content; min-width: 180px; max-width: calc(100vw - 24px); padding: 4px;
+.export-menu { position: absolute; right: 0; top: 100%; z-index: 5; width: max-content; min-width: 180px; max-width: calc(100vw / var(--zoom, 1) - 24px); padding: 4px;
   background: var(--bg); border: 1px solid var(--stroke); border-radius: 6px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14); }
 .export-list { display: flex; flex-direction: column; }
 .export-menu .tool { justify-content: flex-start; text-align: left; }

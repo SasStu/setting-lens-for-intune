@@ -291,3 +291,51 @@ describe('options page device pages', () => {
     expect(box('azure').checked).toBe(false);
   });
 });
+
+describe('options page setup', () => {
+  it('lists every Graph permission on its own line, the optional ones in their own list', async () => {
+    const { APPS_SCOPE, SCRIPTS_SCOPE, SERVICE_CONFIG_SCOPE, SCOPE_NAMES } = await import('../src/core/constants');
+    document.body.innerHTML = body;
+    const lists = [...document.querySelectorAll('ol > li ul')].map((ul) => [...ul.querySelectorAll('li code')].map((c) => c.textContent));
+    expect(lists).toEqual([[...SCOPE_NAMES], [APPS_SCOPE, SCRIPTS_SCOPE, SERVICE_CONFIG_SCOPE]]);
+    const step = [...document.querySelectorAll('ol > li')].find((li) => li.querySelector('ul'))?.textContent ?? '';
+    expect(step).toMatch(/Optional, per section/);
+  });
+});
+
+describe('options page save', () => {
+  beforeEach(() => { vi.unstubAllGlobals(); });
+  const submit = async () => { el('form').dispatchEvent(new Event('submit', { cancelable: true })); await settle(); };
+  const edit = (id: string, value: string) => { const i = el(id) as HTMLInputElement; i.value = value; i.dispatchEvent(new Event('input', { bubbles: true })); };
+  const unsaved = () => el('save').classList.contains('unsaved') && !el('unsaved').hidden;
+
+  it('marks Save while a change is not saved, and clears it when the change is undone', async () => {
+    setup();
+    await load();
+    expect(unsaved()).toBe(false);
+    expect(el('unsaved').hidden).toBe(true);
+    edit('tenantId', 'fabrikam.test');
+    expect(unsaved()).toBe(true);
+    edit('tenantId', 'contoso.test');
+    expect(unsaved()).toBe(false);
+  });
+
+  it('marks Save for a ticked box and clears it once saved', async () => {
+    setup();
+    await load();
+    const box = el('backgroundTabs') as HTMLInputElement;
+    box.checked = !box.checked;
+    box.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(unsaved()).toBe(true);
+    await submit();
+    expect(unsaved()).toBe(false);
+  });
+
+  it('keeps the mark when the settings are not valid and nothing is saved', async () => {
+    setup();
+    await load();
+    edit('clientId', 'not-a-guid');
+    await submit();
+    expect(unsaved()).toBe(true);
+  });
+});

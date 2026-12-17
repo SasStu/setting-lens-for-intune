@@ -29,6 +29,7 @@ import { createTemplatePicker, settingsTree } from './template';
 import { canPin, deviceShown, pin, pinAndCompare, queuedCompareDue, releaseReference, unpin } from './reference';
 import { applyFilter, collapseAll, deviceSeen, expandAll, initialState, noActions, toggleNode, type Actions, type DeviceSource } from './state';
 import { followStoredTheme, nextTheme } from './theme';
+import { followStoredZoom } from './zoom';
 import { closeExportMenu, render } from './view';
 import { REPORT_KEY } from '../report/show';
 
@@ -41,6 +42,8 @@ async function main(): Promise<void> {
   // Auto follows the admin center's mode, which the content script stores; followStoredTheme applies both.
   let drawn = false;
   await followStoredTheme(document.documentElement, chrome.storage, (t) => { state.theme = t; if (drawn) draw(); });
+  // Zoom: Ctrl with plus, minus or 0, or Ctrl+wheel; also per browser, in storage.local (see zoom.ts).
+  await followStoredZoom(document.documentElement, window, chrome.storage);
   const cycleTheme = () => { void chrome.storage.local.set({ theme: nextTheme(state.theme) }); };
   let actions: Actions = { ...noActions(), openOptions: () => void chrome.runtime.openOptionsPage(), cycleTheme };
   const draw = () => {

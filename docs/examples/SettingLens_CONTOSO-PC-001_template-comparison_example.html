@@ -40,6 +40,8 @@ button.counter[aria-pressed="true"] { border-color: var(--brand); background: va
 .toolbar { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 8px 0; background: var(--bg); border-bottom: 1px solid var(--stroke2); }
 .tool { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border: 0; border-radius: 4px; background: none; color: var(--fg2); font: inherit; font-size: 12px; cursor: pointer; }
 .tool:hover { background: var(--bg3); }
+/* An outline, as in the panel, so the toolbar buttons read as buttons. */
+.toolbar .tool { border: 1px solid var(--stroke); color: var(--fg); }
 .spacer { flex: 1; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 0 100%; margin-top: 4px; }
 .chip { height: 28px; padding: 0 10px; border: 1px solid var(--stroke); border-radius: 14px; background: none; color: var(--fg2); font: inherit; font-size: 12px; cursor: pointer; }

@@ -2,6 +2,14 @@
 
 All notable changes to Setting Lens for Intune are listed here. Versions follow [Semantic Versioning](https://semver.org/); the extension manifest takes its version from `package.json`.
 
+## 0.12.1 - 2026-12-17
+
+- The panel zooms with Ctrl (Cmd on a Mac) and plus, minus or 0, or with Ctrl and the mouse wheel, in steps from 80% to 150%. The size is kept per browser, like the theme.
+- The Setup steps in the options page and the README list each Graph permission on its own line, the optional ones per section (Apps and App protection, Scripts and remediations, Enrollment) included. A click on a permission name in the options page selects all of it for copying.
+- The options page marks Save with a ring and "Unsaved changes" while a change is not saved yet; undoing the change clears the mark.
+- Expand all, Collapse all and Export in the panel, and the toolbar buttons of the HTML report, have an outline, so they read as buttons.
+- The privacy policy lists the panel zoom with the theme as kept in local storage.
+
 ## 0.12.0 - 2026-12-16
 
 ### Compare with a reference device

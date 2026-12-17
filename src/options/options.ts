@@ -72,7 +72,21 @@ async function main(): Promise<void> {
   drawSections(settings.sections, null, settings.managed.sections);
   (document.getElementById('sections-managed') as HTMLElement).hidden = !settings.managed.sections;
 
-  (document.getElementById('form') as HTMLFormElement).addEventListener('submit', async (e) => {
+  // Save is marked while the form differs from what was loaded or last saved; undoing a change clears the mark.
+  const form = document.getElementById('form') as HTMLFormElement;
+  const saveButton = document.getElementById('save') as HTMLButtonElement;
+  const unsavedNote = document.getElementById('unsaved') as HTMLElement;
+  const formState = () => JSON.stringify([...KEYS.map((k) => input(k).value.trim()), backgroundTabs.checked, included()]);
+  let saved = formState();
+  const showUnsaved = () => {
+    const dirty = formState() !== saved;
+    saveButton.classList.toggle('unsaved', dirty);
+    unsavedNote.hidden = !dirty;
+  };
+  form.addEventListener('input', showUnsaved);
+  form.addEventListener('change', showUnsaved);
+
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const next = read(settings);
     const problems = validateSettings(next);
@@ -82,6 +96,8 @@ async function main(): Promise<void> {
     if (!settings.managed.backgroundTabs) values.backgroundTabs = next.backgroundTabs;
     if (!settings.managed.sections) values.sections = included();
     await chrome.storage.sync.set(values);
+    saved = formState();
+    showUnsaved();
     status.textContent = 'Saved. Open panels reload with the new settings.';
   });
 

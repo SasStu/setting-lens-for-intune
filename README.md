@@ -4,7 +4,7 @@ Setting Lens for Intune is a side panel for Microsoft Edge and Google Chrome tha
 
 Website: https://settinglens.sastu-insights.com
 
-When a device page is open in the admin center, the panel lists every setting the device gets from Settings Catalog and Administrative Templates profiles. Settings are sorted like the Settings Catalog picker (categories and settings by name, child settings under their parent), with template profiles in their own root at the end. For each setting the panel shows the effective value, the profiles that set it, how each profile reaches the device (group, user or device, include or exclude, assignment filter), the reported status, conflicts and error codes. Settings that no profile reports for the device are hidden by default ("Show not reported" brings them back), and "Expand all" and "Collapse all" open or close the whole tree. Opening a branch with a single item opens it down to that item and its profiles. A theme button in the header switches between Auto (follows the browser), Dark and Light. An Issues tab collects conflicts, errors, settings that are not reported and resolution gaps (profiles Intune reports for the device although their assignments do not target it).
+When a device page is open in the admin center, the panel lists every setting the device gets from Settings Catalog and Administrative Templates profiles. Settings are sorted like the Settings Catalog picker (categories and settings by name, child settings under their parent), with template profiles in their own root at the end. For each setting the panel shows the effective value, the profiles that set it, how each profile reaches the device (group, user or device, include or exclude, assignment filter), the reported status, conflicts and error codes. Settings that no profile reports for the device are hidden by default ("Show not reported" brings them back), and "Expand all" and "Collapse all" open or close the whole tree. Opening a branch with a single item opens it down to that item and its profiles. A theme button in the header switches between Auto (follows the browser), Dark and Light. Ctrl (Cmd on a Mac) with plus, minus or 0, or with the mouse wheel, zooms the panel from 80% to 150%. An Issues tab collects conflicts, errors, settings that are not reported and resolution gaps (profiles Intune reports for the device although their assignments do not target it).
 
 The Assignments tab lists everything assigned to the device, in sections:
 
@@ -167,12 +167,17 @@ The extension uses your own Entra app registration. Nothing runs on a server; th
      - Chrome Web Store (also when Edge installs from there): `https://laffggcndpfiefkcphfdmndahkibldab.chromiumapp.org/`
      - Microsoft Edge Add-ons: `https://mgdllinncocoihfghcaeaegklackdjhj.chromiumapp.org/`
      - GitHub build: `https://ocmmcfgghgjollibdcoojhdioebpiobd.chromiumapp.org/`
-3. Under API permissions, add these Microsoft Graph **delegated** permissions and grant admin consent: `DeviceManagementConfiguration.Read.All`, `DeviceManagementManagedDevices.Read.All`, `Device.Read.All`, `GroupMember.Read.All`, `User.Read.All`.
+3. Under API permissions, add these Microsoft Graph **delegated** permissions and grant admin consent:
+   - `DeviceManagementConfiguration.Read.All`
+   - `DeviceManagementManagedDevices.Read.All`
+   - `Device.Read.All`
+   - `GroupMember.Read.All`
+   - `User.Read.All`
 
    Optional, per section (also delegated and read-only; without them only these sections show "Needs permission"):
-   - `DeviceManagementApps.Read.All`: Apps and App protection.
-   - `DeviceManagementScripts.Read.All`: Scripts and remediations.
-   - `DeviceManagementServiceConfig.Read.All`: Enrollment.
+   - `DeviceManagementApps.Read.All` for Apps and App protection
+   - `DeviceManagementScripts.Read.All` for Scripts and remediations
+   - `DeviceManagementServiceConfig.Read.All` for Enrollment
 
    Grant admin consent for them too, or let users grant them with "Grant access" under Sections in the options page (or in the panel's section) where your tenant allows user consent. Sections you do not want can be turned off there instead; they then need no permission.
 4. Do not add secrets or certificates, and leave implicit grant off.
