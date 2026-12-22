@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { appsSource, installState } from '../../src/assign/apps';
+import { appsSource, installState, resolveIntents } from '../../src/assign/apps';
+import type { GraphLike } from '../../src/collect/collect';
 import { fixtureContext, fixtureGraph } from '../../src/dev/assignments';
 
 const load = async (opts: { deny?: RegExp; user?: boolean } = {}) => {
@@ -55,5 +56,53 @@ describe('apps', () => {
     expect(installState('installed', 'Uninstall')).toEqual({ label: 'Installed', tone: 'warn' });
     expect(installState('pendingInstall', 'Required')).toEqual({ label: 'Pending install', tone: 'na' });
     expect(installState('uninstallFailed', 'Uninstall')).toEqual({ label: 'Uninstall failed', tone: 'err' });
+  });
+});
+
+/** Intune decides the intent first and evaluates only the filters of the winning intent (filters/troubleshoot, "App intent"). */
+describe('apps: intent before filters', () => {
+  const group = (groupId: string, intent: string, filterId?: string) => ({
+    intent,
+    target: { '@odata.type': '#microsoft.graph.groupAssignmentTarget', groupId, ...(filterId ? { deviceAndAppManagementAssignmentFilterId: filterId, deviceAndAppManagementAssignmentFilterType: 'include' } : {}) },
+  });
+  const run = async (assignments: ReturnType<typeof group>[], results: Record<string, 'match' | 'notMatch'>) => {
+    const asked: string[][] = [];
+    const graph: GraphLike = {
+      get: async () => { throw new Error('not used'); },
+      getAll: async () => [],
+      reportAll: async () => [],
+      post: async <T>(_path: string, body: unknown) => {
+        const ids = (body as { assignmentFilterIds: string[] }).assignmentFilterIds;
+        asked.push(ids);
+        return { evalutionSummaries: ids.filter((i) => i in results).map((i) => ({ assignmentFilterId: i, evaluationResult: results[i] })) } as T;
+      },
+    };
+    const incomplete: string[] = [];
+    const { r, intent } = await resolveIntents(fixtureContext(graph), { '@odata.type': '#microsoft.graph.win32LobApp', id: 'app-x', displayName: 'X', assignments }, incomplete);
+    return { r, intent, asked: asked.flat(), incomplete };
+  };
+
+  it("Microsoft's example: Required wins over Uninstall, so only the Required filter counts", async () => {
+    // Device group Required with a filter that does not match, user group Uninstall with a filter that matches.
+    const { r, intent, asked } = await run([group('g-dev', 'required', 'f-req'), group('g-usr', 'uninstall', 'f-uni')], { 'f-req': 'notMatch', 'f-uni': 'match' });
+    expect(intent).toBe('Required');
+    expect(r.resolution).toBe('FilteredOut');
+    expect(asked).toEqual(['f-req']);
+    expect(r.reason).toContain('Uninstall');
+  });
+  it('Required and Available are both evaluated, each with its own filter', async () => {
+    const { r, intent, asked } = await run([group('g-dev', 'required', 'f-req'), group('g-usr', 'available')], { 'f-req': 'notMatch' });
+    expect(intent).toBe('Available');
+    expect(r.resolution).toBe('Applies');
+    expect(asked).toEqual(['f-req']);
+  });
+  it('a user Available wins over a device Uninstall', async () => {
+    const { r, intent } = await run([group('g-usr', 'available'), group('g-dev', 'uninstall')], {});
+    expect([intent, r.resolution]).toEqual(['Available', 'Applies']);
+  });
+  it('an app that reaches the device through no intent is not targeted', async () => {
+    const { r, asked } = await run([group('g-other', 'required', 'f-req')], {});
+    expect(r.resolution).toBe('NotTargeted');
+    expect(asked).toEqual([]);
   });
 });

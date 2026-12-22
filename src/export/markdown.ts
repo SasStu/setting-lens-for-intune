@@ -49,7 +49,7 @@ export function toMarkdown(r: Report): string {
     if (p.note) out.push(md(p.note), '');
     if (p.items.length > 0 || !p.note) {
       out.push(p.items.length === 0 ? 'Nothing assigned matches.' : table(['Name', 'Type', 'Intent', 'Assignment', 'State', ...(r.reference ? ['Comparison'] : [])], p.items.map((i) => [
-        `${nameCell(i)}${i.fromReference ? '<br>From the reference device' : ''}`, md(i.type), md(i.intent), `${md(i.resolution)}${i.via.length > 0 ? ` (${i.via.map(md).join('; ')})` : ''}`,
+        `${nameCell(i)}${i.fromReference ? '<br>From the reference device' : ''}`, md(i.type), md(i.intent), `${md(i.resolution)}${i.via.length > 0 ? ` (${i.via.map(md).join('; ')})` : ''}${i.filterWarning ? `<br>Check filters: ${md(i.filterWarning)}` : ''}`,
         `${md(i.state)}${i.errorCode ? `, error code ${md(i.errorCode)}` : ''}`, ...(r.reference ? [md(i.device?.text)] : []),
       ])), '');
     }

@@ -72,7 +72,7 @@ describe('a profile by its own source of a setting', () => {
   });
   it('applies to resolution gaps and unmatched results in Issues', () => {
     const settings = [mixed('x', 'different', [['p1', 'same'], ['p2', 'different']])];
-    const lists = { conflicts: [], errors: [], notReported: [], gaps: [profile('p1'), profile('p2')], unmatched: [{ p: profile('p1'), r: { name: 'Contoso result', status: 'Error', errorCode: 1 } }], itemErrors: [], notLoaded: [] } as unknown as IssueLists;
+    const lists = { conflicts: [], errors: [], notReported: [], gaps: [profile('p1'), profile('p2')], unmatched: [{ p: profile('p1'), r: { name: 'Contoso result', status: 'Error', errorCode: 1 } }], itemErrors: [], filterWarnings: [], profileFilterWarnings: [], notLoaded: [] } as unknown as IssueLists;
     const { lists: l } = filterIssues(lists, template('different'), { labelled: settings, profileMatch: () => undefined, itemMatch: () => undefined });
     expect([l.gaps.map((p) => p.id), l.unmatched]).toEqual([['p2'], []]);
   });
@@ -107,6 +107,8 @@ describe('the issue lists under the comparison filter', () => {
     gaps: [profile('p1'), profile('p2')],
     unmatched: [{ p: profile('p1'), r: { name: 'Contoso result', status: 'Error', errorCode: 1 } }] as IssueLists['unmatched'],
     itemErrors: [{ section: 'apps', item: item('i1') }, { section: 'apps', item: item('i2') }] as IssueLists['itemErrors'],
+    filterWarnings: [{ section: 'apps', item: item('i2') }] as IssueLists['filterWarnings'],
+    profileFilterWarnings: [profile('p2')],
     notLoaded: [],
   });
   const withDevice = (key: string, label: DeviceLabel) => ({ ...set(key, 'v'), device: { label, why: [], reference: null } });
@@ -120,15 +122,15 @@ describe('the issue lists under the comparison filter', () => {
   });
   it('filters settings, assignment errors, gaps and unmatched results by their label against the reference device', () => {
     const { lists: l, hidden } = filterIssues(lists(), device('different'), by);
-    expect([l.conflicts.map((s) => s.key), l.errors, l.notReported.map((s) => s.key), l.gaps.map((p) => p.id), l.unmatched.length, l.itemErrors.map((x) => x.item.id)])
-      .toEqual([['c1'], [], ['n1'], ['p1'], 1, ['i2']]);
-    expect(hidden).toBe(4);
+    expect([l.conflicts.map((s) => s.key), l.errors, l.notReported.map((s) => s.key), l.gaps.map((p) => p.id), l.unmatched.length, l.itemErrors.map((x) => x.item.id), l.filterWarnings.length, l.profileFilterWarnings.length])
+      .toEqual([['c1'], [], ['n1'], ['p1'], 1, ['i2'], 1, 0]);
+    expect(hidden).toBe(5);
   });
   it('hides assignment errors under a template chip and keeps profiles by their settings', () => {
     const t = { ...by, labelled: [labelled('c1', 'different', ['p2']), labelled('c2', 'same'), labelled('e1', 'same'), labelled('n1', 'same')] };
     const { lists: l, hidden } = filterIssues(lists(), template('different'), t);
     expect([l.conflicts.map((s) => s.key), l.errors, l.notReported, l.gaps.map((p) => p.id), l.unmatched, l.itemErrors]).toEqual([['c1'], [], [], ['p2'], [], []]);
-    expect(hidden).toBe(7);
+    expect(hidden).toBe(8);
   });
   it('keeps every difference under All differences, and leaves out what is not compared', () => {
     const differences = device('different', 'onlyA', 'onlyB');
@@ -137,7 +139,7 @@ describe('the issue lists under the comparison filter', () => {
     expect([profileShown(differences, profile('p1'), [], match('different')), profileShown(differences, profile('p1'), [], match('same'))]).toEqual([true, false]);
     const { lists: l, hidden } = filterIssues(lists(), differences, by);
     expect([l.conflicts.map((s) => s.key), l.errors, l.notReported.map((s) => s.key), l.gaps.map((p) => p.id), l.unmatched.length, l.itemErrors.map((x) => x.item.id), hidden])
-      .toEqual([['c1'], [], ['n1'], ['p1'], 1, ['i2'], 4]);
+      .toEqual([['c1'], [], ['n1'], ['p1'], 1, ['i2'], 5]);
   });
   it('says how many issues the filter hides', () => {
     expect([hiddenLine(0), hiddenLine(1), hiddenLine(4)]).toEqual([null, '1 issue hidden by the comparison filter', '4 issues hidden by the comparison filter']);

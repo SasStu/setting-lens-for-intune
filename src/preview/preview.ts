@@ -111,7 +111,7 @@ async function main(): Promise<void> {
     unpinReference: () => { unpin(state); draw(); },
     compareWithPending() {}, cancelCompare() {}, loadSection() {},
     pickReference: () => { state.compareWith = 'reference'; state.filter.baseline = 'all'; draw(); },
-    retrySection() {}, grantSection() {}, openItem() {}, revealItem() {},
+    retrySection() {}, grantSection() {}, openItem() {}, revealItem() {}, revealProfile() {},
     openSection: (id, only) => {
       if (only === 'open') state.openSections.add(id);
       else if (!state.openSections.delete(id)) state.openSections.add(id);

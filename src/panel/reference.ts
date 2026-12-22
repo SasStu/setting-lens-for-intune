@@ -37,7 +37,7 @@ export function deviceComparison(state: ViewState, settings: Setting[]): DeviceC
 export const otherUser = (state: ViewState): boolean => referenceChoice(state) === 'ready' && (state.reference!.model.user?.id ?? null) !== (state.model!.user?.id ?? null);
 /** The open device can be pinned once it has fully loaded: no section loading, no per-setting status pending. */
 export const canPin = (state: ViewState): boolean =>
-  state.phase === 'ready' && state.model !== null && state.progress === '' && !Object.values(state.sections).some((s) => s.phase === 'loading');
+  state.phase === 'ready' && state.model !== null && state.progress === '' && state.queued.size === 0 && !Object.values(state.sections).some((s) => s.phase === 'loading');
 /** Pins the open device. Its sections stay shared with the panel while it is open, so sections opened later fill in for it too. */
 export function pin(state: ViewState, deviceId: string, raw: Raw | null): boolean {
   if (!canPin(state) || !state.model || !raw) return false;

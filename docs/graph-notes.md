@@ -107,7 +107,20 @@ Per-setting reports:
 - Per-setting reports answer for Windows, iOS, macOS Catalog profiles and Android templates. Linux per-setting status has not been seen yet.
 - `managedDevices/{id}/deviceConfigurationStates` answers 429, also when filtered to one profile, so it is not used.
 
-Status integers (`PolicyStatus`, `SettingStatus`, the same in every report): `1` Not applicable, `2` Succeeded, `5` Error. Empty means not reported.
+Status integers (`PolicyStatus`, `SettingStatus`, the same in every report): `1` Not applicable, `2` Succeeded, `5` Error. Empty means not reported. `8` was seen on macOS Settings Catalog settings. The portal shows a grey dot without a text for it, the report has no `SettingStatus_loc` column, and Microsoft does not document it, so the panel reads "No status in Intune (8)".
+
+## Merged antivirus exclusions
+
+Microsoft documents a policy merge for three settings, `Defender/ExcludedPaths`, `Defender/ExcludedExtensions` and `Defender/ExcludedProcesses`: the lists of "Microsoft Defender Antivirus" and "Microsoft Defender Antivirus exclusions" policies become one superset ([Antivirus policy](https://learn.microsoft.com/en-us/intune/intune-service/protect/endpoint-security-antivirus-policy), "Policy merge for settings"). Both are `configurationPolicies` with `templateReference.templateFamily` `endpointSecurityAntivirus`. Nothing in the setting definition marks the merge, and the page does not say whether plain Settings Catalog, baseline or Custom OMA-URI profiles take part. For those the extension uses the per-setting report: two different lists that both succeeded were both applied. That is a conclusion, not documented behaviour, and was not checked on a device.
+
+## Combined software update settings
+
+The Settings Catalog group `softwareupdate_softwareupdate` is Apple's declaration `com.apple.configuration.softwareupdate.settings`, which Apple marks as `apply: combined`: the device combines the declarations of several profiles key by key. The rule per key is `combinetype` in [Apple's schema](https://github.com/apple/device-management/blob/release/declarative/declarations/configurations/softwareupdate.settings.yaml).
+
+- `softwareupdate_deferrals_*`: `number-max`, the longest deferral.
+- `softwareupdate_automaticactions_*` and `softwareupdate_recommendedcadence`: `enum-last`, the value that comes last in Apple's list (Allowed, AlwaysOn, AlwaysOff; All, Oldest, Newest).
+- `softwareupdate_notifications`, `softwareupdate_allowstandarduserosupdates` and `softwareupdate_rapidsecurityresponse_*`: `boolean-and`, off wins.
+- The options carry these words as `optionValue`. Deferrals, automatic actions and rapid security response are nested groups; the beta settings are not combined here and stay per profile.
 
 ## Baseline templates
 
@@ -123,6 +136,13 @@ Behind "Compare with template". All calls are GET and need only `DeviceManagemen
 
 - `getAssignmentFiltersStatusDetails` answers 200 for profiles, apps and remediations, but may return empty `evalutionSummaries` (spelled that way) for a device, for example one that has not synced for a long time. The filter result is then unknown, and an assignment that depends on it resolves as Uncertain.
 - Profiles that a filter keeps off the device are reported as Not applicable.
+- An app assigned as Required and Available: Microsoft's page (filters/troubleshoot, "App intent") says that the device evaluates the filters of both assignments. Tested on Windows in December 2026 with the same Win32 app, a Required include filter that does not match, and Available without a filter:
+  - Both on user groups with the same user: merged. The agent's policy has one entry with `Intent` 3, the filter ids of both assignments (a zero GUID for "no filter") and `AppApplicabilityStateDueToAssginmentFilters` 0 (spelled that way), and the app installs by itself.
+  - Required on All devices, Available on All users: not merged. The entry has only the Required filter, state 1010 and `Intent` 0, and the app is not installed. A Microsoft Store app gave the same, also with a matching filter on Available, and Company Portal still offered it.
+  - Setting Lens merges the filters when both intents reach the device the same way (user or device groups), on every platform. Not tested: iOS, macOS and Android, both intents through device groups, Required on a device group, and exclude filters or two include filters on a merged app.
+- `evaluationResult` can be `notEvaluated`. Microsoft's page: this "can show when a policy has a conflicting assignment on the device". An include filter next to a stronger assignment (no filter, or an exclude filter) may therefore have no usable result, so Setting Lens marks it unless Intune reports a match.
+- Several assignments of one profile, tested on Windows in December 2026 with two device groups: no filter wins over an include filter that does not match, and so does an exclude filter that does not match; an exclude filter that matches keeps the profile off the device although the other assignment's include filter matches.
+- `mobileAppIntentAndStates` still says `requiredAndAvailableInstall` for such an app, and its install state can be `notApplicable` although the app is available or even installed.
 
 ## Platforms
 
@@ -150,6 +170,7 @@ Apple setting ids:
 - Boolean choice values are `<definitionId>_true` and `<definitionId>_false`; the definition's options carry `optionValue` `"true"` and `"false"` (strings). Some choices use numbers (`..._0`).
 - Declarative settings follow the same pattern, for example `ddm-latestsoftwareupdate_ddm-latestsoftwareupdate` with `ddm-latestsoftwareupdate_delayindays`.
 - Several Apple payload types add up on the device instead of conflicting (Wi-Fi, VPN, mail accounts, certificates, fonts, managed login items `com.apple.servicemanagement`, privacy rules `com.apple.TCC.configuration-profile-policy`, `com.apple.notificationsettings`). `PayloadEnabled` is not a setting.
+- A group definition (`deviceManagementConfigurationSettingGroupCollectionDefinition`) has a `maximumCount`: 1 for a fixed structure (the payload group itself, a dictionary such as `com.apple.extensiblesso_platformsso`), more for a list (`com.apple.extensiblesso_extensiondata`, `com.apple.notificationsettings_notificationsettings`). The device comparison pairs a structure key by key and a list entry by entry (`src/core/match.ts`).
 
 Custom profile shapes:
 

@@ -61,9 +61,11 @@ export function filterIssues(lists: IssueLists, f: ComparisonFilter, by: IssueLa
     gaps: lists.gaps.filter(profile),
     unmatched: lists.unmatched.filter(({ p }) => profile(p)),
     itemErrors: lists.itemErrors.filter(({ section, item }) => entryShown(f, by.itemMatch(section, item))),
+    profileFilterWarnings: lists.profileFilterWarnings.filter(profile),
+    filterWarnings: lists.filterWarnings.filter(({ section, item }) => entryShown(f, by.itemMatch(section, item))),
     notLoaded: lists.notLoaded,
   };
-  const size = (l: IssueLists) => l.conflicts.length + l.errors.length + l.notReported.length + l.gaps.length + l.unmatched.length + l.itemErrors.length;
+  const size = (l: IssueLists) => l.conflicts.length + l.errors.length + l.notReported.length + l.gaps.length + l.unmatched.length + l.itemErrors.length + l.filterWarnings.length + l.profileFilterWarnings.length;
   return { lists: out, hidden: size(lists) - size(out) };
 }
 

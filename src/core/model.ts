@@ -1,5 +1,5 @@
 import { admxRows } from './admx';
-import { filterResultMap, formatVia, settingOutcome } from './aggregate';
+import { activeSources, filterResultMap, filterWarning, formatVia, isCombined, mergedList, sameEntries, settingOutcome, winningSource, winningValue } from './aggregate';
 import { resolveAssignment } from './assignment';
 import { catalogRows } from './catalog';
 import { UPDATES_ROOT } from './constants';
@@ -9,7 +9,7 @@ import { catalogUriIndex, customKind, legacyRows, omaRows } from './legacy';
 import { appPreferenceRows, catalogDefIndex, mobileconfigRows } from './mobileconfig';
 import { platformById } from './platform';
 import { resolveStatus, worstStatus } from './status';
-import type { Assignment, LinkInfo, Model, Profile, ProfileType, Raw, ReportRow, ReportedContext, Setting, SettingReport, SettingRow, Source, Status, StatusFrom } from './types';
+import type { Outcome, Assignment, LinkInfo, Model, Profile, ProfileType, Raw, ReportRow, ReportedContext, Setting, SettingReport, SettingRow, Source, Status, StatusFrom } from './types';
 
 function reportedContext(row: ReportRow): ReportedContext {
   return {
@@ -31,7 +31,7 @@ interface Item { id: string; name: string; type: ProfileType; assignments: Assig
 /** Linux platform scripts (docs/graph-notes.md#platforms): each profile runs its own script, so its settings are never compared with another's. */
 const SCRIPT_FAMILY = 'deviceConfigurationScripts';
 function perProfile(rows: SettingRow[], id: string, name: string): SettingRow[] {
-  return rows.map((r) => ({ ...r, key: `${r.key}@${id}`, parentKey: r.parentKey === null ? null : `${r.parentKey}@${id}`, categoryPath: [...r.categoryPath, name] }));
+  return rows.map(({ matchKey: _matchKey, ...r }) => ({ ...r, key: `${r.key}@${id}`, parentKey: r.parentKey === null ? null : `${r.parentKey}@${id}`, categoryPath: [...r.categoryPath, name] }));
 }
 
 /** A script body shows as its size only (design, "Linux scripts show name, run settings and size"). */
@@ -41,6 +41,17 @@ function hideValue(r: SettingRow, hidden: RegExp): SettingRow {
   try { bytes = atob(r.rawValue.replace(/\s+/g, '')).length; } catch { /* not base64: count the text */ }
   const text = `script, ${bytes} bytes`;
   return { ...r, displayValue: text, rawValue: text, values: [text] };
+}
+
+/** The outcome of a setting, with the combined list when Intune merges the lists of its profiles. */
+function outcomeOf(key: string, sources: Source[], deviceReports: boolean): { outcome: Outcome; list: string[] | null } {
+  const active = activeSources(sources, deviceReports);
+  const outcome = settingOutcome(sources, deviceReports, winningValue(key, active.map((s) => s.rawValue)));
+  if (outcome === 'Duplicate' && isCombined(key) && settingOutcome(sources, deviceReports) === 'Conflict') return { outcome: 'Merged', list: null };
+  const list = outcome === 'Conflict' ? mergedList(key, sources, deviceReports) : null;
+  if (!list) return { outcome, list };
+  const same = active.every((s) => sameEntries(s.values ?? s.rawValue.split('|'), list));
+  return { outcome: same ? 'Duplicate' : 'Merged', list };
 }
 
 export async function buildModel(raw: Raw): Promise<Model> {
@@ -102,6 +113,7 @@ export async function buildModel(raw: Raw): Promise<Model> {
     })),
   ];
 
+  const antivirus = new Set(raw.catalogPolicies.filter((p) => p.templateReference?.templateFamily === 'endpointSecurityAntivirus').map((p) => p.id));
   const profiles: Profile[] = [];
   const pairs: { row: SettingRow; source: Source }[] = [];
   for (const item of items) {
@@ -109,11 +121,12 @@ export async function buildModel(raw: Raw): Promise<Model> {
     const reported = (reportedByPolicy.get(idOf(item.id)) ?? []).map(reportedContext);
     const gap = reported.length > 0 && (res.state === 'NotTargeted' || res.state === 'Excluded');
     const via = res.via.map((v) => formatVia(v, groupNames, filterNames));
+    const warning = filterWarning(res, groupNames, filterNames);
     const relevant = res.state === 'Applies' || res.state === 'Uncertain' || gap;
     const built = relevant ? await item.rows() : [];
     const rows = platform.hiddenValue ? built.map((r) => hideValue(r, platform.hiddenValue as RegExp)) : built;
     if (item.type === 'SettingsCatalog') { catalogUriIndex(rows, catalogIndex); catalogDefIndex(rows, catalogDefs); }
-    const profile: Profile = { id: item.id, name: item.name, type: item.type, resolution: res.state, reason: res.reason, via, reported, resolutionGap: gap, settingCount: rows.length, unmatchedResults: [], ...(item.link ? { link: item.link } : {}) };
+    const profile: Profile = { id: item.id, name: item.name, type: item.type, resolution: res.state, reason: res.reason, via, reported, resolutionGap: gap, settingCount: rows.length, unmatchedResults: [], ...(warning ? { filterWarning: warning } : {}), ...(item.link ? { link: item.link } : {}) };
     if (res.state !== 'NotTargeted' || reported.length > 0) profiles.push(profile);
     const reportRows = settingReports.get(idOf(item.id)) ?? [];
     const reportError = settingReportErrors.get(idOf(item.id));
@@ -144,8 +157,9 @@ export async function buildModel(raw: Raw): Promise<Model> {
         row,
         source: {
           profileId: item.id, profileName: item.name, profileType: item.type, resolution: res.state, resolutionGap: gap, via,
-          displayValue: row.displayValue, rawValue: row.rawValue, ...(row.values ? { values: row.values } : {}), reported: rep, reportedSummary: summary,
+          displayValue: row.displayValue, rawValue: row.rawValue, ...(row.values ? { values: row.values } : {}), ...(row.secretId ? { secretId: row.secretId } : {}), reported: rep, reportedSummary: summary,
           ...(statusFrom ? { statusFrom } : {}),
+          ...(antivirus.has(item.id) ? { antivirusPolicy: true as const } : {}),
         },
       });
     }
@@ -180,15 +194,18 @@ export async function buildModel(raw: Raw): Promise<Model> {
     } else byKey.set(row.key, { row, sources: [source], alsoUnder: row.alsoUnder });
   }
   const settings: Setting[] = [...byKey.values()].map(({ row, sources, alsoUnder }) => {
-    const outcome = settingOutcome(sources, reportedByPolicy.size > 0);
-    const unreportedConflict = outcome !== 'Conflict' && settingOutcome(sources) === 'Conflict';
-    const first = sources.find((s) => s.resolution === 'Applies') ?? sources[0];
+    const active = activeSources(sources, reportedByPolicy.size > 0);
+    const wins = winningValue(row.key, active.map((s) => s.rawValue));
+    const { outcome, list } = outcomeOf(row.key, sources, reportedByPolicy.size > 0);
+    const unreportedConflict = outcome !== 'Conflict' && outcomeOf(row.key, sources, false).outcome === 'Conflict';
+    const first = winningSource(active, wins) ?? sources.find((s) => s.resolution === 'Applies') ?? sources[0];
     return {
       key: row.key, parentKey: row.parentKey, scope: row.scope, displayName: row.displayName, categoryPath: row.categoryPath,
       outcome, reported: worstStatus(sources.map((s) => s.reportedSummary)),
       ...(sources.every((s) => s.statusFrom) ? { reportedFrom: sources.some((s) => s.statusFrom === 'profile') ? 'profile' as const : 'parent' as const } : {}),
-      effectiveValue: outcome === 'Conflict' ? 'Conflict' : first.displayValue, sources,
+      effectiveValue: outcome === 'Conflict' ? 'Conflict' : list ? list.join('; ') : first.displayValue, sources,
       ...(alsoUnder ? { alsoUnder } : {}),
+      ...(row.matchKey ? { matchKey: row.matchKey } : {}),
       ...(unreportedConflict ? { unreportedConflict: true as const } : {}),
       ...(row.values ? { definitionId: row.definitionId } : {}), ...(row.options ? { options: row.options } : {}),
     };

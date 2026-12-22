@@ -1,3 +1,5 @@
+import { valueText } from './aggregate';
+import { statusLabel } from './status';
 import type { Setting } from './types';
 
 function field(value: string): string {
@@ -23,7 +25,7 @@ export function toCsv(settings: Setting[], all: Setting[] = settings, extra: Csv
   const lines = [['Scope', 'Category', 'Setting', 'Value', 'Outcome', 'Status', 'Profiles', ...extra.head].join(',')];
   for (const s of settings) {
     lines.push([
-      s.scope, s.categoryPath.join(' > '), path(s), s.effectiveValue, s.templateRow ? '' : s.outcome, s.templateRow ? '' : s.reported,
+      s.scope, s.categoryPath.join(' > '), path(s), valueText(s), s.templateRow ? '' : s.outcome, s.templateRow ? '' : statusLabel(s.reported),
       s.sources.map((x) => x.profileName).join('; '), ...extra.cells(s),
     ].map(field).join(','));
   }

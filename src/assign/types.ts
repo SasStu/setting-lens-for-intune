@@ -13,11 +13,13 @@ export interface AssignmentItem {
   section: SectionId;
   typeLabel: string;
   name: string;
-  /** Apps: the intents that reach the device, for example "Required" or "Required, Available". */
+  /** Apps: the intents that apply on the device, for example "Required" or "Required, Available". */
   intent?: string;
   resolution: Resolution;
   reason: string;
   via: string[];
+  /** An assignment is overruled by the filter mode of another one, which is probably not meant (context.ts, Resolved). */
+  filterWarning?: string;
   state: ItemState;
   /** Intune has a state for the item on this device (enrollment: the panel worked one out). Unreported items hide unless "Show not reported" is on. */
   reported: boolean;

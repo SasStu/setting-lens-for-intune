@@ -1,5 +1,6 @@
 import { CUSTOM_ROOT, LEGACY_ROOT } from './constants';
 import { label, propertySettingRows } from './generic';
+import { isDeploymentKey, secretId } from './secret';
 import type { LegacyPolicy, OmaSetting, SettingRow } from './types';
 
 const PREFIX = '#microsoft.graph.';
@@ -89,7 +90,7 @@ export function templateName(odataType: string): string {
 }
 
 /**
- * Templates where each profile adds its own item to the device (a certificate, a network, a VPN or mail profile),
+ * Templates where each profile adds its own item to the device (a certificate, a network, a VPN or mail profile, allowed macOS extensions),
  * so two profiles of the type never set the same setting and must not be compared.
  */
 const PER_PROFILE_TEMPLATES = new Set([
@@ -97,7 +98,7 @@ const PER_PROFILE_TEMPLATES = new Set([
   'windowsWifiConfiguration', 'windowsWifiEnterpriseEAPConfiguration', 'windows10VpnConfiguration', 'windows10EasEmailProfileConfiguration',
   'iosWiFiConfiguration', 'iosEnterpriseWiFiConfiguration', 'iosVpnConfiguration', 'iosEasEmailProfileConfiguration',
   'iosTrustedRootCertificate', 'iosScepCertificateProfile', 'iosPkcsCertificateProfile', 'iosImportedPFXCertificateProfile',
-  'macOSWiFiConfiguration', 'macOSEnterpriseWiFiConfiguration', 'macOSVpnConfiguration',
+  'macOSWiFiConfiguration', 'macOSEnterpriseWiFiConfiguration', 'macOSVpnConfiguration', 'macOSExtensionsConfiguration',
   'macOSTrustedRootCertificate', 'macOSScepCertificateProfile', 'macOSPkcsCertificateProfile', 'macOSImportedPFXCertificateProfile',
   'androidWorkProfileWiFiConfiguration', 'androidWorkProfileEnterpriseWiFiConfiguration', 'androidDeviceOwnerWiFiConfiguration', 'androidDeviceOwnerEnterpriseWiFiConfiguration',
   'androidWorkProfileVpnConfiguration', 'androidDeviceOwnerVpnConfiguration', 'androidWorkProfileEasEmailProfileConfiguration',
@@ -121,9 +122,10 @@ export function legacyRows(policy: LegacyPolicy): SettingRow[] {
   const t = typeName(policy['@odata.type']);
   const p = isAndroid(t) ? withoutDefaults(policy, ANDROID_DEFAULTS) : policy;
   const path = [LEGACY_ROOT, templateName(p['@odata.type'])];
-  return PER_PROFILE_TEMPLATES.has(t)
-    ? propertySettingRows(p, `legacy:${t}:${p.id}`, [...path, p.displayName])
-    : propertySettingRows(p, `legacy:${t}`, path);
+  if (!PER_PROFILE_TEMPLATES.has(t)) return propertySettingRows(p, `legacy:${t}`, path);
+  const rows = propertySettingRows(p, `legacy:${t}:${p.id}`, [...path, p.displayName]);
+  // Allowed extensions add up, so between devices they match by their bundle id; an entry known by its place only does not.
+  return t === 'macOSExtensionsConfiguration' ? rows.map((r) => (/\[\d+\]/.test(r.definitionId) ? r : { ...r, matchKey: `legacy:${t}:${r.definitionId.toLowerCase()}` })) : rows;
 }
 
 function withoutDefaults(p: LegacyPolicy, defaults: Record<string, string>): LegacyPolicy {
@@ -149,7 +151,14 @@ export function catalogUriIndex(rows: SettingRow[], into = new Map<string, Setti
   return into;
 }
 
-const omaValue = (s: OmaSetting) => (s.isEncrypted || s.secretReferenceValueId ? '***' : s.value === null || s.value === undefined ? '' : String(s.value));
+const omaText = (s: OmaSetting) => (s.isEncrypted || s.secretReferenceValueId ? '***' : s.value === null || s.value === undefined ? '' : String(s.value));
+
+/** The value to show; a key that Graph returns readable is hidden by the last part of its OMA-URI. */
+function omaValue(s: OmaSetting): { displayValue: string; rawValue: string; secretId?: string } {
+  const value = omaText(s);
+  const hide = value !== '***' && isDeploymentKey(s.omaUri.split('/').filter(Boolean).pop() ?? '', value);
+  return hide ? { displayValue: '***', rawValue: '***', ...secretId(value) } : { displayValue: value, rawValue: value };
+}
 
 /** CSP path below Vendor/MSFT without the setting itself; Policy/Config is left out, like the Settings Catalog does. */
 function cspPath(uri: string): string[] {
@@ -168,11 +177,11 @@ export function omaRows(p: LegacyPolicy, catalog: Map<string, SettingRow>): Sett
     const hit = catalog.get(norm);
     if (hit) {
       return { key: hit.key, parentKey: hit.parentKey, definitionId: norm, settingIdHash: norm, scope: hit.scope, displayName: hit.displayName, categoryPath: hit.categoryPath,
-        alsoUnder: [CUSTOM_ROOT, ...cspPath(s.omaUri)], displayValue: value, rawValue: value };
+        alsoUnder: [CUSTOM_ROOT, ...cspPath(s.omaUri)], ...value };
     }
     return {
       key: `oma:${norm}`, parentKey: null, definitionId: norm, settingIdHash: norm, scope: norm.startsWith('user/') ? 'user' : 'device',
-      displayName: s.displayName || s.omaUri.split('/').filter(Boolean).pop() || s.omaUri, categoryPath: [CUSTOM_ROOT, ...cspPath(s.omaUri)], displayValue: value, rawValue: value,
+      displayName: s.displayName || s.omaUri.split('/').filter(Boolean).pop() || s.omaUri, categoryPath: [CUSTOM_ROOT, ...cspPath(s.omaUri)], ...value,
     };
   });
 }

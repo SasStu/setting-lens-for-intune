@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveStatus, worstStatus } from '../src/core/status';
+import { resolveStatus, statusLabel, worstStatus } from '../src/core/status';
 
 describe('resolveStatus', () => {
   it('maps the confirmed codes', () => {
@@ -14,6 +14,11 @@ describe('resolveStatus', () => {
     expect(resolveStatus(undefined)).toBe('NotReported');
     expect(resolveStatus('')).toBe('NotReported');
   });
+});
+
+describe('statusLabel', () => {
+  it('says that Intune shows no status for 8', () => expect(statusLabel(resolveStatus(8))).toBe('No status in Intune (8)'));
+  it('keeps the number of any other code it does not know', () => expect(statusLabel(resolveStatus(3))).toBe('Unknown(3)'));
 });
 
 describe('worstStatus', () => {

@@ -1,6 +1,6 @@
 # Setting Lens for Intune privacy policy
 
-Last updated: 2026-12-17
+Last updated: 2026-12-21
 
 Setting Lens for Intune is a side panel for Microsoft Edge and Google Chrome that shows the settings and assignments an Intune managed device receives, next to the Intune admin center. This policy describes what the extension reads, where it keeps it and where it sends it.
 
@@ -48,7 +48,7 @@ With a template picked, the report also holds its name and version, a label per 
 
 ## Secrets
 
-Secret setting values are always shown as `***`. In `.mobileconfig` files, keys named like a password, secret or token and the content of every certificate payload show as `***`; binary data shows as its size. Secret values are never compared with a template.
+Secret setting values are always shown as `***`. In `.mobileconfig` files, keys named like a password, secret or token (but not rules about them, such as a minimum length) and the content of every certificate payload show as `***`; binary data shows as its size. Onboarding packages and deployment keys (activation, license, product and API keys, registration and enrollment tokens) are recognized by the name of the setting and show as `***` in every kind of profile. A key under a name that does not say so stays readable, so look through an export before you share it. Secret values are never compared with a template.
 
 ## Removing data
 

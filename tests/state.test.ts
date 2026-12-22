@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyFilter, collapseAll, deviceSeen, expandAll, initialState, toggleNode } from '../src/panel/state';
+import { applyFilter, collapseAll, deviceSeen, expandAll, initialState, revealEntry, toggleNode } from '../src/panel/state';
 import { categoryId } from '../src/core/tree';
 
 const cat = categoryId(['Defender']);
@@ -8,6 +8,15 @@ describe('panel state', () => {
   it('starts with Configuration open and every section idle', () => {
     expect([...initialState().openSections]).toEqual(['configuration']);
     expect(initialState().sections.apps.phase).toBe('idle');
+  });
+  it('shows an Assignments entry whatever was open, searched or filtered before', () => {
+    const s = initialState();
+    s.openSections.clear();
+    s.profileFilter = { query: 'something else', errors: true };
+    for (let i = 0; i < 2; i++) {
+      revealEntry(s, 'updates', 'prof:p');
+      expect([s.tab, [...s.openSections], [...s.expanded], s.profileFilter]).toEqual(['assignments', ['updates'], ['prof:p'], { query: '', errors: false }]);
+    }
   });
   it('toggles categories through expanded without a filter', () => {
     const s = initialState();

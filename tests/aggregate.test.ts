@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { filterResultMap, formatVia, settingOutcome } from '../src/core/aggregate';
+import { filterResultMap, formatVia, settingOutcome, winningSource, winningValue } from '../src/core/aggregate';
 import type { Resolution, Status } from '../src/core/types';
 
 const src = (rawValue: string, resolution: Resolution = 'Applies') => ({ rawValue, resolution });
@@ -48,5 +48,33 @@ describe('formatVia', () => {
   it('names All devices and unknown groups', () => {
     expect(formatVia({ kind: 'device', type: '#microsoft.graph.allDevicesAssignmentTarget', groupId: null, filterId: null, filterType: null, filterResult: null }, groups, filters)).toBe('All devices (device)');
     expect(formatVia({ kind: 'user', type: '#microsoft.graph.groupAssignmentTarget', groupId: 'g-9', filterId: null, filterType: null, filterResult: null }, groups, filters)).toBe('Group g-9 (user)');
+  });
+});
+
+describe('settingOutcome with a value that wins', () => {
+  it('is not a conflict when one source has the winning value', () => {
+    expect(settingOutcome([src('true'), src('false')], false, 'true')).toBe('Duplicate');
+    expect(settingOutcome([src('1'), src('0')], false, 'true')).toBe('Duplicate');
+    expect(settingOutcome([src('com.apple.security.firewall_enablefirewall_true'), src('com.apple.security.firewall_enablefirewall_false')], false, 'true')).toBe('Duplicate');
+  });
+  it('is a conflict when no source has it', () => expect(settingOutcome([src('a'), src('b')], false, 'true')).toBe('Conflict'));
+});
+
+describe('winningValue (Apple firewall: the most restrictive setting of all profiles)', () => {
+  it('lets on win for the firewall switches', () => {
+    for (const key of ['def:com.apple.security.firewall_enablefirewall', 'def:com.apple.security.firewall_blockallincoming', 'def:com.apple.security.firewall_enablestealthmode',
+      'mc:com.apple.security.firewall:EnableFirewall', 'mc:com.apple.security.firewall:BlockAllIncoming', 'mc:com.apple.security.firewall:EnableStealthMode']) {
+      expect(winningValue(key)).toBe('true');
+    }
+  });
+  it('lets blocked win for a firewall app', () => expect(winningValue('mc:com.apple.security.firewall:Applications/com.contoso.agent/Allowed')).toBe('false'));
+  it('has no winner for other settings', () => {
+    expect(winningValue('def:com.apple.applicationaccess_allowcamera')).toBeUndefined();
+    expect(winningValue('mc:com.apple.security.firewall:LoggingOption')).toBeUndefined();
+  });
+  it('picks the source with the winning value', () => {
+    const sources = [src('false'), src('true')];
+    expect(winningSource(sources, 'true')).toBe(sources[1]);
+    expect(winningSource([src('a')], 'true')).toBeUndefined();
   });
 });

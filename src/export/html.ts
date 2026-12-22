@@ -188,6 +188,9 @@ function settingRow(s: ReportSetting, id: string, rows: boolean, referenceRows =
     + `<span class="value">${value}</span>${fromReference ? '<span class="tag">From the reference device</span>' : s.status ? badge(s.status) : ''}${match}</summary>${outcomes || sources ? `<div class="sources">${outcomes}${sources}</div>` : ''}</details>`;
 }
 
+/** Issue groups a counter goes to, with their ids. */
+const GOTO: Record<string, string> = { 'Resolution gaps': 'gaps', 'Filters to check': 'filters-to-check' };
+
 function itemRow(i: ReportItem, id: string): string {
   const detail = i.detail.length === 0 ? '' : `<ul class="mini">${i.detail.map((d) => `<li><span>${esc(d.name)}${d.value ? `: ${esc(d.value)}` : ''}</span>`
     + `${d.state ? badge(d.state, d.tone) : ''}${d.errorCode ? `<span class="path">Error code ${esc(d.errorCode)}</span>` : ''}</li>`).join('')}</ul>`;
@@ -197,9 +200,9 @@ function itemRow(i: ReportItem, id: string): string {
   const label = d ? `${i.fromReference ? '<span class="tag">From the reference device</span>' : ''}<span class="dl ${i.flags.includes('deviceDifferent') ? 'different' : i.flags.includes('deviceDifferentStatus') ? 'differentStatus' : i.flags.includes('notCompared') ? 'notCompared' : ''}">${esc(d.label)}</span>` : '';
   return `<details class="node${i.fromReference ? ' from-reference' : ''}" id="${id}" data-flags="${i.flags.join(' ')}" data-search="${searchText([i.name, i.type, i.intent, i.resolution, i.state, ...i.detail.map((d) => d.name)])}">`
     + `<summary class="row item${why ? ' tpl' : ''}">${twisty}<span class="name">${esc(i.name)}</span><span class="type">${esc(i.type)}</span>`
-    + `${i.intent ? `<span class="type">${esc(i.intent)}</span>` : ''}${badge(i.state, i.tone)}${label}${why}</summary>`
+    + `${i.intent ? `<span class="type">${esc(i.intent)}</span>` : ''}${i.filterWarning ? badge('Check filters', 'warn') : ''}${badge(i.state, i.tone)}${label}${why}</summary>`
     + `<div class="detail"><dl class="fields">${field('Assignment', esc(i.resolution))}${field('Via', esc(i.via.join('; ') || i.reason))}`
-    + `${field('Error code', esc(i.errorCode))}</dl>${detail}</div></details>`;
+    + `${field('Check filters', esc(i.filterWarning ?? ''))}${field('Error code', esc(i.errorCode))}</dl>${detail}</div></details>`;
 }
 
 /**
@@ -224,9 +227,9 @@ export function toHtml(r: Report, opening: FilterState = everything()): string {
     + (ids.has(e.key) ? `<a class="link" href="#${ids.get(e.key)}" data-reveal>${esc(e.name)}</a>` : `<span>${esc(e.name)}</span>`)
     + `<span class="path">${esc(e.detail)}</span></li>`;
   const issues = r.issues.length === 0 ? '<p class="note">No issues found in what was loaded.</p>'
-    : r.issues.map((g) => group(g.title, g.entries.length, `<ul class="issues">${g.entries.map(entry).join('')}</ul>`, { id: g.title === 'Resolution gaps' ? 'gaps' : '' })).join('')
+    : r.issues.map((g) => group(g.title, g.entries.length, `<ul class="issues">${g.entries.map(entry).join('')}</ul>`, { id: GOTO[g.title] ?? '' })).join('')
       + emptyNote('No issues match.', true);
-  const gapsTarget = r.issues.some((g) => g.title === 'Resolution gaps') ? 'gaps' : 'issues';
+  const target = (title: string) => (r.issues.some((g) => g.title === title) ? GOTO[title] : 'issues');
   const counter = (c: Report['counters'][number]) => {
     const n = c.own === undefined ? number(c.label, c.n) : number(c.label, c.n, ' uc-on') + number(c.label, c.own, ' uc-off');
     const inner = `${n}<span class="label">${esc(c.label)}</span>`;
@@ -234,7 +237,7 @@ export function toHtml(r: Report, opening: FilterState = everything()): string {
     if (key !== undefined) {
       return `<button type="button" class="counter" data-switch="${key}"${key ? ` aria-pressed="${opening[key]}" title="Show only these"` : ' title="Show all"'}>${inner}</button>`;
     }
-    if (c.label === 'Gaps') return `<button type="button" class="counter" data-goto="${gapsTarget}" title="Go to Issues">${inner}</button>`;
+    if (c.label === 'Gaps' || c.label === 'Check filters') return `<button type="button" class="counter" data-goto="${target(c.label === 'Gaps' ? 'Resolution gaps' : 'Filters to check')}" title="Go to Issues">${inner}</button>`;
     return `<div class="counter">${inner}</div>`;
   };
   // The comparison has only the chips with something to act on.

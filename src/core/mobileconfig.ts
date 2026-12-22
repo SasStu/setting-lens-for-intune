@@ -1,10 +1,13 @@
+import { comparable as sameAs } from './aggregate';
 import { APP_PREFS_ROOT, MOBILECONFIG_ROOT, REPEATABLE_PAYLOAD } from './constants';
+import { entryParts, payloadPart } from './match';
 import { decodePlist, type PlistDict, type PlistValue, type Unreadable } from './plist';
+import { isDeploymentKey, isSecret, secretId } from './secret';
 import type { LegacyPolicy, Scope, SettingRow } from './types';
 
 const META = new Set(['PayloadType', 'PayloadVersion', 'PayloadIdentifier', 'PayloadUUID', 'PayloadDisplayName', 'PayloadDescription', 'PayloadOrganization', 'PayloadEnabled']);
-const CERTIFICATE = /^com\.apple\.security\./i;
-const SECRET = /password|secret|token|passphrase|sharedkey/i;
+/** Certificate payloads, whose content is masked. The firewall shares the prefix but holds plain settings. */
+const CERTIFICATE = /^com\.apple\.security\.(?!firewall)/i;
 const REASON: Record<Unreadable, string> = {
   signed: 'The file is signed, so its contents are not readable.',
   binary: 'The file is a binary property list, which is not read.',
@@ -24,21 +27,56 @@ export function plistText(v: PlistValue): string {
   }
 }
 
-interface Ctx { prefix: string; path: string[]; scope: Scope; secret: boolean }
+/** match: how the match keys of a payload start (core/match.ts); left out when its keys are shared by all profiles or it cannot be matched. */
+interface Ctx { prefix: string; path: string[]; scope: Scope; secret: boolean; match?: string; /** Its lists add up across profiles, so their items go by name. */ addsUp?: boolean }
 type KeyRow = SettingRow & { plist: PlistValue };
 
-/** One row per key; nested dictionaries and arrays of dictionaries become child rows ("Item 1", ...). */
+/** Payloads whose lists add up across profiles. In any other, such as the Home Screen layout, a list counts as a whole and keeps its places. */
+const addsUp = (type: string) => REPEATABLE_PAYLOAD.test(type) || /^com\.apple\.security\.firewall$/i.test(type);
+/** Keys that name an item of such a list (the apps of a firewall payload): the same app in two profiles meets, different apps never do. */
+const ITEM_ID = ['BundleID', 'BundleIdentifier', 'bundleID', 'Identifier', 'identifier'];
+
+/** The name of every item, from the first key that all items have and that tells them apart; null to name them by place. */
+function itemIds(items: PlistValue[]): string[] | null {
+  for (const f of ITEM_ID) {
+    const ids = items.map((x) => { const v = x.kind === 'dict' ? new Map(x.entries).get(f) : undefined; return v && scalar(v) ? plistText(v) : ''; });
+    if (ids.every((v) => v !== '') && new Set(ids.map((v) => v.toLowerCase())).size === ids.length) return ids;
+  }
+  return null;
+}
+
+const lookup = (v: PlistValue) => (key: string): string | undefined => {
+  const hit = v.kind === 'dict' ? v.entries.find(([n, x]) => n.toLowerCase() === key && scalar(x)) : undefined;
+  return hit && plistText(hit[1]);
+};
+
+/** Everything a value holds as text, whatever the order of its keys; null when a part of it is secret or binary. */
+function contentText(v: PlistValue): string | null {
+  if (v.kind === 'data') return null;
+  if (v.kind !== 'dict' && v.kind !== 'array') return JSON.stringify(sameAs(plistText(v)));
+  const parts = v.kind === 'array' ? v.items.map(contentText)
+    : [...v.entries].sort(([a], [b]) => (a < b ? -1 : 1)).map(([n, x]) => { const t = isSecret(n, plistText(x)) || isDeploymentKey(n, plistText(x)) ? null : contentText(x); return t === null ? null : `${JSON.stringify(n)}:${t}`; });
+  return parts.includes(null) ? null : `(${parts.join(',')})`;
+}
+
+/** One row per key; nested dictionaries and arrays of dictionaries become child rows, "Item 1", ..., or in lists that add up their bundle id or identifier. */
 export function plistRows(entries: [string, PlistValue][], ctx: Ctx): KeyRow[] {
   const rows: KeyRow[] = [];
-  const add = (name: string, v: PlistValue, parent: string | null, masked: boolean) => {
+  const add = (name: string, v: PlistValue, parent: string | null, masked: boolean, match: string | null) => {
     const key = parent ? `${parent}/${name}` : `${ctx.prefix}:${name}`;
-    const hide = masked || SECRET.test(name);
-    const text = hide && scalar(v) ? '***' : plistText(v);
-    rows.push({ key, parentKey: parent, definitionId: key.toLowerCase(), settingIdHash: key.toLowerCase(), scope: ctx.scope, displayName: name, categoryPath: ctx.path, displayValue: text, rawValue: text, plist: v });
-    if (v.kind === 'dict') for (const [n, c] of v.entries) add(n, c, key, hide);
-    if (v.kind === 'array' && !v.items.every(scalar)) v.items.forEach((c, i) => add(`Item ${i + 1}`, c, key, hide));
+    const plain = plistText(v);
+    const hide = masked || isSecret(name, plain);
+    const isKey = !hide && isDeploymentKey(name, plain);
+    const text = isKey || (hide && (scalar(v) || plain !== '')) ? '***' : plain;
+    rows.push({ key, ...(match === null ? {} : { matchKey: match }), parentKey: parent, definitionId: key.toLowerCase(), settingIdHash: key.toLowerCase(), scope: ctx.scope, displayName: name, categoryPath: ctx.path, displayValue: text, rawValue: text, ...(isKey ? secretId(plain) : {}), plist: v });
+    if (v.kind === 'dict') for (const [n, c] of v.entries) add(n, c, key, hide, match === null ? null : `${match}/${n}`);
+    if (v.kind === 'array' && !v.items.every(scalar)) {
+      const ids = hide || !ctx.addsUp ? null : itemIds(v.items);
+      const parts = hide || match === null ? null : entryParts(v.items.map((x) => ({ get: lookup(x), content: () => contentText(x) })));
+      v.items.forEach((c, i) => add(ids ? ids[i] : `Item ${i + 1}`, c, key, hide, parts?.[i] ? match + parts[i] : null));
+    }
   };
-  for (const [name, v] of entries) add(name, v, null, ctx.secret);
+  for (const [name, v] of entries) add(name, v, null, ctx.secret, ctx.match === undefined ? null : `${ctx.match}:${name}`);
   return rows;
 }
 
@@ -82,6 +120,44 @@ function joinCatalog(r: KeyRow, type: string, catalog: Map<string, SettingRow>):
     displayName: hit.displayName, categoryPath: hit.categoryPath, alsoUnder: r.categoryPath, rawValue: value };
 }
 
+const MANAGED_PREFERENCES = 'com.apple.ManagedClient.preferences';
+const child = (v: PlistValue | undefined, key: string) => (v?.kind === 'dict' ? v.entries.find(([k]) => k === key)?.[1] : undefined);
+
+/** The forced settings of one app domain, or null when there are none or they are not plain (the same key twice, other content). */
+function forcedSettings(domain: PlistValue): [string, PlistValue][] | null {
+  const forced = child(domain, 'Forced');
+  if (forced?.kind !== 'array' || forced.items.length === 0) return null;
+  const all: [string, PlistValue][] = [];
+  for (const item of forced.items) {
+    const settings = child(item, 'mcx_preference_settings');
+    if (item.kind !== 'dict' || item.entries.length !== 1 || settings?.kind !== 'dict') return null;
+    all.push(...settings.entries);
+  }
+  return new Set(all.map(([k]) => k)).size === all.length ? all : null;
+}
+
+/**
+ * Managed preferences hold the forced settings of any number of app domains. To the app that is the same as a payload of the type
+ * <domain>, so each becomes one, and both formats meet. What is not forced (Set-Once) or not understood stays in the original payload.
+ */
+function splitManagedPreferences(d: PlistDict): PlistDict[] {
+  const meta = new Map(d.entries);
+  const type = meta.get('PayloadType');
+  const domains = meta.get('PayloadContent');
+  if (!type || plistText(type) !== MANAGED_PREFERENCES || domains?.kind !== 'dict') return [d];
+  const own: PlistDict[] = [];
+  const rest: [string, PlistValue][] = [];
+  for (const [domain, v] of domains.entries) {
+    const forced = forcedSettings(v);
+    if (!forced) { rest.push([domain, v]); continue; }
+    own.push({ kind: 'dict', entries: [['PayloadType', { kind: 'string', text: domain }], ...forced.filter(([k]) => !META.has(k))] });
+    const others = v.kind === 'dict' ? v.entries.filter(([k]) => k !== 'Forced') : [];
+    if (others.length > 0) rest.push([domain, { kind: 'dict', entries: others }]);
+  }
+  if (own.length === 0) return [d];
+  return rest.length === 0 ? own : [...own, { kind: 'dict', entries: d.entries.map(([k, v]) => [k, k === 'PayloadContent' ? { kind: 'dict', entries: rest } : v]) }];
+}
+
 export function mobileconfigRows(p: LegacyPolicy, catalog: Map<string, SettingRow>, incomplete: string[]): SettingRow[] {
   const branch = String(p.payloadName ?? p.displayName);
   const decoded = decodePlist(typeof p.payload === 'string' ? p.payload : null);
@@ -91,7 +167,7 @@ export function mobileconfigRows(p: LegacyPolicy, catalog: Map<string, SettingRo
   const scopeValue = top.get('PayloadScope');
   const scope: Scope = scopeValue && plistText(scopeValue).toLowerCase() === 'user' ? 'user' : 'device';
   const content = top.get('PayloadContent');
-  const payloads = content?.kind === 'array' ? content.items.filter((x): x is PlistDict => x.kind === 'dict') : [];
+  const payloads = content?.kind === 'array' ? content.items.filter((x): x is PlistDict => x.kind === 'dict').flatMap(splitManagedPreferences) : [];
   const typeOf = (d: PlistDict) => { const t = new Map(d.entries).get('PayloadType'); return t ? plistText(t) : 'unknown'; };
   const count = new Map<string, number>();
   for (const d of payloads) count.set(typeOf(d), (count.get(typeOf(d)) ?? 0) + 1);
@@ -101,9 +177,12 @@ export function mobileconfigRows(p: LegacyPolicy, catalog: Map<string, SettingRo
     const repeat = REPEATABLE_PAYLOAD.test(type) || (count.get(type) ?? 0) > 1;
     const name = meta.get('PayloadDisplayName');
     const display = name ? plistText(name) : type;
-    const rows = plistRows(d.entries.filter(([k]) => !META.has(k)), {
+    const own: PlistDict = { ...d, entries: d.entries.filter(([k]) => !META.has(k)) };
+    const secret = CERTIFICATE.test(type);
+    const part = repeat && !secret ? payloadPart(type, lookup(own), () => contentText(own)) : null;
+    const rows = plistRows(own.entries, {
       prefix: repeat ? `mc:${type}:${p.id}:${i}` : `mc:${type}`, path: repeat ? [MOBILECONFIG_ROOT, type, display] : [MOBILECONFIG_ROOT, type],
-      scope, secret: CERTIFICATE.test(type),
+      scope, secret, addsUp: addsUp(type), ...(part === null ? {} : { match: `mc:${type}${part}` }),
     });
     if (repeat) return rows.map(strip);
     const parents = new Set(rows.map((r) => r.parentKey));

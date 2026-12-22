@@ -164,3 +164,28 @@ describe('catalogRows', () => {
     expect(warnings).toEqual(['Unsupported setting type FancyNewSettingInstance for dev_fancy.']);
   });
 });
+
+describe('catalogRows Apple payloads that combine', () => {
+  const group = (type: string, child: string): CatalogSetting[] => [{
+    settingInstance: {
+      '@odata.type': `${T}GroupSettingCollectionInstance`, settingDefinitionId: `${type}_${type}`,
+      groupSettingCollectionValue: [{ children: [simple(`${type}_${child}`, 'x')] }],
+    },
+    settingDefinitions: [def(`${type}_${type}`, { baseUri: '', offsetUri: '' }), def(`${type}_${child}`, { baseUri: '', offsetUri: '' })],
+  }];
+  it.each([
+    'com.apple.system-extension-policy', 'com.apple.syspolicy.kernel-extension-policy', 'com.apple.extensiblesso', 'com.apple.associated-domains',
+    'com.apple.airprint', 'com.apple.webcontent-filter', 'com.apple.relay.managed', 'com.apple.ldap.account', 'com.apple.caldav.account',
+    'com.apple.carddav.account', 'com.apple.subscribedcalendar.account', 'com.apple.google-oauth', 'com.apple.loginitems.managed',
+  ])('keeps %s per profile, because Apple adds up several payloads', async (type) => {
+    const a = await catalogRows(group(type, 'key'), cats, [], 'p-a');
+    const b = await catalogRows(group(type, 'key'), cats, [], 'p-b');
+    expect(a[0].key).not.toBe(b[0].key);
+  });
+  it('compares the firewall across profiles, because Apple merges it into one setting', async () => {
+    const a = await catalogRows(group('com.apple.security.firewall', 'enablefirewall'), cats, [], 'p-a');
+    const b = await catalogRows(group('com.apple.security.firewall', 'enablefirewall'), cats, [], 'p-b');
+    expect(a[0].key).toBe('def:com.apple.security.firewall_enablefirewall');
+    expect(b[0].key).toBe(a[0].key);
+  });
+});

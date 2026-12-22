@@ -1,5 +1,6 @@
 import { INTENT_ROOT } from './constants';
-import { isSecretName, label } from './generic';
+import { label } from './generic';
+import { isDeploymentKey, isSecret, secretId } from './secret';
 import type { IntentPolicy, IntentTemplate, SettingRow } from './types';
 
 /** Intent values are JSON; null, "notConfigured", empty strings and empty lists mean not configured. */
@@ -19,11 +20,12 @@ export function intentRows(p: IntentPolicy, templates: Record<string, IntentTemp
     if (value === null) continue;
     const def = t?.definitions[s.definitionId];
     const tail = s.definitionId.split(/[_-]/).filter(Boolean).pop() ?? s.definitionId;
-    const shown = isSecretName(tail) ? '***' : value;
+    const key = isDeploymentKey(tail, value);
+    const shown = key || isSecret(tail, value) ? '***' : value;
     rows.push({
       key: `intent:${s.definitionId}`, parentKey: null, definitionId: s.definitionId, settingIdHash: s.definitionId.toLowerCase(), scope: 'device',
       displayName: def?.displayName ?? label(tail), categoryPath: [INTENT_ROOT, t?.displayName ?? 'Unknown template', ...(def?.category ? [def.category] : [])],
-      displayValue: shown, rawValue: shown,
+      displayValue: shown, rawValue: shown, ...(key ? secretId(value) : {}),
     });
   }
   return rows;

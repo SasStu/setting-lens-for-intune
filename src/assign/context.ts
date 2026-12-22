@@ -2,7 +2,7 @@ import { NeedsConsent } from '../auth/auth';
 import type { TenantCache } from '../collect/cache';
 import type { GraphLike } from '../collect/collect';
 import { evaluateFilters, filterIds } from '../collect/filters';
-import { filterResultMap, formatVia } from '../core/aggregate';
+import { filterResultMap, filterWarning, formatVia } from '../core/aggregate';
 import { resolveAssignment } from '../core/assignment';
 import { REPORT_CONCURRENCY } from '../core/constants';
 import { platformById, type Platform } from '../core/platform';
@@ -45,10 +45,19 @@ export function note(incomplete: string[], what: string, e: unknown): void {
   incomplete.push(`${what}: ${message(e)}`);
 }
 
-export interface Resolved { resolution: Resolution; reason: string; via: string[] }
+export interface Resolved {
+  resolution: Resolution; reason: string; via: string[];
+  /** An assignment another one's filter mode overrules, for apps also across Required and Available when Intune merges them: probably not meant. */
+  filterWarning?: string;
+}
 
 /** The existing resolver, with filter evaluation only where an assignment that reaches the device carries a filter. */
 export async function resolveFor(ctx: AssignContext, assignments: Assignment[], payloadId: string, incomplete: string[]): Promise<Resolved> {
+  return resolveWith(ctx, assignments, await filtersFor(ctx, assignments, payloadId, incomplete));
+}
+
+/** The results of the filters the assignments carry; empty when none of them reaches the device. */
+export async function filtersFor(ctx: AssignContext, assignments: Assignment[], payloadId: string, incomplete: string[]): Promise<Map<string, FilterResult>> {
   const hasUser = ctx.user !== null;
   const pre = resolveAssignment(assignments, ctx.deviceGroupIds, ctx.userGroupIds, hasUser);
   let filters = new Map<string, FilterResult>();
@@ -60,8 +69,13 @@ export async function resolveFor(ctx: AssignContext, assignments: Assignment[], 
       note(incomplete, `Assignment filter evaluation failed for ${payloadId}`, e);
     }
   }
-  const r = resolveAssignment(assignments, ctx.deviceGroupIds, ctx.userGroupIds, hasUser, filters);
-  return { resolution: r.state, reason: r.reason, via: r.via.map((v) => formatVia(v, ctx.groupNames, ctx.filterNames)) };
+  return filters;
+}
+
+export function resolveWith(ctx: AssignContext, assignments: Assignment[], filters: Map<string, FilterResult>): Resolved {
+  const r = resolveAssignment(assignments, ctx.deviceGroupIds, ctx.userGroupIds, ctx.user !== null, filters);
+  const warning = filterWarning(r, ctx.groupNames, ctx.filterNames);
+  return { resolution: r.state, reason: r.reason, via: r.via.map((v) => formatVia(v, ctx.groupNames, ctx.filterNames)), ...(warning ? { filterWarning: warning } : {}) };
 }
 
 /** Targeted in any way, or reported: worth listing. */
@@ -75,7 +89,7 @@ export function makeItem(
   const gap = reported && r.resolution === 'NotTargeted';
   return {
     id: base.id, section, name: base.name, typeLabel: base.typeLabel, ...(base.intent ? { intent: base.intent } : {}),
-    resolution: r.resolution, reason: gap ? 'Reported by Intune for this device, but not targeted according to its assignments.' : r.reason, via: r.via,
+    resolution: r.resolution, reason: gap ? 'Reported by Intune for this device, but not targeted according to its assignments.' : r.reason, via: r.via, ...(r.filterWarning ? { filterWarning: r.filterWarning } : {}),
     state: state ?? NOT_REPORTED, reported, gap, errorCode: null, lastReported: null, detail: [], ...extra,
   };
 }

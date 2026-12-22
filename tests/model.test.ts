@@ -246,3 +246,25 @@ describe('other platforms', () => {
     expect(linux.profiles.filter((p) => p.id.startsWith('lin-c')).map((p) => p.type)).toEqual(['Script', 'Script']);
   });
 });
+
+describe('Apple firewall across profiles', () => {
+  it('shows the most restrictive value and no conflict, like Apple merges firewall payloads', async () => {
+    const raw = await fixtureRaw({ platform: 'macos' });
+    const base = raw.legacyPolicies.find((p) => p.id === 'mac-l3')!;
+    const fw = (id: string, on: boolean, allowed: boolean) => ({
+      ...base, id, displayName: `Contoso firewall ${id}`, payloadName: `Contoso firewall ${id}`,
+      payload: btoa(`<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>PayloadType</key><string>Configuration</string><key>PayloadContent</key><array>`
+        + `<dict><key>PayloadType</key><string>com.apple.security.firewall</string><key>PayloadUUID</key><string>${id}</string><key>EnableFirewall</key><${on}/>`
+        + `<key>Applications</key><array><dict><key>BundleID</key><string>com.contoso.agent</string><key>Allowed</key><${allowed}/></dict></array></dict></array></dict></plist>`),
+    });
+    raw.legacyPolicies.push(fw('fw-a', false, true), fw('fw-b', true, false));
+    const report = raw.policyReport.find((r) => String(r.PolicyId) === 'mac-l3');
+    if (report) raw.policyReport.push({ ...report, PolicyId: 'fw-a' }, { ...report, PolicyId: 'fw-b' });
+    const m = await buildModel(raw);
+    const on = m.settings.find((s) => s.key === 'mc:com.apple.security.firewall:EnableFirewall')!;
+    expect(on.sources).toHaveLength(2);
+    expect(on).toMatchObject({ outcome: 'Duplicate', effectiveValue: 'true' });
+    const app = m.settings.find((s) => s.key === 'mc:com.apple.security.firewall:Applications/com.contoso.agent/Allowed')!;
+    expect(app).toMatchObject({ outcome: 'Duplicate', effectiveValue: 'false' });
+  });
+});

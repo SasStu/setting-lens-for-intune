@@ -40,6 +40,8 @@ export interface ViewState {
   /** Optional sections turned off in the options: never loaded, listed or counted. */
   off: SectionId[];
   openSections: Set<SectionId>;
+  /** Sections asked for with their button while the device still loads (panel/queue.ts). */
+  queued: Set<SectionId>;
   /** Detail read when an item opens, by <section>:<id>; a string is the error. */
   more: Map<string, DetailRow[] | string>;
   theme: Theme;
@@ -90,7 +92,7 @@ export interface ExportMenu {
 
 export const initialState = (): ViewState => ({
   phase: 'noDevice', message: '', progress: '', model: null, tab: 'settings', filter: emptyFilter(), expanded: new Set(), collapsed: new Set(), pendingDevice: null, pendingSource: 'intune', pendingPlatform: 'unknown', compareQueued: false, defenderMachineId: null, profileFilter: { query: '', errors: false }, loadedAt: null, theme: 'auto',
-  sections: initialSections(), off: [], openSections: new Set<SectionId>(['configuration']), more: new Map(),
+  sections: initialSections(), off: [], openSections: new Set<SectionId>(['configuration']), queued: new Set(), more: new Map(),
   exportMenu: { open: false, filtered: false, onlyTemplate: false, loadFirst: false, waiting: false }, notice: '',
   template: { list: null, picked: null, items: null, message: '' },
   reference: null, compareWith: 'template',
@@ -130,6 +132,14 @@ export function toggleNode(s: ViewState, id: string, chain: string[] = []): void
   const opening = !isOpen(id);
   setOpen(id, opening);
   if (opening) for (const x of chain) setOpen(x, true);
+}
+
+/** Shows a profile or an item in the Assignments tab: opens its section and itself, and clears the search and the Errors chip, which could hide it. */
+export function revealEntry(s: ViewState, section: SectionId, node: string): void {
+  s.tab = 'assignments';
+  s.openSections.add(section);
+  s.expanded.add(node);
+  s.profileFilter = { query: '', errors: false };
 }
 
 export function expandAll(s: ViewState, categoryIds: string[]): void {
@@ -186,9 +196,11 @@ export interface Actions {
   openItem(section: SectionId, id: string): void;
   /** Shows an item in the Assignments tab: opens its section and the item, and scrolls to it. */
   revealItem(section: SectionId, id: string): void;
+  /** The same for a profile. */
+  revealProfile(section: SectionId, id: string): void;
 }
 
 export const noActions = (): Actions => ({
   signIn() {}, refresh() {}, openOptions() {}, setTab() {}, setFilter() {}, toggle() {}, expandAll() {}, collapseAll() {}, loadPending() {}, cancelCompare() {}, setProfileFilter() {}, exportAs() {}, setExport() {}, pickTemplate() {}, pickReference() {}, pinReference() {}, compareWithPending() {}, loadSection() {}, unpinReference() {}, reloadReference() {}, openProfile() {}, openDevice() {}, openDefender() {}, openEntra() {}, reveal() {}, cycleTheme() {},
-  openSection() {}, retrySection() {}, grantSection() {}, openItem() {}, revealItem() {},
+  openSection() {}, retrySection() {}, grantSection() {}, openItem() {}, revealItem() {}, revealProfile() {},
 });

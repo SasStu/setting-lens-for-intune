@@ -1,3 +1,4 @@
+import { combinedNote } from '../core/aggregate';
 import { ASSIGNMENT_ROOTS, TEMPLATE_ROOTS, ZERO_GUID } from '../core/constants';
 import { DIFFERENCES, emptyFilter, filterProfiles, filterSettings, isFiltering, noDeviceReport, profileCount, profileUnreported, unreported, withUnreportedConflicts, type FilterState } from '../core/filter';
 import { worstStatus } from '../core/status';
@@ -17,12 +18,13 @@ import { missingSections } from '../export/run';
 import type { Actions, ExportKind, Tab, ViewState } from './state';
 import { THEME_LABEL } from './theme';
 import { activeFilter, comparison, hasTemplates, pickedTemplate, settingsTree, templateName, templateReady } from './template';
+import { isQueued } from './queue';
 import { canPin, comparingReference, deviceComparison, otherUser, pendingFits, referenceChoice, sectionComparison } from './reference';
 import { comparisonFilter, entryShown, filterIssues, hiddenLine, profileShown, type ComparisonFilter } from './compared';
 import type { DeviceComparison } from '../core/device';
 import type { DeviceChip } from './labels';
 import type { EntryComparison, ItemMatch } from '../assign/compare';
-import { BASELINE_CHIP, BASELINE_LABEL, type BaselineChip, CHIP_LABEL, type ChipKey, COMPARE_NOTE, countsLine, DEVICE_CHIP, DEVICE_LABEL, DEVICE_NOTE, OTHER_USER_NOTE, deviceCountsLine, deviceMatchText, itemMatchText, matchText, formatErrorCode, issueLists, RESOLUTION_LABEL, statusLabel, TYPE_LABEL, when } from './labels';
+import { referenceName, BASELINE_CHIP, BASELINE_LABEL, type BaselineChip, CHIP_LABEL, type ChipKey, COMPARE_NOTE, countsLine, DEVICE_CHIP, DEVICE_LABEL, DEVICE_NOTE, OTHER_USER_NOTE, deviceCountsLine, deviceMatchText, itemMatchText, matchText, formatErrorCode, issueLists, RESOLUTION_LABEL, statusLabel, TYPE_LABEL, when } from './labels';
 
 export { statusLabel, formatErrorCode } from './labels';
 
@@ -133,7 +135,7 @@ function compareOffer(state: ViewState, a: Actions): HTMLElement | null {
       h('button', { id: 'compare-pending', class: 'warn-button', onclick: () => a.cancelCompare() }, 'Cancel'));
   }
   const loading = ready ? [] : [' once it has finished loading', ...(what ? [` (${what})`] : [])];
-  const text = r ? ['Compare the new device with ', name(m.device.name), ...loading, ' instead of the reference ', name(r.model.device.name), '.'] : ['Compare the new device with ', name(m.device.name), ...loading, '.'];
+  const text = r ? ['Compare the new device with ', name(m.device.name), ...loading, ' instead of the reference ', name(referenceName(state)), '.'] : ['Compare the new device with ', name(m.device.name), ...loading, '.'];
   return h('div', { id: 'compare-offer', class: 'compare-offer' },
     h('span', {}, ...text),
     h('button', { id: 'compare-pending', class: 'warn-button', onclick: () => a.compareWithPending() }, r ? 'Use as new reference and compare' : 'Use as reference and compare'));
@@ -141,14 +143,17 @@ function compareOffer(state: ViewState, a: Actions): HTMLElement | null {
 
 /** Load apps or scripts from the header: loading, loaded, or for a permission or error, the section in Assignments. */
 const LOADS: [SectionId, string][] = [['apps', 'apps'], ['scripts', 'scripts']];
-function loadButton(state: ViewState, m: Model, a: Actions, id: SectionId, noun: string): HTMLElement | null {
+function loadButton(state: ViewState, platform: PlatformId | null, a: Actions, id: SectionId, noun: string): HTMLElement | null {
   const src = SOURCES[id];
-  if (!src || state.off.includes(id) || !src.platforms.includes(m.platform ?? 'windows')) return null;
+  if (!src || state.off.includes(id) || (platform && !src.platforms.includes(platform))) return null;
   const phase = state.sections[id].phase;
   const upper = noun[0].toUpperCase() + noun.slice(1);
-  const text = phase === 'loading' ? `Loading ${noun}` : phase === 'ready' ? `${upper} loaded` : `Load ${noun}`;
+  // Asked for while the device still loads. An opened section waits by itself, so there is nothing to take back.
+  const queued = isQueued(state, id);
+  const text = queued ? `${upper} queued` : phase === 'loading' ? `Loading ${noun}` : phase === 'ready' ? `${upper} loaded` : `Load ${noun}`;
   const onclick = phase === 'idle' ? () => a.loadSection(id) : () => { a.setTab('assignments'); a.openSection(id, 'open'); };
-  return h('button', { id: `load-${id}`, class: 'outline', disabled: phase === 'loading' || phase === 'ready', onclick }, text);
+  return h('button', { id: `load-${id}`, class: 'outline', disabled: phase === 'loading' || phase === 'ready' || (queued && state.openSections.has(id)), onclick,
+    ...(queued ? { 'aria-pressed': 'true', title: `Loads when the profiles are done.${state.openSections.has(id) ? '' : ' Click to take it out again.'}` } : {}) }, text);
 }
 
 function phaseView(state: ViewState, a: Actions): Node[] {
@@ -164,7 +169,9 @@ function phaseView(state: ViewState, a: Actions): Node[] {
     case 'loading': {
       const el = message('Loading', state.progress || 'Loading', 'refresh', undefined, h('div', { class: 'bar', 'aria-hidden': 'true' }, h('span', {})));
       el.setAttribute('aria-busy', 'true');
-      return [el];
+      // The platform is not known yet: a section that has nothing for it is left out when the device is done.
+      const load = LOADS.map(([id, noun]) => loadButton(state, null, a, id, noun)).filter((b): b is HTMLElement => b !== null);
+      return load.length > 0 ? [el, h('div', { class: 'head-actions queue' }, ...load)] : [el];
     }
     case 'ready': return state.model
       ? ready(state, { ...state.model, settings: [...withUnreportedConflicts(state.model.settings, state.filter), ...sectionSettings(state.sections)] }, a)
@@ -177,6 +184,7 @@ function ready(state: ViewState, m: Model, a: Actions): Node[] {
   const gaps = m.profiles.filter((p) => p.resolutionGap).length;
   const only = (patch: Partial<FilterState>) => () => { a.setFilter({ ...emptyFilter(), ...patch }); a.setTab('settings'); };
   const issues = issueLists(m, state);
+  const toCheck = issues.filterWarnings.length + issues.profileFilterWarnings.length;
   const errorCount = counts.errors + issues.itemErrors.length;
   const counter = (label: string, n: number, aria: string, tone: '' | 'err' | 'warn', onclick: () => void, title?: string) =>
     h('button', { class: `counter${tone && n > 0 ? ` ${tone}` : ''}`, 'aria-label': aria, onclick, ...(title ? { title } : {}) },
@@ -196,7 +204,7 @@ function ready(state: ViewState, m: Model, a: Actions): Node[] {
     h('div', { class: 'head-actions' },
       // Once the device has fully loaded: per-setting status and the sections that load with it.
       isReference ? null : h('button', { id: 'pin', class: 'outline', disabled: !canPin(state), title: 'Compare other devices with this one while the panel is open', onclick: () => a.pinReference() }, 'Use as reference'),
-      ...LOADS.map(([id, noun]) => loadButton(state, m, a, id, noun))),
+      ...LOADS.map(([id, noun]) => loadButton(state, m.platform ?? 'windows', a, id, noun))),
     h('div', { class: 'counters' },
       counter('Settings', counts.settings, `${counts.settings} settings, show all`, '', only({})),
       counter('Conflicts', counts.conflicts, `${counts.conflicts} conflicts, show only these`, 'err', only({ conflicts: true })),
@@ -204,14 +212,23 @@ function ready(state: ViewState, m: Model, a: Actions): Node[] {
       counter('Errors', errorCount, `${errorCount} errors, show only these`, 'err',
         issues.itemErrors.length > 0 ? () => a.setTab('issues') : only({ errors: true }), 'Counts settings and the assignment sections loaded so far.'),
       counter('Not reported', counts.notReported, `${counts.notReported} not reported, show only these`, '', only({ notReported: true })),
-      counter('Gaps', gaps, `${gaps} resolution gaps, open Issues`, 'warn', () => a.setTab('issues'))),
+      counter('Gaps', gaps, `${gaps} resolution gaps, open Issues`, 'warn', () => a.setTab('issues')),
+      // Only when there are some, so it stands out once a section that brings one has loaded.
+      toCheck > 0 ? counter('Check filters', toCheck, `${toCheck} filters to check, open Issues`, 'warn', () => {
+        a.setTab('issues');
+        const group = document.getElementById('filters-to-check');
+        if (!group) return;
+        // The device header stays in view and would cover the heading.
+        group.style.scrollMarginTop = `${document.querySelector<HTMLElement>('.top')?.offsetHeight ?? 0}px`;
+        group.scrollIntoView?.({ block: 'start' });
+      }, 'Assignments whose filter Intune overrules, in the sections loaded so far.') : null),
     loadingLine(state),
     state.notice ? h('p', { class: 'notice', role: 'status' }, state.notice) : null,
     h('p', { class: 'meta' }, `Loaded ${when(state.loadedAt)}`),
     m.incomplete.length > 0
       ? h('details', { class: 'incomplete' }, h('summary', {}, `Incomplete data (${m.incomplete.length})`), h('ul', {}, ...m.incomplete.map((t) => h('li', {}, t))))
       : null);
-  const actionable = issues.conflicts.length + issues.errors.length + issues.gaps.length + issues.itemErrors.length;
+  const actionable = issues.conflicts.length + issues.errors.length + issues.gaps.length + issues.itemErrors.length + toCheck;
   // The badge counts what the tab shows: the profiles plus every loaded section, without a search.
   const countFilter: ItemFilter = { query: '', errors: false, showNotReported: state.filter.showNotReported };
   const assignmentCount = filterProfiles(m.profiles, countFilter).length
@@ -220,7 +237,7 @@ function ready(state: ViewState, m: Model, a: Actions): Node[] {
   const tabExtra: Record<Tab, HTMLElement | null> = {
     settings: null,
     assignments: h('span', { class: 'bdg na' }, String(assignmentCount)),
-    issues: actionable > 0 ? h('span', { class: 'bdg warn', title: 'Conflicts, errors and resolution gaps' }, String(actionable)) : null,
+    issues: actionable > 0 ? h('span', { class: 'bdg warn', title: 'Conflicts, errors, resolution gaps and filters to check' }, String(actionable)) : null,
   };
   const tabs = h('nav', { class: 'tabs', role: 'tablist' },
     ...(['settings', 'assignments', 'issues'] as Tab[]).map((t) =>
@@ -247,7 +264,7 @@ const aPlatform = (id: PlatformId | undefined) => { const label = platformById(i
 function referenceBar(state: ViewState, a: Actions): HTMLElement | null {
   const r = state.reference;
   if (!r) return null;
-  const name = r.model.device.name;
+  const name = referenceName(state);
   return h('div', { id: 'reference', class: 'reference', role: 'status' },
     h('span', { class: 'reference-name' }, r.loading ? `Reloading the reference device ${name}`
       // Kept for the next device of its platform, but the shown device cannot be compared with it.
@@ -288,7 +305,7 @@ function templatePicker(state: ViewState, compared: Comparison | null, device: D
       h('select', { id: 'template', disabled: !list && !offer, onchange: (e: Event) => pick((e.target as HTMLSelectElement).value) },
         option('', 'None'),
         ...(r && templateOptions.length > 0 ? [h('optgroup', { label: 'Templates' }, ...templateOptions)] : templateOptions),
-        offer && r ? option(REFERENCE_VALUE, `Reference device: ${r.model.device.name}`) : null)),
+        offer && r ? option(REFERENCE_VALUE, `Reference device: ${referenceName(state)}`) : null)),
     platformNote,
     onTemplate && (message || loading) ? h('p', { id: 'template-state', class: message ? 'warn' : 'note', role: 'status' }, message || loading) : null,
     device ? h('p', { class: 'note compared' }, `${deviceCountsLine(device.counts)} ${DEVICE_NOTE}${otherUser(state) ? ` ${OTHER_USER_NOTE}` : ''}`) : null,
@@ -327,7 +344,7 @@ function comparedOf(state: ViewState, m: Model): Compared {
 
 /** Assignments and Issues: the chips of the comparison chosen in Settings, which is the only place to change it. */
 function comparedWith(state: ViewState, c: Compared, a: Actions): (HTMLElement | null)[] {
-  const name = c.device ? `the reference device ${state.reference!.model.device.name}` : c.compared ? templateName(pickedTemplate(state)!) : null;
+  const name = c.device ? `the reference device ${referenceName(state)}` : c.compared ? templateName(pickedTemplate(state)!) : null;
   if (!name) return [];
   return [h('p', { id: 'compared-with', class: 'note' }, `Compared with ${name}. Change this in Settings.`), deviceChips(state, c.device, a, false), templateChips(state, c.compared, a, false)];
 }
@@ -444,6 +461,7 @@ function settingNode(n: TreeSetting, state: ViewState, a: Actions, pad = false):
     s.baseline ? h('p', { id: domId('m', id), class: `match ${s.baseline.label}` }, matchText(s.baseline))
       : s.device ? h('p', { id: domId('m', id), class: `match device-${s.device.label}` }, deviceMatchText(s.device)) : null,
     isOpen && elsewhere ? h('p', { class: 'note' }, `Also listed under ${elsewhere.join(' > ')}.`) : null,
+    isOpen && s.outcome === 'Merged' ? h('p', { class: 'note' }, combinedNote(s.key)) : null,
     isOpen && s.sources.length > 0 ? h('div', { class: 'sources' }, ...s.sources.map((src, i) => sourceBlock(src, state.model?.profiles.find((p) => p.id === src.profileId), state, a, s.sources.length > 1 ? s.baseline?.sources[i] : null))) : null,
     isOpen && n.children.length > 0 ? h('ul', { role: 'group' }, ...n.children.map((c) => settingNode(c, state, a, opensAny(n.children)))) : null);
 }
@@ -493,7 +511,7 @@ const PHASE_HINT: Record<SectionPhase, string> = { idle: 'Open to load', loading
 function assignmentsTab(state: ViewState, m: Model, a: Actions): HTMLElement {
   const show = state.filter.showNotReported;
   const pf = state.profileFilter;
-  const hidden = m.profiles.filter(profileUnreported).length;
+  const hidden = m.profiles.filter((p) => profileUnreported(p) && !p.filterWarning).length;
   const c = comparedOf(state, m);
   return h('section', { class: 'tab-assignments' },
     searchBox(h('input', {
@@ -546,7 +564,7 @@ function sectionBlock(s: SectionInfo, state: ViewState, m: Model, a: Actions, f:
   const head = h('button', { id: `sec-${s.id}`, class: 'row sec', 'aria-expanded': String(open), onclick: () => a.openSection(s.id) },
     h('span', { class: 'name' }, s.title),
     cmp?.referenceLoading && st.phase === 'ready' ? h('span', { class: 'meta' }, 'Loading for the reference device') : null,
-    count !== null ? h('span', { class: 'bdg na' }, count) : h('span', { class: 'meta' }, st.phase === 'loading' ? st.progress || 'Loading' : PHASE_HINT[st.phase]));
+    count !== null ? h('span', { class: 'bdg na' }, count) : h('span', { class: 'meta' }, st.phase === 'loading' ? st.progress || 'Loading' : isQueued(state, s.id) ? 'Queued' : PHASE_HINT[st.phase]));
   let body: Node | null = null;
   const scriptList = scriptProfiles.length + refProfiles.length > 0 && s.id === 'scripts'
     ? h('ul', { class: 'list' }, ...scriptProfiles.map((p) => profileItem(p, state, m, a, profileMatch(p))), ...refProfiles) : null;
@@ -556,7 +574,7 @@ function sectionBlock(s: SectionInfo, state: ViewState, m: Model, a: Actions, f:
     body = h('div', { class: 'sec-body' }, scriptList ?? h('p', { class: 'note' }, `No ${s.title.toLowerCase()} for ${platformById(platform).label} devices.`));
   } else if (open) {
     if (st.phase === 'idle' || st.phase === 'loading') {
-      body = h('div', { class: 'sec-body', role: 'status', 'aria-busy': 'true' }, h('p', { class: 'meta' }, st.progress || 'Loading'), h('div', { class: 'bar', 'aria-hidden': 'true' }, h('span', {})));
+      body = h('div', { class: 'sec-body', role: 'status', 'aria-busy': 'true' }, h('p', { class: 'meta' }, st.phase === 'idle' && s.lazy ? 'Loads when the profiles are done' : st.progress || 'Loading'), h('div', { class: 'bar', 'aria-hidden': 'true' }, h('span', {})));
     } else if (st.phase === 'needsPermission') {
       body = h('div', { class: 'sec-body' }, h('p', {}, st.message), h('button', { id: `grant-${s.id}`, class: 'primary', onclick: () => a.grantSection(s.id) }, 'Grant access'));
     } else if (st.phase === 'error') {
@@ -582,6 +600,7 @@ function itemRow(it: AssignmentItem, state: ViewState, a: Actions, match?: ItemM
       h('span', { class: 'name' }, it.name),
       h('span', { class: 'type bdg na' }, it.typeLabel),
       it.intent ? h('span', { class: 'bdg na' }, it.intent) : null,
+      it.filterWarning ? h('span', { class: 'bdg warn', title: it.filterWarning }, 'Check filters') : null,
       h('span', { class: it.gap ? 'warn' : 'res' }, RESOLUTION_LABEL[it.resolution] ?? it.resolution),
       pill(it.state),
       deviceBadge(match)),
@@ -590,6 +609,7 @@ function itemRow(it: AssignmentItem, state: ViewState, a: Actions, match?: ItemM
       ? h('div', { class: 'detail' },
         h('p', {}, it.reason),
         ...it.via.map((v) => h('div', { class: 'via' }, v)),
+        it.filterWarning ? h('p', { class: 'warn' }, it.filterWarning) : null,
         it.lastReported ? h('div', {}, `Last reported ${when(it.lastReported)}`) : null,
         it.errorCode !== null ? h('p', { class: 'err' }, `Error code ${formatErrorCode(it.errorCode)}`) : null,
         it.detail.length > 0 ? h('ul', { class: 'mini' }, ...it.detail.map((d) => h('li', {}, `${d.name}${d.value ? `: ${d.value}` : ''} `, d.state ? pill(d.state) : null,
@@ -620,6 +640,7 @@ function profileItem(p: Profile, state: ViewState, m: Model, a: Actions, match?:
     h('button', { id: domId('b', id), class: 'row prof', onclick: () => a.toggle(id) },
       h('span', { class: 'name' }, p.name),
       h('span', { class: 'type bdg na' }, TYPE_LABEL[p.type]),
+      p.filterWarning ? h('span', { class: 'bdg warn', title: p.filterWarning }, 'Check filters') : null,
       h('span', { class: p.resolutionGap ? 'warn' : 'res' }, RESOLUTION_LABEL[p.resolution] ?? p.resolution),
       badge(worst),
       deviceBadge(match)),
@@ -628,6 +649,7 @@ function profileItem(p: Profile, state: ViewState, m: Model, a: Actions, match?:
       ? h('div', { class: 'detail' },
         h('p', {}, p.reason),
         ...p.via.map((v) => h('div', { class: 'via' }, v)),
+        p.filterWarning ? h('p', { class: 'warn' }, p.filterWarning) : null,
         ...p.reported.map((r) => h('div', {}, `${r.context}: ${statusLabel(r.status)}${r.lastReported ? `, ${when(r.lastReported)}` : ''}`)),
         p.resolutionGap ? h('div', { class: 'warn' }, 'Resolution gap: reported by Intune, but not targeted according to its assignments.') : null,
         p.reported.length === 0 && noDeviceReport(p.type) ? h('p', { class: 'meta' }, 'Intune reports no status for this profile type in the device report.') : null,
@@ -658,10 +680,10 @@ function issuesTab(state: ViewState, m: Model, a: Actions): HTMLElement {
     profileMatch: (p) => sectionMatch(isUpdateProfile(p) ? 'updates' : 'configuration')?.profiles?.matches.get(p.id),
     itemMatch: (section, item) => sectionMatch(section)?.items?.matches.get(item.id),
   });
-  const { conflicts, errors, notReported, gaps, unmatched, itemErrors, notLoaded } = filtered.lists;
+  const { conflicts, errors, notReported, gaps, unmatched, itemErrors, filterWarnings, profileFilterWarnings, notLoaded } = filtered.lists;
   const hiddenText = hiddenLine(filtered.hidden);
   const heading = (title: string, n: number, tone: 'err' | 'warn' | 'na') => h('h2', {}, title, h('span', { class: `bdg ${tone}` }, String(n)));
-  const openProfile = (p: Profile) => () => { a.setTab('assignments'); a.openSection(isUpdateProfile(p) ? 'updates' : 'configuration', 'open'); a.toggle(`prof:${p.id}`); };
+  const openProfile = (p: Profile) => () => a.revealProfile(isUpdateProfile(p) ? 'updates' : 'configuration', p.id);
   const group = (title: string, settings: Setting[], tone: 'err' | 'warn' | 'na') => settings.length === 0 ? null : h('section', { class: 'issue-group' },
     heading(title, settings.length, tone),
     h('ul', {}, ...settings.map((s) => h('li', {},
@@ -674,6 +696,9 @@ function issuesTab(state: ViewState, m: Model, a: Actions): HTMLElement {
         h('button', { class: 'link', onclick: () => a.revealItem(section, item.id) }, item.name),
         h('span', { class: 'path' }, `${sectionTitle(section)} > ${item.state.label}`),
         item.errorCode !== null ? h('span', { class: 'err' }, ` Error code ${formatErrorCode(item.errorCode)}`) : null)))),
+    filterWarnings.length + profileFilterWarnings.length === 0 ? null : h('section', { id: 'filters-to-check', class: 'issue-group' }, heading('Filters to check', filterWarnings.length + profileFilterWarnings.length, 'warn'),
+      h('ul', {}, ...profileFilterWarnings.map((p) => h('li', {}, h('button', { class: 'link', onclick: openProfile(p) }, p.name), h('span', { class: 'path' }, p.filterWarning))), ...filterWarnings.map(({ section, item }) => h('li', {},
+        h('button', { class: 'link', onclick: () => a.revealItem(section, item.id) }, item.name), h('span', { class: 'path' }, item.filterWarning))))),
     group('Not reported', notReported, 'na'),
     gaps.length === 0 ? null : h('section', { class: 'issue-group' }, heading('Resolution gaps', gaps.length, 'warn'),
       h('ul', {}, ...gaps.map((p) => h('li', {}, h('button', { class: 'link', onclick: openProfile(p) }, p.name), h('span', { class: 'path' }, p.reason))))),

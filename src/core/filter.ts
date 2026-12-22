@@ -97,7 +97,8 @@ export interface ProfileFilter { query: string; errors: boolean; showNotReported
 export function filterProfiles(profiles: Profile[], f: ProfileFilter): Profile[] {
   const q = f.query.trim().toLowerCase();
   return profiles.filter((p) => {
-    if (!f.showNotReported && profileUnreported(p)) return false;
+    // A profile with a filter to check shows even when Intune reports nothing for it.
+    if (!f.showNotReported && profileUnreported(p) && !p.filterWarning) return false;
     if (f.errors && worstStatus(p.reported.map((r) => r.status)) !== 'Error') return false;
     if (!q) return true;
     return [p.name, p.type, p.resolution, p.reason, ...p.via].some((t) => t.toLowerCase().includes(q));

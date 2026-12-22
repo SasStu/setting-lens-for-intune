@@ -26,8 +26,9 @@ import { loadSettings, validateSettings } from '../settings/settings';
 import { defenderUrl, deviceUrl, entraUrl, itemUrl, newTab, profileUrl } from './links';
 import { loadTemplateItems, loadTemplates } from '../collect/baselines';
 import { createTemplatePicker, settingsTree } from './template';
+import { takeQueued, toggleQueued } from './queue';
 import { canPin, deviceShown, pin, pinAndCompare, queuedCompareDue, releaseReference, unpin } from './reference';
-import { applyFilter, collapseAll, deviceSeen, expandAll, initialState, noActions, toggleNode, type Actions, type DeviceSource } from './state';
+import { applyFilter, collapseAll, deviceSeen, expandAll, initialState, noActions, revealEntry, toggleNode, type Actions, type DeviceSource } from './state';
 import { followStoredTheme, nextTheme } from './theme';
 import { followStoredZoom } from './zoom';
 import { closeExportMenu, render } from './view';
@@ -150,6 +151,7 @@ async function main(): Promise<void> {
     state.progress = '';
     releaseReference(state);
     state.sections = initialSections();
+    state.queued.clear();
     state.more.clear();
     ctx = null;
     templates.deviceLeaves();
@@ -193,11 +195,10 @@ async function main(): Promise<void> {
       if (!current()) return;
       state.progress = '';
       show(raw);
-      // The sections with settings load with the device, Apps, and Scripts and remediations, when they are opened (and those already open).
+      // The sections with settings load with the device, Apps, and Scripts and remediations, when they are asked for (and those already open or queued).
       ctx = contextFromRaw(raw, graph, cache);
-      const shown = shownSections(state.off);
-      for (const s of shown) if (!s.lazy) startSection(s.id);
-      for (const id of state.openSections) if (shown.find((s) => s.id === id)?.lazy) startSection(id);
+      for (const s of shownSections(state.off)) if (!s.lazy) startSection(s.id);
+      for (const id of takeQueued(state, ctx.platform.id)) startSection(id);
       await chain;
       if (current()) void templates.deviceReady();
     } catch (e) {
@@ -265,6 +266,12 @@ async function main(): Promise<void> {
     failed: (kind, e) => notify(`${kind.startsWith('copy') ? 'Copy' : 'Export'} failed: ${e instanceof Error ? e.message : String(e)}`),
   });
 
+  const showEntry = (section: SectionId, node: string) => {
+    revealEntry(state, section, node);
+    draw();
+    document.getElementById(`b-${encodeURIComponent(node)}`)?.scrollIntoView({ block: 'center' });
+  };
+
   actions = {
     signIn: async () => {
       try {
@@ -304,14 +311,8 @@ async function main(): Promise<void> {
       const url = it ? itemUrl(it) : null;
       if (url) void chrome.tabs.create(newTab(url, settings.backgroundTabs));
     },
-    revealItem: (section, id) => {
-      state.tab = 'assignments';
-      state.openSections.add(section);
-      state.expanded.add(`item:${section}:${id}`);
-      loadMore(section, id);
-      draw();
-      document.getElementById(`b-${encodeURIComponent(`item:${section}:${id}`)}`)?.scrollIntoView({ block: 'center' });
-    },
+    revealItem: (section, id) => { loadMore(section, id); showEntry(section, `item:${section}:${id}`); },
+    revealProfile: (section, id) => showEntry(section, `prof:${id}`),
     setTab: (tab) => { state.tab = tab; state.exportMenu.open = false; draw(); },
     setFilter: (patch) => { applyFilter(state, patch); draw(); },
     setProfileFilter: (patch) => { state.profileFilter = { ...state.profileFilter, ...patch }; draw(); },
@@ -350,7 +351,12 @@ async function main(): Promise<void> {
       refLoads.clear();
       open(next);
     },
-    loadSection: (id) => { if (state.sections[id].phase === 'idle') { startSection(id); draw(); } },
+    loadSection: (id) => {
+      if (state.sections[id].phase !== 'idle') return;
+      // The device still loads: the section waits for it, and a second click takes it out again.
+      if (ctx) startSection(id); else toggleQueued(state, id);
+      draw();
+    },
     unpinReference: () => { refRun++; refLoads.clear(); unpin(state); draw(); },
     reloadReference: async () => {
       const r = state.reference;

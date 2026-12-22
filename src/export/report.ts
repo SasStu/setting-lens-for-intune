@@ -15,7 +15,7 @@ import type { BaselineLabel, DeviceCounts, DeviceLabel, Profile, Setting, Status
 import type { ItemMatch } from '../assign/compare';
 import { activeFilter, comparison, pickedTemplate, templateName } from '../panel/template';
 import { deviceComparison, otherUser, sectionComparison } from '../panel/reference';
-import { BASELINE_CHIP, BASELINE_LABEL, DEVICE_CHIP, type DeviceChip, DEVICE_LABEL, deviceMatchText, itemMatchText, matchText, ruleText, formatErrorCode, issueLists, RESOLUTION_LABEL, statusLabel, TYPE_LABEL } from '../panel/labels';
+import { BASELINE_CHIP, BASELINE_LABEL, DEVICE_CHIP, type DeviceChip, DEVICE_LABEL, deviceMatchText, itemMatchText, matchText, referenceName, ruleText, formatErrorCode, issueLists, RESOLUTION_LABEL, statusLabel, TYPE_LABEL } from '../panel/labels';
 import type { ViewState } from '../panel/state';
 
 /** 'all': everything loaded, whatever the panel filters. 'filtered': only what the panel shows. */
@@ -49,7 +49,7 @@ export interface ReportGroup { category: string; settings: ReportSetting[] }
 export interface ReportDetail { name: string; value: string; state: string; tone: Tone | null; errorCode: string | null }
 export interface ReportItem {
   key: string; name: string; type: string; intent: string; resolution: string; state: string; tone: Tone;
-  errorCode: string | null; reason: string; via: string[]; detail: ReportDetail[]; flags: RowFlag[];
+  errorCode: string | null; reason: string; via: string[]; filterWarning?: string; detail: ReportDetail[]; flags: RowFlag[];
   /** While the reference device is compared: its label and, for Different and Not compared, why. */
   device?: { label: string; text: string };
   /** Only the reference device has it; listed like the panel does, after this device's. */
@@ -162,8 +162,8 @@ const profileItem = (p: Profile, m?: ItemMatch, referenceRow = false): ReportIte
   const status = worstStatus(p.reported.map((r) => r.status));
   return {
     key: profileKey(p), name: p.name, type: TYPE_LABEL[p.type] ?? p.type, intent: '', resolution: RESOLUTION_LABEL[p.resolution] ?? p.resolution,
-    state: statusLabel(status), tone: STATUS_TONE(status), errorCode: null, reason: p.reason, via: p.via, detail: [],
-    flags: itemFlags(status === 'Error', statusLabel(status), !profileUnreported(p), m), ...deviceItem(m, referenceRow),
+    state: statusLabel(status), tone: STATUS_TONE(status), errorCode: null, reason: p.reason, via: p.via, ...(p.filterWarning && !referenceRow ? { filterWarning: p.filterWarning } : {}), detail: [],
+    flags: itemFlags(status === 'Error', statusLabel(status), !profileUnreported(p) || p.filterWarning !== undefined, m), ...deviceItem(m, referenceRow),
   };
 };
 const detailRow = (d: DetailRow): ReportDetail => ({
@@ -171,8 +171,8 @@ const detailRow = (d: DetailRow): ReportDetail => ({
 });
 const assignmentItem = (i: AssignmentItem, more: DetailRow[], m?: ItemMatch, referenceRow = false): ReportItem => ({
   key: itemKey(i), name: i.name, type: i.typeLabel, intent: i.intent ?? '', resolution: RESOLUTION_LABEL[i.resolution] ?? i.resolution, state: i.state.label, tone: i.state.tone,
-  errorCode: i.errorCode === null ? null : formatErrorCode(i.errorCode), reason: i.reason, via: i.via,
-  detail: [...i.detail, ...more].map(detailRow), flags: itemFlags(hasError(i), i.state.label, i.reported, m), ...deviceItem(m, referenceRow),
+  errorCode: i.errorCode === null ? null : formatErrorCode(i.errorCode), reason: i.reason, via: i.via, ...(i.filterWarning && !referenceRow ? { filterWarning: i.filterWarning } : {}),
+  detail: [...i.detail, ...more].map(detailRow), flags: itemFlags(hasError(i), i.state.label, i.reported || i.filterWarning !== undefined, m), ...deviceItem(m, referenceRow),
 });
 
 /** Everything loaded, so also what no profile reports and, with a template, what no profile sets. */
@@ -213,10 +213,10 @@ export const openingFilter = (state: ViewState, scope: ExportScope, kind: 'html'
 export function exportCsv(state: ViewState, scope: ExportScope, only = false): string {
   const { settings, shown, compared, device } = scopeSettings(state, scope, only);
   if (device) {
-    const name = state.reference!.model.device.name;
+    const name = referenceName(state);
     return toCsv(shown, [...settings, ...device.rows], {
-      head: ['Comparison', 'Value on reference', 'Status on reference', 'Reference device'],
-      cells: (s) => (s.device ? [DEVICE_LABEL[s.device.label], s.device.reference?.value ?? '', s.device.reference ? statusLabel(s.device.reference.status) : '', name] : ['', '', '', '']),
+      head: ['Comparison', 'Value on reference', 'Status on reference', 'Profiles on reference', 'Reference device'],
+      cells: ({ device: d }) => (d ? [DEVICE_LABEL[d.label], d.reference?.value ?? '', d.reference ? statusLabel(d.reference.status) : '', d.reference?.profiles.join('; ') ?? '', name] : ['', '', '', '', '']),
     });
   }
   if (!compared) return toCsv(shown, settings);
@@ -252,7 +252,7 @@ const reportHead = (state: ViewState, now: Date) => {
 /** The reference device as a report names it. */
 const referenceHead = (state: ViewState, device: DeviceComparison): NonNullable<Report['reference']> => {
   const r = state.reference!;
-  return { name: r.model.device.name, loadedAt: r.loadedAt, user: r.model.user?.upn ?? 'No primary user', otherUser: otherUser(state), counts: device.counts };
+  return { name: referenceName(state), loadedAt: r.loadedAt, user: r.model.user?.upn ?? 'No primary user', otherUser: otherUser(state), counts: device.counts };
 };
 
 const countLabels = (settings: (Setting | undefined)[]): BaselineCounts => {
@@ -341,6 +341,7 @@ export function buildReport(state: ViewState, now: Date, scope: ExportScope, onl
   });
 
   const path = (x: Setting): ReportIssue => ({ name: x.displayName, detail: x.categoryPath.join(' > '), key: x.key, flags: settingFlags(x) });
+  const toCheck = issues.filterWarnings.length + issues.profileFilterWarnings.length;
   const issueGroups: ReportIssues[] = [
     { title: 'Conflicts', entries: issues.conflicts.map((x) => ({ ...path(x), ...(own.has(x.key) ? { unreportedConflict: true as const } : {}) })) },
     { title: 'Errors', entries: issues.errors.map(path) },
@@ -349,6 +350,10 @@ export function buildReport(state: ViewState, now: Date, scope: ExportScope, onl
       entries: issues.itemErrors.map(({ section, item }) => ({
         name: item.name, key: itemKey(item), flags: itemFlags(true, item.state.label, item.reported), detail: `${sectionTitle(section)} > ${item.state.label}${item.errorCode !== null ? `, error code ${formatErrorCode(item.errorCode)}` : ''}`,
       })),
+    },
+    {
+      title: 'Filters to check',
+      entries: [...issues.profileFilterWarnings.map((p) => ({ name: p.name, detail: p.filterWarning ?? '', key: profileKey(p), flags: [] as RowFlag[] })), ...issues.filterWarnings.map(({ item }) => ({ name: item.name, key: itemKey(item), flags: itemFlags(hasError(item), item.state.label, true), detail: item.filterWarning ?? '' }))],
     },
     { title: 'Not reported', entries: issues.notReported.map(path) },
     { title: 'Resolution gaps', entries: issues.gaps.map((p) => ({ name: p.name, detail: p.reason, key: profileKey(p), flags: [] })) },
@@ -361,6 +366,7 @@ export function buildReport(state: ViewState, now: Date, scope: ExportScope, onl
     counters: [
       { label: 'Settings', n: counts.settings }, { label: 'Conflicts', n: counts.conflicts, ...(own.size > 0 ? { own: counts.conflicts - own.size } : {}) }, { label: 'Errors', n: counts.errors + issues.itemErrors.length },
       { label: 'Not reported', n: counts.notReported }, { label: 'Gaps', n: issues.gaps.length },
+      ...(toCheck > 0 ? [{ label: 'Check filters', n: toCheck }] : []),
     ],
     filters,
     settings: groups(buildTree(shown), own),

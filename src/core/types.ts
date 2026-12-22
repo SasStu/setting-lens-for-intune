@@ -4,7 +4,8 @@ import type { PlatformId } from './platform';
 export type Scope = 'device' | 'user';
 export type Status = 'NotApplicable' | 'Succeeded' | 'Error' | 'NotReported' | 'Loading' | 'Unavailable' | `Unknown(${string})`;
 export type Resolution = 'Applies' | 'Uncertain' | 'Excluded' | 'FilteredOut' | 'NotTargeted';
-export type Outcome = 'Single' | 'Duplicate' | 'Conflict';
+/** Merged: the profiles set different values and none fails: Intune applies all their lists (mergedList in aggregate.ts), or the device combines them (combineRule). */
+export type Outcome = 'Single' | 'Duplicate' | 'Merged' | 'Conflict';
 /** Script: a Catalog profile of the script template family (Linux custom configuration scripts). */
 export type ProfileType = 'SettingsCatalog' | 'Script' | 'AdministrativeTemplates' | 'LegacyTemplate' | 'CustomOmaUri' | 'CustomMobileconfig' | 'AppPreferences' | 'EndpointSecurityIntent' | 'WindowsUpdate' | 'Compliance' | 'AppProtection' | 'Enrollment' | 'Unknown';
 export type FilterResult = 'match' | 'notMatch' | 'unknown';
@@ -24,6 +25,8 @@ export interface SettingDefinition {
   baseUri?: string;
   offsetUri?: string;
   options?: { itemId: string; displayName?: string; optionValue?: { value?: unknown } | null }[];
+  /** Groups only: 1 for a fixed structure (a payload, a dictionary), more for a list (docs/graph-notes.md#platforms). */
+  maximumCount?: number;
 }
 /** Setting instances are deeply polymorphic; we read them dynamically. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -135,6 +138,8 @@ export interface Raw {
 /** One configured value of one setting in one profile. */
 export interface SettingRow {
   key: string;
+  /** Rows keyed per profile only: the same for the same entry of another profile (core/match.ts). For comparing two devices, never for conflicts. */
+  matchKey?: string;
   parentKey: string | null;
   definitionId: string;
   settingIdHash: string;
@@ -151,6 +156,8 @@ export interface SettingRow {
   values?: string[];
   /** Catalog choices only. */
   options?: SettingOption[];
+  /** Set when the value, or a part of it, is a hidden key (core/secret.ts). */
+  secretId?: string;
 }
 export interface SettingOption { id: string; name: string; value: string }
 
@@ -162,7 +169,14 @@ export interface ViaEntry {
   filterType: string | null;
   filterResult: FilterResult | null;
 }
-export interface ResolutionResult { state: Resolution; reason: string; via: ViaEntry[] }
+export interface ResolutionResult {
+  state: Resolution; reason: string; via: ViaEntry[];
+  /**
+   * Assignments that a filter mode with precedence overrules: include filters that do not match but are ignored (noFilter,
+   * exclude), or assignments the matching exclude filter of another one blocks. Probably not meant, so the views mark them.
+   */
+  overruled?: { by: 'noFilter' | 'exclude' | 'blocked'; via: ViaEntry[] };
+}
 
 /** What some portal link forms need beyond id and name (docs/graph-notes.md#admin-center-link-forms). */
 export interface LinkInfo { platform?: PlatformId; platforms?: string; technologies?: string; odataType?: string; templateId?: string; templateName?: string; updateKind?: UpdateKind }
@@ -174,6 +188,8 @@ export interface Profile {
   resolution: Resolution | 'NotResolved';
   reason: string;
   via: string[];
+  /** An assignment is overruled by the filter mode of another one, which is probably not meant (aggregate.ts, filterWarning). */
+  filterWarning?: string;
   reported: ReportedContext[];
   resolutionGap: boolean;
   settingCount: number;
@@ -194,6 +210,8 @@ export interface Source {
   rawValue: string;
   /** Catalog sources only, as in SettingRow. */
   values?: string[];
+  /** As in SettingRow. */
+  secretId?: string;
   reported: SettingReport[];
   reportedSummary: Status;
   /**
@@ -201,6 +219,8 @@ export interface Source {
    * setting (ASR rules). 'profile': the status of the whole profile (Windows Firewall Rules keep no per-setting results).
    */
   statusFrom?: StatusFrom;
+  /** An endpoint security Antivirus policy, whose exclusions Intune merges. */
+  antivirusPolicy?: true;
   /** Apps the value names (the apps an enrollment status page waits for): shown as links to their admin center page. */
   apps?: { id: string; name: string }[];
 }
@@ -236,6 +256,8 @@ export interface DeviceMatch {
 }
 export interface Setting {
   key: string;
+  /** As in SettingRow. */
+  matchKey?: string;
   parentKey: string | null;
   /** Empty for a template recommendation without a single matching setting: nobody knows it. */
   scope: Scope | '';

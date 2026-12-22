@@ -7,6 +7,7 @@ import { toMarkdown } from '../../src/export/markdown';
 import { buildReport, exportCsv, openingFilter } from '../../src/export/report';
 import { DEVICE_NOTE } from '../../src/panel/labels';
 import { compared } from '../reference-case';
+import { src } from '../device-setting';
 import { load, visible } from './load';
 
 const NOW = new Date('2026-11-28T10:00:00Z');
@@ -40,10 +41,25 @@ describe('only the device comparison', () => {
   it('writes CSV with the reference value and status', async () => {
     const c = await compared();
     const [head, ...lines] = exportCsv(c.state, 'all', true).split('\r\n');
-    expect(head.endsWith('Comparison,Value on reference,Status on reference,Reference device')).toBe(true);
+    expect(head.endsWith('Comparison,Value on reference,Status on reference,Profiles on reference,Reference device')).toBe(true);
     const changed = lines.find((l) => l.includes(c.changed))!;
     const was = c.state.reference!.model.settings.find((s) => s.displayName === c.changed)!.effectiveValue;
     expect([changed.includes(',Different,'), changed.includes(was), changed.endsWith(',CONTOSO-PC-001')]).toEqual([true, true, true]);
+  });
+  it('writes CSV with the profiles of the reference, and the values of a conflict there', async () => {
+    const c = await compared();
+    const ref = c.state.reference!;
+    ref.model = { ...ref.model, settings: ref.model.settings.map((s) => (s.displayName === c.changed
+      ? { ...s, outcome: 'Conflict' as const, effectiveValue: 'Conflict', sources: [src('r1', '0'), src('r2', '10')] } : s)) };
+    const line = exportCsv(c.state, 'all', true).split('\r\n').find((l) => l.includes(c.changed) && l.includes(',Different,'))!;
+    expect(line.endsWith(',Different,Conflict: 0 | 10,Succeeded,Contoso r1; Contoso r2,CONTOSO-PC-001')).toBe(true);
+  });
+  it('adds the serial number of the reference when both devices have the same name', async () => {
+    const c = await compared();
+    const ref = c.state.reference!;
+    ref.model = { ...ref.model, device: { ...ref.model.device, name: 'CONTOSO-PC-002', serialNumber: 'CONTOSO-SN-009' } };
+    expect(exportCsv(c.state, 'all', true).split('\r\n')[1].endsWith(',CONTOSO-PC-002 (CONTOSO-SN-009)')).toBe(true);
+    expect(buildReport(c.state, NOW, 'all', true).reference?.name).toBe('CONTOSO-PC-002 (CONTOSO-SN-009)');
   });
   it('writes Markdown that names the reference device, with a Comparison column', async () => {
     const c = await compared();

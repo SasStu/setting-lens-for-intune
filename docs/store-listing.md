@@ -1,6 +1,6 @@
 # Store listing: Edge Add-ons and Chrome Web Store
 
-Text to paste into the store dashboards for version 0.12.2. Upload `dist/store` (from `npm run build:store`) as a zip of its contents. Screenshots (1280x800, the size both stores accept) are in `docs/store-screenshots/`, with the two promotional tiles: `promo-small-440x280.png` (small promotional tile, 440x280) and `promo-large-1400x560.png` (marquee or large promotional tile, 1400x560). They show only the synthetic `contoso.test` data of the preview page; regenerate them with `npm run build` and then `npm run screenshots`, which writes the tiles too (headless Edge or Chrome; set `BROWSER` to pick one). The Chrome Web Store takes at most five screenshots, so leave one out there (for example `04-platforms.png`); Edge Add-ons takes all six. Never take store images from a real tenant.
+Text to paste into the store dashboards for version 0.12.3. Upload `dist/store` (from `npm run build:store`) as a zip of its contents. Screenshots (1280x800, the size both stores accept) are in `docs/store-screenshots/`, with the two promotional tiles: `promo-small-440x280.png` (small promotional tile, 440x280) and `promo-large-1400x560.png` (marquee or large promotional tile, 1400x560). They show only the synthetic `contoso.test` data of the preview page; regenerate them with `npm run build` and then `npm run screenshots`, which writes the tiles too (headless Edge or Chrome; set `BROWSER` to pick one). The Chrome Web Store takes at most five screenshots, so leave one out there (for example `04-platforms.png`); Edge Add-ons takes all six. Never take store images from a real tenant.
 
 ## Name
 
@@ -56,7 +56,7 @@ Privacy and security
 - Read-only: the extension only reads from Microsoft Graph and never changes anything in your tenant.
 - No server, no analytics, no telemetry. It talks only to Microsoft Graph and Microsoft Entra sign-in.
 - Uses your own Entra app registration with delegated, read-only permissions. Sign-in tokens live in session storage and are gone when the panel closes.
-- Secret setting values are always masked; script bodies and script output are never read.
+- Secret setting values, onboarding packages and deployment keys are masked; script bodies and script output are never read.
 
 Setup
 Create a single-tenant app registration in Entra with the redirect URI shown in the extension's options page and the read-only Microsoft Graph delegated permissions listed in the documentation, then enter the application id and tenant id in the options page. Organizations can deploy the extension and its settings through Intune as managed extension settings.

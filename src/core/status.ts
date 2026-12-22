@@ -1,5 +1,12 @@
 import type { Status } from './types';
 
+/** The words the panel and the exports use. `8` has none in Intune: its portal shows a grey dot without a text. */
+const STATUS_LABEL: Record<string, string> = {
+  Succeeded: 'Succeeded', Error: 'Error', NotApplicable: 'Not applicable', NotReported: 'Not reported', Loading: 'Loading', Unavailable: 'Report unavailable',
+  'Unknown(8)': 'No status in Intune (8)',
+};
+export const statusLabel = (s: Status) => STATUS_LABEL[s] ?? s;
+
 export function resolveStatus(code: unknown): Status {
   if (code === null || code === undefined || code === '') return 'NotReported';
   switch (Number(code)) {

@@ -101,10 +101,10 @@ describe('Markdown and CSV follow the scope', () => {
     const s = await mixed({ filter: { ...emptyFilter(), query: 'Unreported conflict', showNotReported: true } });
     const lines = (scope: ExportScope) => exportCsv(s, scope).split('\r\n').slice(1);
     expect(lines('all')).toHaveLength(s.model!.settings.length);
-    expect(lines('all').find((l) => l.includes('Conflict with an unreported profile'))).toContain(',Conflict,Conflict,NotReported,');
+    expect(lines('all').find((l) => l.includes('Conflict with an unreported profile'))).toContain(',Conflict: 90 | 30,Conflict,Not reported,');
     // As the panel shows them: with Show not reported on, a conflict between unreported profiles is a conflict.
     expect(lines('filtered')).toHaveLength(2);
-    expect(lines('filtered').every((l) => l.includes(',Conflict,Conflict,'))).toBe(true);
+    expect(lines('filtered').every((l) => /,Conflict: [^,]+ \| [^,]+,Conflict,/.test(l))).toBe(true);
   });
   it('CSV: a nested setting keeps its parent path when the parent is filtered out', async () => {
     const s = await mixed({ filter: { ...emptyFilter(), query: 'nested' } });

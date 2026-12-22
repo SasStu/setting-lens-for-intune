@@ -38,9 +38,16 @@ export const ASSIGNMENT_ROOTS: readonly string[] = [COMPLIANCE_ROOT, APP_PROTECT
 export const TEMPLATE_ROOTS: readonly string[] = [ADMX_ROOT, CUSTOM_ROOT, MOBILECONFIG_ROOT, APP_PREFS_ROOT, LEGACY_ROOT, INTENT_ROOT, UPDATES_ROOT, ...ASSIGNMENT_ROOTS];
 /**
  * Apple payload types a device may hold several of, each adding its own network, account, certificate, login item,
- * privacy (TCC) rule or app notification setting (live check, macOS); never compared.
+ * privacy (TCC) rule, app notification setting, allowed extension, SSO extension, printer, associated domain, relay or
+ * content filter (live check, macOS; Apple's device management reference allows several of each); never compared.
+ * The firewall is not one of them: Apple merges several firewall payloads into the most restrictive settings (winningValue in aggregate.ts).
  */
-export const REPEATABLE_PAYLOAD = /^com\.apple\.(wifi\.managed|vpn\.managed|eas\.account|mail\.managed|webClip\.managed|security\.|dnsSettings\.managed|font|servicemanagement|TCC\.configuration-profile-policy|notificationsettings)/i;
+export const REPEATABLE_PAYLOAD = new RegExp('^com\\.apple\\.(' + [
+  'wifi\\.managed', 'vpn\\.managed', 'eas\\.account', 'mail\\.managed', 'webClip\\.managed', 'security\\.(?!firewall)', 'dnsSettings\\.managed', 'font',
+  'servicemanagement', 'TCC\\.configuration-profile-policy', 'notificationsettings', 'system-extension-policy', 'syspolicy\\.kernel-extension-policy',
+  'extensiblesso', 'associated-domains', 'airprint', 'webcontent-filter', 'relay\\.managed', 'loginitems\\.managed', 'ADCertificate\\.managed',
+  '(ldap|caldav|carddav|subscribedcalendar|ews|osxserver|jabber)\\.account', 'google-oauth',
+].join('|') + ')', 'i');
 /**
  * Graph collection behind Devices > Manage devices > Maintenance windows: configuration policies of the template family
  * `maintenanceWindows`; no tenant checked so far had one to confirm their shape, so they are not collected yet.

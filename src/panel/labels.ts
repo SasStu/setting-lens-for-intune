@@ -2,16 +2,14 @@ import { SOURCES } from '../assign/registry';
 import { shownSections } from '../assign/choice';
 import { sectionSettings } from '../assign/sections';
 import type { ItemMatch } from '../assign/compare';
+import { statusLabel } from '../core/status';
 import type { BaselineCounts } from '../core/baseline';
 import type { BaselineFilter, DeviceFilter, FilterState } from '../core/filter';
 import type { BaselineLabel, BaselineMatch, DeviceCounts, DeviceLabel, DeviceMatch, Model, ProfileType, ReferenceSide, Status, TemplateRule } from '../core/types';
 import type { ViewState } from './state';
 
 /** Labels and lists the panel and the export share. Must not import the view. */
-export const STATUS_LABEL: Record<string, string> = {
-  Succeeded: 'Succeeded', Error: 'Error', NotApplicable: 'Not applicable', NotReported: 'Not reported', Loading: 'Loading', Unavailable: 'Report unavailable',
-};
-export const statusLabel = (s: Status) => STATUS_LABEL[s] ?? s;
+export { statusLabel };
 export const TYPE_LABEL: Record<ProfileType, string> = {
   SettingsCatalog: 'Settings catalog', Script: 'Script', AdministrativeTemplates: 'Templates', LegacyTemplate: 'Legacy template', CustomOmaUri: 'Custom OMA-URI',
   CustomMobileconfig: 'Custom (mobileconfig)', AppPreferences: 'Preference file', EndpointSecurityIntent: 'Endpoint security (legacy)', WindowsUpdate: 'Windows update',
@@ -55,6 +53,13 @@ export function deviceMatchText(m: DeviceMatch): string {
   if (m.label === 'same') return ['Same', m.otherProfile && m.reference ? `set by another profile (${m.reference.profiles.join(', ')})` : '', m.statusOpen ? 'status not reported on both devices yet' : ''].filter(Boolean).join(', ');
   return DEVICE_LABEL[m.label];
 }
+/** The reference device's name, with its serial number when the open device has the same name (iPhones often do). */
+export function referenceName(state: ViewState): string {
+  const r = state.reference?.model.device;
+  if (!r) return '';
+  const open = state.model?.device;
+  return open && open.id !== r.id && open.name === r.name && r.serialNumber ? `${r.name} (${r.serialNumber})` : r.name;
+}
 /** Number and level of the recommendations of an audit template. */
 export const ruleText = (rules: TemplateRule[]) => rules.map((r) => `${r.id} (${r.level})`).join(', ');
 /** The label with the recommended value, which a setting that is the same does not need. */
@@ -72,7 +77,7 @@ export function formatErrorCode(code: number | null): string {
 
 /**
  * The lists the Issues tab shows; the Issues tab badge counts conflicts, errors (settings and loaded sections) and
- * resolution gaps. `notLoaded` names the lazy sections not loaded yet that have something for the platform.
+ * resolution gaps and filters to check. `notLoaded` names the lazy sections not loaded yet that have something for the platform.
  */
 export type IssueLists = ReturnType<typeof issueLists>;
 export function issueLists(m: Model, state: ViewState) {
@@ -87,6 +92,9 @@ export function issueLists(m: Model, state: ViewState) {
     unmatched: m.profiles.flatMap((p) => p.unmatchedResults.map((r) => ({ p, r }))),
     itemErrors: shownSections(state.off).filter((s) => s.id !== 'configuration' && s.id !== 'updates' && state.sections[s.id].phase === 'ready')
       .flatMap((s) => (state.sections[s.id].data?.items ?? []).filter((i) => i.reported && i.state.tone === 'err' && !shownAsSettings.has(i.id)).map((item) => ({ section: s.id, item }))),
+    profileFilterWarnings: m.profiles.filter((p) => p.filterWarning),
+    filterWarnings: shownSections(state.off).filter((s) => state.sections[s.id].phase === 'ready')
+      .flatMap((s) => (state.sections[s.id].data?.items ?? []).filter((i) => i.filterWarning).map((item) => ({ section: s.id, item }))),
     notLoaded: shownSections(state.off).filter((s) => s.lazy && state.sections[s.id].phase !== 'ready' && SOURCES[s.id]?.platforms.includes(platform)),
   };
 }

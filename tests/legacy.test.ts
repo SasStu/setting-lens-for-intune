@@ -117,3 +117,12 @@ describe('other platforms', () => {
     expect(rows.map((r) => r.definitionId)).toEqual(['proxySettings']);
   });
 });
+
+describe('legacy Apple templates that add up', () => {
+  it('keeps a macOS Extensions profile per profile, because Apple adds up allowed extensions', () => {
+    const ext = (id: string, team: string) => legacyRows({ '@odata.type': '#microsoft.graph.macOSExtensionsConfiguration', id, displayName: id, systemExtensionsAllowedTeamIdentifiers: [team] } as never);
+    const a = ext('p-a', 'TEAMA'); const b = ext('p-b', 'TEAMB');
+    expect(a[0].key).not.toBe(b[0].key);
+    expect(a[0].categoryPath.at(-1)).toBe('p-a');
+  });
+});

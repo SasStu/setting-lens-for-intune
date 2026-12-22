@@ -90,3 +90,38 @@ describe('appPreferenceRows', () => {
     expect(rows.map((r) => [r.displayName, r.displayValue, r.categoryPath.join(' > ')])).toEqual([['HomepageLocation', 'https://contoso.test', `${APP_PREFS_ROOT} > com.microsoft.Edge`]]);
   });
 });
+
+describe('mobileconfigRows Apple payloads that combine', () => {
+  it.each([
+    'com.apple.system-extension-policy', 'com.apple.syspolicy.kernel-extension-policy', 'com.apple.extensiblesso', 'com.apple.associated-domains',
+    'com.apple.airprint', 'com.apple.webcontent-filter', 'com.apple.relay.managed', 'com.apple.ldap.account', 'com.apple.loginitems.managed',
+  ])('keeps %s per profile', (type) => {
+    const a = mobileconfigRows(profile([payload(type, 'Vendor A', '<key>Rules</key><string>a</string>')], 'mc-a'), new Map(), []);
+    const b = mobileconfigRows(profile([payload(type, 'Vendor B', '<key>Rules</key><string>b</string>')], 'mc-b'), new Map(), []);
+    expect(a[0].key).not.toBe(b[0].key);
+  });
+  const firewall = (apps: string, id: string) => mobileconfigRows(profile([payload('com.apple.security.firewall', 'Firewall',
+    `<key>EnableFirewall</key><true/><key>Applications</key><array>${apps}</array>`)], id), new Map(), []);
+  const app = (bundle: string, allowed: boolean) => `<dict><key>BundleID</key><string>${bundle}</string><key>Allowed</key><${allowed}/></dict>`;
+  it('compares firewall keys across profiles and keys its apps by bundle id', () => {
+    const a = firewall(app('com.contoso.agent', true), 'mc-a');
+    const b = firewall(app('com.fabrikam.scanner', false), 'mc-b');
+    expect(a.find((r) => r.displayName === 'EnableFirewall')?.key).toBe(b.find((r) => r.displayName === 'EnableFirewall')?.key);
+    expect(a.find((r) => r.displayName === 'EnableFirewall')?.displayValue).toBe('true');
+    const allowed = (rows: SettingRow[]) => rows.filter((r) => r.displayName === 'Allowed').map((r) => r.key);
+    expect(allowed(a)).toHaveLength(1);
+    expect(allowed(a)[0]).toContain('com.contoso.agent');
+    expect(allowed(b)[0]).toContain('com.fabrikam.scanner');
+    expect(a.some((r) => r.displayName === 'com.contoso.agent')).toBe(true);
+  });
+  it('keeps the place as key when an app has no bundle id or repeats', () => {
+    const rows = firewall(app('com.contoso.agent', true) + app('com.contoso.agent', false), 'mc-a');
+    expect(rows.filter((r) => r.displayName.startsWith('Item ')).map((r) => r.displayName)).toEqual(['Item 1', 'Item 2']);
+  });
+  it('compares a Home Screen layout by place: Apple allows one per device', () => {
+    const dock = (bundle: string, id: string) => mobileconfigRows(profile([payload('com.apple.homescreenlayout', 'Layout', `<key>Dock</key><array><dict><key>BundleID</key><string>${bundle}</string></dict></array>`)], id), new Map(), []);
+    const row = (rows: SettingRow[]) => rows.find((r) => r.displayName === 'BundleID')!;
+    const [a, b] = [row(dock('com.contoso.mail', 'mc-a')), row(dock('com.contoso.chat', 'mc-b'))];
+    expect([a.key, a.rawValue, b.rawValue]).toEqual([b.key, 'com.contoso.mail', 'com.contoso.chat']);
+  });
+});
